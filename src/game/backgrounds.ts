@@ -345,12 +345,119 @@ function furniture(p: Painter, w: World) {
   }
 }
 
+
+/* ======================================================================
+ * Grand écran : les pièces fermées ont de vrais murs latéraux, une porte
+ * entrouverte qui laisse passer la lumière, et un couloir sombre derrière.
+ * Les lieux en extérieur prolongent simplement leur décor.
+ * ==================================================================== */
+export const INDOOR = new Set(['room', 'teen', 'parents', 'living', 'classroom', 'restaurant', 'cinema', 'library', 'office', 'colo']);
+const HALL: Record<string, { floor: number; wall: number; light: number; kind: 'home' | 'school' | 'public' }> = {
+  room: { floor: 0x1c1726, wall: 0x2b2540, light: 0xffd166, kind: 'home' },
+  teen: { floor: 0x1a1726, wall: 0x3b2f5c, light: 0xb39ddb, kind: 'home' },
+  parents: { floor: 0x1f1916, wall: 0x4a3a33, light: 0xffd166, kind: 'home' },
+  living: { floor: 0x2a2018, wall: 0x8a6a5a, light: 0xffd166, kind: 'home' },
+  classroom: { floor: 0x2a2a2a, wall: 0x6f9a7a, light: 0xdfe8ff, kind: 'school' },
+  colo: { floor: 0x2a2016, wall: 0x4a6b8a, light: 0xffd166, kind: 'school' },
+  library: { floor: 0x22180f, wall: 0x3d2b22, light: 0xffd166, kind: 'public' },
+  office: { floor: 0x262b36, wall: 0xd9dde3, light: 0xdfe8ff, kind: 'public' },
+  restaurant: { floor: 0x241410, wall: 0x7a2e2e, light: 0xffb34a, kind: 'public' },
+  cinema: { floor: 0x120c16, wall: 0x2a1a2a, light: 0xffb34a, kind: 'public' },
+};
+type Prop = (p: Painter, x: number, y: number) => void;
+const PROPS: Record<'home' | 'school' | 'public', Prop[]> = {
+  home: [
+    (p, x, y) => { p.box(x - 50, y - 20, 100, 40, 4, 0x5b3a29); for (let k = 4; k >= 1; k--) p.circle(x - 26, y - 6, 16 * k, 0xffd166, 0.03); p.circle(x - 26, y - 6, 9, 0xf3d27a); p.box(x + 4, y - 14, 30, 22, 2, 0xc9a227); p.rect(x + 8, y - 10, 22, 14, 0x3d6ea8); },
+    (p, x, y) => { p.circle(x, y, 26, 0x2f6b3a); p.circle(x - 10, y - 10, 15, 0x4e8a45); p.circle(x + 10, y - 6, 12, 0x4e8a45); p.box(x - 16, y + 18, 32, 18, 4, 0xb5653a); },
+    (p, x, y) => { p.box(x - 40, y - 26, 80, 52, 4, 0x3b2a1c); for (let k = 0; k < 4; k++) { p.rect(x - 34 + k * 18, y - 18, 12, 16, [0x8a1c2c, 0x3d6ea8, 0xfdf6e3, 0x2f8a4a][k]); p.rect(x - 34 + k * 18, y + 4, 12, 16, [0x222034, 0xd46a2f, 0x5b4bb7, 0xffffff][k]); } },
+    (p, x, y) => { p.ellipse(x, y, 30, 18, 0xe08a3a); p.circle(x + 26, y - 8, 11, 0xe08a3a); p.rect(x + 20, y - 20, 4, 7, 0xe08a3a); p.rect(x + 30, y - 20, 4, 7, 0xe08a3a); for (let k = 0; k < 3; k++) p.rect(x - 14 + k * 10, y - 8, 4, 14, 0xb5652a); },
+    (p, x, y) => { p.circle(x, y, 20, 0x222034); for (let k = 0; k < 6; k++) { const a = k * 1.05; p.line(x, y, x + Math.cos(a) * 34, y + Math.sin(a) * 34, 4, [0xd14b3a, 0x3d6ea8, 0x5b3a29][k % 3]); } p.circle(x, y, 8, 0x8a5a2b); },
+  ],
+  school: [
+    (p, x, y) => { p.box(x - 60, y - 30, 120, 60, 2, 0x8a5a2b); for (let k = 0; k < 6; k++) p.rect(x - 52 + (k % 3) * 36, y - 24 + Math.floor(k / 3) * 26, 28, 20, [0xfdf6e3, 0xffd166, 0xff8a9a, 0x9be7ff][k % 4]); },
+    (p, x, y) => { p.box(x - 18, y - 24, 36, 48, 6, 0xbfc5cf); p.circle(x, y - 8, 9, 0x9fd3ff); p.rect(x - 2, y + 4, 4, 14, 0x5d6573); },
+    (p, x, y) => { p.box(x - 56, y - 16, 112, 32, 6, 0x8a5a2b); p.rect(x - 50, y - 10, 100, 4, 0x000000, 0.2); for (let k = 0; k < 3; k++) p.box(x - 44 + k * 34, y + 18, 26, 30, 6, [0xff5d73, 0x4fc3f7, 0x7dffa8][k]); },
+    (p, x, y) => { p.box(x - 40, y - 40, 80, 80, 4, 0x3a3a46); p.rect(x - 34, y - 34, 68, 68, 0x9fd3ff, 0.25); for (let k = 0; k < 3; k++) { p.rect(x - 24 + k * 22, y - 10, 10, 30, 0xc9a227); p.circle(x - 19 + k * 22, y - 16, 8, 0xffd166); } },
+  ],
+  public: [
+    (p, x, y) => { p.circle(x, y, 30, 0x2f5a3c); p.circle(x - 12, y - 12, 16, 0x3f7a46); p.circle(x + 12, y - 4, 14, 0x3f7a46); p.box(x - 20, y + 22, 40, 22, 4, 0xe8e2d6); },
+    (p, x, y) => { p.box(x - 60, y - 16, 120, 32, 6, 0x5b3a29); for (let k = 0; k < 4; k++) p.rect(x - 52 + k * 30, y - 10, 20, 20, 0x8a1c2c, 0.6); },
+    (p, x, y) => { for (let k = 4; k >= 1; k--) p.circle(x, y, 18 * k, 0xffb34a, 0.03); p.circle(x, y, 10, 0xffd166); p.rect(x - 2, y + 10, 4, 30, 0x222034); p.circle(x, y + 42, 10, 0x222034); },
+    (p, x, y) => { p.box(x - 36, y - 46, 72, 92, 2, 0xfdf6e3); p.rect(x - 30, y - 40, 60, 40, [0xd14b3a, 0x3d6ea8, 0x2f8a4a][(x + y) % 3 | 0]); for (let k = 0; k < 3; k++) p.rect(x - 28, y + 8 + k * 10, 56 - k * 12, 4, 0x222034); },
+  ],
+};
+function frameRoom(p: Painter, key: string) {
+  if (B.x0 > -6 && B.x1 < W + 6) return;
+  const h = HALL[key], T = 30, y0 = B.y0, y1 = B.y1;
+  for (const side of [-1, 1] as const) {
+    const wx0 = side < 0 ? -T : W, wx1 = wx0 + T;            // épaisseur du mur
+    const ox0 = side < 0 ? B.x0 : W + T, ox1 = side < 0 ? -T : B.x1; // couloir
+    if (ox1 <= ox0) continue;
+    // couloir : parquet sombre, tapis de passage, appliques
+    p.rect(ox0, y0, ox1 - ox0, y1 - y0, h.floor);
+    for (let y = al(y0, 0, 48); y < y1; y += 48) p.rect(ox0, y, ox1 - ox0, 3, 0x000000, 0.25);
+    const cx = side < 0 ? -T - 70 : W + T + 70;
+    if (h.kind === 'home') { p.rect(cx - 28, y0, 56, y1 - y0, 0x5a2e3a, 0.55); for (let y = al(y0, 0, 24); y < y1; y += 24) p.rect(cx - 22, y, 44, 3, 0xc9a227, 0.12); }
+    if (h.kind === 'school') for (let y = 180; y < y1; y += 70) { p.box(side < 0 ? -T - 46 : W + T + 4, y, 42, 62, 2, [0x3d6ea8, 0x2f8a4a, 0xd14b3a, 0xc9a227][(y / 70 | 0) % 4], 0x1a1530, 0.55); }
+    if (h.kind === 'public') for (let y = 240; y < y1; y += 220) { p.circle(cx, y, 22, 0x2f5a3c, 0.5); p.circle(cx - 8, y - 8, 12, 0x3f7a46, 0.5); }
+    for (let y = 260; y < y1; y += 260) { const lx = side < 0 ? -T - 8 : W + T + 8; for (let k = 4; k >= 1; k--) p.circle(lx, y, 22 * k, h.light, 0.035); p.circle(lx, y, 6, h.light); }
+    // mur latéral (vu du dessus) : arête claire côté pièce, ombre côté couloir
+    p.rect(wx0, y0, T, y1 - y0, h.wall); p.rect(wx0, y0, T, y1 - y0, 0x000000, 0.35);
+    p.rect(side < 0 ? wx1 - 4 : wx0, y0, 4, y1 - y0, 0xffffff, 0.12);
+    p.rect(side < 0 ? wx0 : wx1 - 4, y0, 4, y1 - y0, 0x000000, 0.4);
+    // ombre portée du mur dans la pièce
+    for (let k = 0; k < 4; k++) p.rect(side < 0 ? 0 : W - (k + 1) * 8, 150, 8, y1 - 150, 0x000000, 0.06);
+    // porte entrouverte et lumière du couloir qui entre dans la pièce
+    const dy = side < 0 ? 760 : 470, dh = 90;
+    p.rect(wx0, dy, T, dh, h.floor);
+    p.shape(side < 0 ? 0 : W - 150, dy - 20, side < 0 ? 150 : W, dy + dh + 20, (x, y) => {
+      const d = side < 0 ? x : W - x; return y > dy - d * 0.15 && y < dy + dh + d * 0.15;
+    }, h.light, 0.06);
+    const hx = side < 0 ? wx1 : wx0; p.line(hx, dy, hx + side * -1 * 0 + (side < 0 ? 34 : -34), dy + 26, 6, 0x8a5a2b);
+    p.circle(hx + (side < 0 ? 30 : -30), dy + 24, 3, 0xc9a227);
+  }
+  // Meubler le couloir et les pièces voisines (colonnes régulières, décalées)
+  const props = PROPS[h.kind];
+  for (const side of [-1, 1]) {
+    for (let c = 0, x = side < 0 ? -T - 150 : W + T + 150; side < 0 ? x > B.x0 - 60 : x < B.x1 + 60; c++, x += side * 170) {
+      for (let r = 0, y = 210 + (c % 2) * 80; y < B.y1 + 40; r++, y += 170) props[(c * 3 + r + (side > 0 ? 1 : 0)) % props.length](p, x, y);
+    }
+  }
+  // assombrir vers les bords de l'écran pour garder l'œil sur la pièce
+  for (const side of [-1, 1]) for (let k = 0; k < 10; k++) {
+    const x = side < 0 ? -T - 60 - k * 60 : W + T + 60 + k * 60;
+    p.rect(side < 0 ? B.x0 : x, B.y0, side < 0 ? x - B.x0 : B.x1 - x, B.y1 - B.y0, 0x05040c, 0.07);
+  }
+  // le mur du fond s'arrête aux murs latéraux : au-delà, plafond sombre du couloir
+  if (B.x0 < -T) p.rect(B.x0, y0, -T - B.x0, 150 - y0, 0x0b0a14);
+  if (B.x1 > W + T) p.rect(W + T, y0, B.x1 - W - T, 150 - y0, 0x0b0a14);
+}
+/** Plage et camping sur grand écran : on prolonge sable, serviettes, parasols. */
+function extendOutdoor(p: Painter, key: string) {
+  if (key !== 'beach' || (B.x0 > -6 && B.x1 < W + 6)) return;
+  const cols = [[0xff5d73, 0xffffff], [0x4fc3f7, 0xffd166], [0x7dffa8, 0x2f8a4a], [0xb39ddb, 0xffffff]];
+  for (const side of [-1, 1]) for (let i = 0; i < 6; i++) {
+    const x = side < 0 ? -120 - (i % 2) * 220 : W + 120 + (i % 2) * 220, y = 330 + i * 110 + (i % 2) * 30;
+    if (x < B.x0 - 80 || x > B.x1 + 80) continue;
+    if (i % 3 === 2) {
+      p.ellipse(x + 14, y + 14, 60, 44, 0x000000, 0.12);
+      p.shape(x - 54, y - 54, x + 54, y + 54, (xx, yy) => (xx - x) ** 2 + (yy - y) ** 2 <= 2916 && Math.floor((Math.atan2(yy - y, xx - x) + 3.2) / 0.785) % 2 === 0, [0x3d6ea8, 0xffd166, 0x7dffa8][i % 3]);
+      p.shape(x - 54, y - 54, x + 54, y + 54, (xx, yy) => (xx - x) ** 2 + (yy - y) ** 2 <= 2916 && Math.floor((Math.atan2(yy - y, xx - x) + 3.2) / 0.785) % 2 === 1, 0xffffff);
+    } else {
+      const [a, b] = cols[(i + (side > 0 ? 1 : 0)) % 4];
+      p.rect(x - 100, y - 36, 200, 72, 0x000000, 0.12); p.rect(x - 96, y - 40, 192, 72, a); for (let xx = x - 96; xx < x + 96; xx += 32) p.rect(xx, y - 40, 12, 72, b, 0.8);
+      p.circle(x + 60, y + 50, 6, 0xffd166); p.box(x - 80, y + 44, 16, 20, 4, 0xff5d73);
+    }
+  }
+}
+
 export function bakeBackground(scene: Phaser.Scene, w: World, v: View) {
   B = { x0: v.x0, y0: v.y0, x1: v.x1, y1: v.y1 };
   const g = scene.make.graphics({}, false); const p = new Painter(g);
   const key = SCENES[w.L.scene] ? w.L.scene : 'room';
   SCENES[key](p);
   const deco = decorate2(p, key, B);
+  if (INDOOR.has(key)) frameRoom(p, key); else extendOutdoor(p, key);
   furniture(p, w);
   const rt = scene.add.renderTexture(v.x0, v.y0, v.VW, v.VH).setOrigin(0, 0);
   rt.draw(g, v.OX, v.OY); g.destroy();

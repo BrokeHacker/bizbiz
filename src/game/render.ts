@@ -6,7 +6,7 @@ import { THROW } from '../data/levels';
 import { clamp, dist, rand } from '../util';
 import { sfx } from '../audio';
 import { ImgPool, TxtPool } from './pools';
-import { bakeBackground } from './backgrounds';
+import { INDOOR, bakeBackground } from './backgrounds';
 import { view, type View } from '../view';
 import type { World, Person } from './world';
 
@@ -69,7 +69,9 @@ export class Renderer {
     const v = this.v = view(this.scene), w = this.w;
     this.scene.cameras.main.setSize(v.VW, v.VH);
     this.hudCam.setSize(v.VW, v.VH);
-    w.bounds = { x0: v.x0, y0: v.y0, x1: v.x1, y1: v.y1 };
+    // Pièces fermées : sur grand écran, le moustique reste entre les murs.
+    const closed = INDOOR.has(w.L.scene);
+    w.bounds = { x0: closed ? Math.max(v.x0, 4) : v.x0, y0: v.y0, x1: closed ? Math.min(v.x1, W - 4) : v.x1, y1: v.y1 };
     this.bg?.destroy();
     this.bg = bakeBackground(this.scene, w, v).setDepth(0); this.addW(this.bg);
     // HUD : en haut, bords gauche/droit de l'écran ; bouton PIQUER en bas à droite
