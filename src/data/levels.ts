@@ -21,6 +21,16 @@ export const THROW: Record<string, ThrowDef> = {
   book:    { name: 'Livre', speed: 560, r: 30, wind: 0.6, hit: 'BOUQUINÉ !' },
   teddy:   { name: 'Doudou', speed: 430, r: 34, wind: 0.5, hit: 'DOUDOUÉ !' },
   pillow:  { name: 'Oreiller', speed: 380, r: 46, wind: 0.7, hit: 'OREILLÉ !' },
+  napkin:  { name: 'Serviette', speed: 420, r: 34, wind: 0.45, hit: 'SERVIETTÉ !' },
+  bread:   { name: 'Baguette', speed: 620, r: 26, wind: 0.55, hit: 'BAGUETTÉ !' },
+  paper:   { name: 'Boulette', speed: 760, r: 16, wind: 0.35, hit: 'BOULETTÉ !' },
+  eraser:  { name: 'Gomme', speed: 820, r: 14, wind: 0.35, hit: 'GOMMÉ !' },
+  popcorn: { name: 'Popcorn', speed: 560, r: 30, wind: 0.45, hit: 'POPCORNÉ !' },
+  tong:    { name: 'Tong', speed: 660, r: 24, wind: 0.45, hit: 'TONGUÉ !' },
+  ball:    { name: 'Ballon', speed: 520, r: 38, wind: 0.6, hit: 'BALLONNÉ !' },
+  mag:     { name: 'Magazine', speed: 560, r: 32, wind: 0.5, hit: 'MAGAZINÉ !' },
+  cup:     { name: 'Gobelet', speed: 600, r: 22, wind: 0.45, hit: 'CAFÉINÉ !' },
+  pen:     { name: 'Stylo', speed: 880, r: 14, wind: 0.35, hit: 'STYLOTÉ !' },
   spray:   { name: 'Spray', speed: 520, r: 16, wind: 0.75, cloud: 78, cloudT: 2.6, hit: 'ASPHYXIÉ !' },
 };
 
@@ -30,7 +40,14 @@ export interface PersonDef {
   x: number; y: number;
   dir: 1 | -1;           // 1 = tête à gauche
   blanket: number; skin: number; hair: number; pj?: number;
-  furn: 'bed' | 'couch' | 'bag' | 'none';
+  furn: 'bed' | 'couch' | 'bag' | 'none' | 'seat' | 'towel' | 'bunk';
+  /** Assis (bus, classe, resto…) : angle vers lequel la personne regarde. */
+  seat?: number;
+  awake?: boolean;       // éveillé en permanence (clients du resto, collègues)
+  leaves?: boolean;      // quand il craque, il quitte les lieux
+  protect?: 'crack' | 'wake'; // à ne pas faire craquer / réveiller (chauffeur, pilote…)
+  exposed?: boolean;     // ventre à l'air en permanence (plage)
+  vip?: boolean;         // cible de la mission (couronne)
   headset?: number;      // nb de piqûres pour faire tomber le casque
   headsetBack?: number;  // secondes avant qu'il le remette
   alertMul?: number;
@@ -39,6 +56,9 @@ export interface PersonDef {
   dz?: string;           // maladie portée au début (porteur)
 }
 
+export interface GuardDef { name: string; path: [number, number][]; speed?: number; cone?: number; skin: number; hair: number; pj: number; line?: string[] }
+export interface LampDef { x: number; y: number; r: number; on?: number; off?: number; ph?: number }
+
 /* ---------- Niveaux ---------- */
 export interface Level {
   id: string;
@@ -46,7 +66,22 @@ export interface Level {
   icon: string;          // clé de sprite
   pitch: string;
   rule: string;
-  scene: 'room' | 'teen' | 'tent' | 'parents' | 'building';
+  scene: string;
+  /** Campagne : chapitre (1-5) et numéro dans le chapitre (1-10). */
+  ch?: number; num?: number;
+  /** Heure affichée [début, fin] en heures (défaut : minuit → 6 h). */
+  clock?: [number, number];
+  day?: boolean;         // pas d'obscurité
+  guards?: GuardDef[];   // surveillants qui patrouillent
+  lamps?: LampDef[];     // zones éclairées (repéré si on y traîne)
+  bumps?: number;        // secousses du véhicule (1-3)
+  fans?: { x: number; y: number; r: number; s: number }[];
+  gusts?: number;        // coups de vent (intensité)
+  flash?: number;        // cinéma : période des explosions à l'écran
+  exit?: { x: number; y: number };
+  maxSpotted?: number;   // repéré plus de N fois : perdu
+  surviveWin?: boolean;  // tenir jusqu'à la fin = victoire
+  fail?: Record<string, [string, string]>; // titre + phrase pour chaque type d'échec
   dur: number;
   infinite?: boolean;
   torch?: number;        // index du dormeur qui a la lampe
@@ -178,6 +213,8 @@ export function makeEpidemic(opts: { seed?: number; germ?: string; daily?: numbe
 }
 
 export const ALL_LEVELS = [...LEVELS, INFINITE];
+/** Niveaux ajoutés par d'autres modules (campagne). */
+export const EXTRA: Level[] = [];
 
 /** Ce qui circule entre Brief → Game → End pour rejouer exactement la même partie. */
 export interface LvData { id: string; seed?: number; germ?: string; gen?: number; chain?: string[] }
@@ -192,7 +229,7 @@ export function prepare(d: LvData): LvData {
 export function resolveLevel(d: LvData): Level {
   if (d.id === 'daily') return makeEpidemic({ seed: d.seed ?? todaySeed(), daily: dailyNum() });
   if (d.id === 'epi') return makeEpidemic({ seed: d.seed, germ: d.germ });
-  return ALL_LEVELS.find(l => l.id === d.id) || LEVELS[0];
+  return EXTRA.find(l => l.id === d.id) || ALL_LEVELS.find(l => l.id === d.id) || LEVELS[0];
 }
 
 export const unlocked = (i: number, stars: Record<string, number>) => i === 0 || (stars[LEVELS[i - 1].id] || 0) > 0;
@@ -214,4 +251,10 @@ export const LINES = {
   getUp: ['Bon, je me lève !', 'Tu vas voir…', 'Cette fois je te chope !', 'RAAH, debout !'],
   backToBed: ['…zzz', 'Bon. Dodo.', 'Je laisse tomber…'],
   torch: ['Y a un truc…', 'Attends, je regarde.', "Marco, t'entends ?"],
+  leave: ["JE M'EN VAIS !", "L'ADDITION !", 'PLUS JAMAIS ICI !', 'JE DÉMISSIONNE !', 'BON, SALUT !', 'REMBOURSEZ !'],
+  bump: {
+    bus: ['Nid-de-poule !', 'Ralentisseur !', 'Virage serré !', 'Coup de frein !'],
+    train: ['Aiguillage !', 'Secousse !', 'Tunnel !'],
+    plane: ['TURBULENCES !', 'Trou d’air !', 'Ça secoue !'],
+  } as Record<string, string[]>,
 };

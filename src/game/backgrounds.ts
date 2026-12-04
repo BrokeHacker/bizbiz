@@ -3,6 +3,7 @@ import { W, H } from '../config';
 import { Painter } from '../pixel/painter';
 import type { World } from './world';
 import type { View } from '../view';
+import { PLACES } from '../data/places';
 
 /** Zone visible en coordonnées du monde (le décor déborde de la zone de jeu 600 × 960). */
 let B = { x0: 0, y0: 0, x1: W, y1: H };
@@ -114,12 +115,217 @@ function sceneBuilding(p: Painter) {
   for (let y = 172; y < B.y1; y += 18) { p.rect(14, y, 6, 9, 0x8a4b3b); p.rect(580, y + 9, 6, 9, 0x8a4b3b); }
 }
 
-const SCENES = { room: sceneRoom, teen: sceneTeen, tent: sceneTent, parents: sceneParents, building: sceneBuilding };
+
+/* ======================================================================
+ * Lieux de la campagne. Chaque décor dessine toutes ses places (vides ou non).
+ * ==================================================================== */
+const spots = (k: string) => PLACES[k].spots;
+const fill = (p: Painter, c: number) => p.rect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0, c);
+function tiles(p: Painter, x0: number, y0: number, x1: number, y1: number, a: number, b: number, sz: number) {
+  for (let y = y0; y < y1; y += sz) for (let x = x0; x < x1; x += sz) p.rect(x, y, Math.min(sz, x1 - x), Math.min(sz, y1 - y), ((Math.floor((x - x0) / sz) + Math.floor((y - y0) / sz)) % 2) ? a : b);
+}
+/** Siège vu de dessus, la personne regarde vers `ang` : dossier derrière elle. */
+function seatTop(p: Painter, x: number, y: number, ang: number, c: number, dark: number, w = 70) {
+  const bx = -Math.cos(ang), by = -Math.sin(ang);
+  p.rrect(x - w / 2, y - w / 2 + 2, w, w - 4, 12, c);
+  p.rrect(x - w / 2 + 6, y - w / 2 + 8, w - 12, w - 16, 9, dark, 0.35);
+  const cx = x + bx * (w / 2 + 2), cy = y + by * (w / 2 + 2);
+  if (Math.abs(by) > 0.5) p.rrect(x - w / 2 - 4, cy - 9, w + 8, 18, 8, dark); else p.rrect(cx - 9, y - w / 2 - 4, 18, w + 8, 8, dark);
+}
+
+function sceneBus(p: Painter) {
+  fill(p, 0x1b1d24);
+  for (let y = al(B.y0, 0, 120); y < B.y1; y += 120) { p.rect(30, y, 6, 60, 0xe9e2c8, 0.35); p.rect(564, y + 60, 6, 60, 0xe9e2c8, 0.35); }
+  p.rrect(54, 120, 492, B.y1 - 100, 26, 0x1a1530);
+  p.rrect(60, 126, 480, B.y1 - 112, 22, 0xd9dde3);
+  p.rect(84, 150, 432, B.y1 - 150, 0x3b4150);
+  for (let y = 160; y < B.y1; y += 18) p.rect(270, y, 60, 6, 0x2e333f);
+  p.rect(60, 126, 480, 30, 0x5a6b80); p.rect(90, 130, 420, 18, 0x9fd3ff, 0.55);
+  p.rrect(96, 160, 180, 40, 8, 0x22262f); p.ring(170, 196, 26, 6, 0x1a1530); p.circle(170, 196, 6, 0x1a1530);
+  for (let y = 250; y < B.y1; y += 128) { p.rect(60, y, 24, 96, 0x2b3c5c); p.rect(64, y + 6, 16, 84, 0x4a6a96, 0.8); p.rect(516, y, 24, 96, 0x2b3c5c); p.rect(520, y + 6, 16, 84, 0x4a6a96, 0.8); }
+  p.rect(516, 262, 24, 84, 0xffc94a); for (let i = 0; i < 3; i++) p.rect(486 - i * 10, 270 + i * 24, 30, 6, 0xc9a227);
+  for (const s of spots('bus')) seatTop(p, s.x, s.y, s.seat!, 0x7a2f3a, 0x4a1a24, 66);
+  for (let y = 330; y < B.y1; y += 128) { p.circle(272, y, 6, 0xffc94a); p.circle(328, y + 64, 6, 0xffc94a); }
+  p.rect(462, 158, 40, 20, 0x111111); p.rect(466, 162, 32, 12, 0xff8a3a, 0.9);
+}
+
+function sceneClassroom(p: Painter) {
+  fill(p, 0xc9b48a);
+  tiles(p, B.x0, 150, B.x1, B.y1, 0xc9b48a, 0xbfa87c, 60);
+  p.rect(B.x0, B.y0, B.x1 - B.x0, 150 - B.y0, 0x6f9a7a); p.rect(B.x0, 147, B.x1 - B.x0, 3, 0x000000, 0.3);
+  p.box(130, 96, 340, 54, 4, 0x2f5a3c); p.rect(150, 108, 120, 3, 0xffffff, 0.6); p.rect(150, 120, 170, 3, 0xffffff, 0.6); p.rect(150, 132, 90, 3, 0xffffff, 0.6); p.rect(360, 110, 60, 30, 0xffffff, 0.15);
+  p.circle(520, 118, 18, 0xffffff); p.ring(520, 118, 18, 3, 0x1a1530); p.line(520, 118, 520, 106, 3, 0x1a1530); p.line(520, 118, 530, 118, 3, 0x1a1530);
+  p.box(40, 104, 60, 40, 4, 0xffd166); p.rect(50, 114, 40, 6, 0xd14b3a);
+  p.box(190, 205, 220, 70, 8, 0x8a5a2b); p.rect(210, 218, 60, 40, 0xfdf6e3); p.circle(370, 236, 10, 0xd14b3a); p.rect(300, 226, 40, 26, 0x3d6ea8);
+  for (let y = 190; y < B.y1; y += 150) { p.rect(B.x0, y, 18 - B.x0 + B.x0, 1, 0); p.rect(Math.max(B.x0, -40), y, 18 + Math.min(0, 40 + B.x0) + 40, 90, 0x9fd3ff, 0.4); }
+  for (const s of spots('classroom')) {
+    p.box(s.x - 58, s.y - 78, 116, 50, 4, 0xc9a26b); p.rect(s.x - 40, s.y - 70, 44, 32, 0xfdf6e3); p.rect(s.x + 14, s.y - 66, 30, 6, 0x5b4bb7);
+    p.rrect(s.x - 30, s.y + 10, 60, 40, 8, 0x4f6fa8); p.rect(s.x - 26, s.y + 40, 52, 10, 0x2f4a7a);
+  }
+  p.box(28, 880, 40, 60, 6, 0x5b4bb7); p.box(530, 640, 40, 50, 6, 0xd46a2f);
+}
+
+function sceneRestaurant(p: Painter) {
+  planks(p, 0x6b3f2a, 0x000000, 0.2);
+  wall(p, 0x7a2e2e);
+  p.box(40, 92, 330, 56, 6, 0x4a2a1a); for (let i = 0; i < 9; i++) p.rect(56 + i * 34, 70 + (i % 3) * 6, 12, 26, [0x3f7f3a, 0x8a1c2c, 0xc9a227][i % 3]);
+  p.box(450, 70, 90, 80, 6, 0x5b3a29); p.circle(495, 104, 18, 0xffe08a, 0.8); p.ring(495, 104, 18, 4, 0x1a1530);
+  for (const [x, y] of [[170, 320], [430, 320], [170, 560], [430, 560], [170, 800], [430, 800]]) {
+    for (const dy of [-64, 64]) { p.rrect(x - 30, y + dy - 22 + Math.sign(dy) * 18, 60, 44, 10, 0x5b3a29); }
+    p.circle(x, y, 62, 0x1a1530); p.circle(x, y, 58, 0xf4efe6); p.ring(x, y, 50, 2, 0xd8cdb8);
+    for (const dy of [-34, 34]) { p.circle(x, y + dy, 16, 0xffffff); p.ring(x, y + dy, 16, 3, 0xcfc6b2); p.rect(x + 22, y + dy - 10, 3, 20, 0x9a9fb5); p.rect(x - 25, y + dy - 10, 3, 20, 0x9a9fb5); }
+    p.circle(x - 30, y, 7, 0xbfe7ff, 0.8); p.circle(x + 30, y, 7, 0x8a1c2c, 0.8);
+    p.rect(x - 3, y - 8, 6, 14, 0xfffbe0); p.circle(x, y - 10, 4, 0xffb34a);
+  }
+  for (const [x, y] of [[40, 940], [560, 940], [560, 180]]) { p.circle(x, y, 26, 0x3f6b3a); p.circle(x - 10, y - 12, 14, 0x4e8a45); }
+  p.rect(250, B.y1 - 24, 100, 24, 0x2a1a12);
+}
+
+function sceneCinema(p: Painter) {
+  fill(p, 0x1d1424);
+  p.rect(B.x0, B.y0, B.x1 - B.x0, 180 - B.y0, 0x0d0a14);
+  p.rect(40, 140, 520, 34, 0xdfe8ff); p.rect(40, 140, 520, 34, 0x9fc3ff, 0.4); p.rect(36, 136, 528, 4, 0x1a1530);
+  for (let i = 0; i < 5; i++) p.rect(40, 174 + i * 9, 520, 9, 0x9fc3ff, 0.09 - i * 0.015);
+  for (const y of [400, 528, 656, 784, 912]) {
+    p.rect(B.x0, y - 56, B.x1 - B.x0, 6, 0x000000, 0.35);
+    p.rect(B.x0, y - 50, B.x1 - B.x0, 112, 0x24182c, 0.6);
+  }
+  for (const s of spots('cinema')) { seatTop(p, s.x, s.y, UPA, 0x8a1c2c, 0x5a0f1c, 64); p.rect(s.x + 34, s.y - 26, 8, 52, 0x2a1a20); }
+  for (let y = 360; y < B.y1; y += 64) { p.rect(B.x0 + 8, y, 6, 6, 0xffe08a, 0.6); }
+  p.box(548, 290, 50, 22, 4, 0x2e7d32); p.rect(556, 297, 34, 8, 0xc8f7c5);
+}
+const UPA = -Math.PI / 2, DOWNA = Math.PI / 2;
+
+function sceneLibrary(p: Painter) {
+  planks(p, 0x5a3e2b, 0x000000, 0.18);
+  wall(p, 0x3d2b22);
+  const books = [0x8a1c2c, 0x3d6ea8, 0x2f8a4a, 0xc9a227, 0x5b4bb7, 0xd46a2f, 0xe7e2f5];
+  const shelf = (x: number, y: number, w: number, h: number, vert: boolean) => {
+    p.box(x, y, w, h, 3, 0x4a2a1a);
+    if (vert) for (let yy = y + 6; yy < y + h - 6; yy += 12) p.rect(x + 6, yy, w - 12, 9, books[(yy / 12 | 0) % books.length]);
+    else for (let xx = x + 6; xx < x + w - 6; xx += 12) p.rect(xx, y + 6, 9, h - 12, books[(xx / 12 | 0) % books.length]);
+  };
+  shelf(30, 80, 540, 60, false);
+  shelf(B.x0 + 4 < 0 ? -30 : 6, 180, 40, 760, true); shelf(554, 180, 40, 760, true);
+  p.box(220, 180, 160, 60, 6, 0x6b4423); p.rect(236, 192, 40, 30, 0xfdf6e3); p.circle(350, 206, 10, 0xc9a227);
+  p.ellipse(300, 500, 150, 60, 0x6b2a2a, 0.5);
+  for (const [x, y] of [[165, 360], [435, 360], [165, 640], [435, 640]]) {
+    p.box(x - 112, y - 44, 224, 92, 8, 0x6b4423);
+    p.rect(x - 70, y + 8, 40, 28, 0xfdf6e3); p.rect(x - 51, y + 8, 2, 28, 0x9a8a70); p.rect(x + 32, y + 8, 40, 28, 0xfdf6e3); p.rect(x + 51, y + 8, 2, 28, 0x9a8a70);
+    p.rect(x - 4, y - 30, 8, 26, 0xc9a227); p.ellipse(x, y - 30, 30, 12, 0x2f8a4a); p.ellipse(x, y - 32, 24, 7, 0x5fbf6a);
+    for (const dx of [-52, 52]) p.rrect(x + dx - 28, y + 84 - 4, 56, 44, 8, 0x5b3a29);
+  }
+}
+
+function sceneOffice(p: Painter) {
+  fill(p, 0x4a5568);
+  tiles(p, B.x0, 150, B.x1, B.y1, 0x4a5568, 0x435064, 60);
+  wall(p, 0xd9dde3);
+  for (let x = 120; x < 340; x += 70) { p.rect(x, 96, 50, 50, 0x9fd3ff, 0.7); p.rect(x, 96, 50, 4, 0x8a96a8); }
+  p.box(16, 150, 84, 92, 4, 0x9aa3b0); p.rect(56, 154, 3, 84, 0x5d6573); p.rect(36, 248, 44, 4, 0xffc94a);
+  p.rect(340, 150, 6, 190, 0x9fd3ff, 0.9); p.rect(340, 334, 260, 6, 0x9fd3ff, 0.9); p.rect(346, 156, 254, 178, 0x9fd3ff, 0.08);
+  p.box(400, 190, 140, 50, 6, 0x6b4423); p.rect(440, 196, 60, 30, 0x222034); p.rect(444, 200, 52, 22, 0x4fa8e0, 0.6);
+  p.circle(570, 300, 20, 0x3f6b3a); p.circle(562, 290, 12, 0x4e8a45);
+  p.box(500, 182, 30, 12, 2, 0xc9a227);
+  for (const [x, y] of [[150, 470], [400, 470], [150, 760], [400, 760]]) {
+    p.box(x - 84, y - 40, 168, 80, 4, 0xe8e8e8); p.rect(x - 84, y - 2, 168, 4, 0xa0a8b4);
+    for (const dy of [-1, 1]) {
+      p.rect(x - 26, y + dy * 12 - 8, 52, 16, 0x222034); p.rect(x - 22, y + dy * 12 - 5, 44, 10, 0x4fa8e0, 0.7);
+      p.rect(x - 20, y + dy * 30 - 4, 40, 8, 0x5d6573); p.rect(x + 34, y + dy * 26 - 8, 14, 16, 0xffffff);
+      p.circle(x, y + dy * 72, 26, 0x222034); p.circle(x, y + dy * 72, 20, 0x3b4150);
+    }
+  }
+  p.box(24, 520, 50, 70, 6, 0x5d6573); p.rect(32, 530, 34, 20, 0x222034); p.circle(49, 572, 6, 0xd14b3a);
+  p.box(24, 860, 40, 70, 6, 0x9fd3ff); p.rect(30, 840, 28, 24, 0x4fa8e0, 0.7);
+}
+
+function scenePlane(p: Painter) {
+  fill(p, 0x0f1630);
+  for (let i = 0; i < 12; i++) { const x = B.x0 + (i * 151) % (B.x1 - B.x0), y = B.y0 + (i * 89) % (B.y1 - B.y0); p.ellipse(x, y, 60, 18, 0xffffff, 0.05); }
+  p.shape(56, 40, 544, B.y1, (x, y) => y > 200 || ((x - 300) / 244) ** 2 + ((y - 200) / 160) ** 2 <= 1, 0xd9dde3);
+  p.shape(66, 50, 534, B.y1, (x, y) => y > 210 || ((x - 300) / 234) ** 2 + ((y - 210) / 150) ** 2 <= 1, 0x34406b);
+  p.rect(262, 160, 76, B.y1 - 160, 0x2a3356); for (let y = 170; y < B.y1; y += 30) p.rect(296, y, 8, 12, 0xffe08a, 0.25);
+  p.box(110, 190, 140, 50, 6, 0xbfc5cf); p.box(350, 190, 140, 50, 6, 0xbfc5cf); p.rect(130, 200, 40, 30, 0x8a96a8); p.rect(370, 200, 30, 30, 0xd14b3a, 0.7);
+  for (let y = 300; y < B.y1; y += 120) { p.ellipse(62, y, 6, 14, 0x0f1630); p.ellipse(538, y, 6, 14, 0x0f1630); }
+  for (const s of spots('plane')) { seatTop(p, s.x, s.y, UPA, 0x5d6d9a, 0x3a4670, 64); p.rect(s.x - 20, s.y + 30, 40, 10, 0xffffff, 0.8); }
+}
+
+/** Couchette ou lit superposé : cadre, matelas, oreiller (côté tête). */
+function berth(p: Painter, x: number, y: number, dir: number, frame: number, sheet: number) {
+  p.box(x - 120, y - 52, 240, 104, 6, frame); p.rrect(x - 112, y - 44, 224, 88, 6, sheet);
+  p.box(x - 88 * dir - 26, y - 34, 52, 68, 12, 0xfbf7ef);
+}
+
+function sceneTrain(p: Painter) {
+  fill(p, 0x241a14);
+  for (const [y0, y1] of [[160, 560], [584, 960]]) {
+    p.rect(40, y0, 520, y1 - y0, 0x5a3e2b); p.rect(40, y0, 520, 6, 0x2a1a10);
+    for (let x = 52; x < 548; x += 40) p.rect(x, y0 + 8, 3, y1 - y0 - 10, 0x000000, 0.12);
+    p.rect(286, y0 + 10, 28, y1 - y0 - 20, 0x3b2a1c);
+    p.rect(B.x0, (y0 + y1) / 2 - 40, 40 - B.x0, 80, 0x1a2440); p.rect(B.x0, (y0 + y1) / 2 - 34, 36 - B.x0, 68, 0x31447a);
+    p.rect(560, y0, 40, y1 - y0, 0x3b2a1c);
+  }
+  p.rect(40, 560, 520, 24, 0x1a120c);
+  for (const s of spots('train')) berth(p, s.x, s.y, s.dir!, 0x3b2a1c, 0x2f6fa8);
+  for (const y of [362, 774]) { p.rect(296, y - 20, 8, 40, 0xc9a227); p.box(270, y - 12, 60, 24, 4, 0x8a5a2b); }
+}
+
+function sceneColo(p: Painter) {
+  planks(p, 0x7a5a3a, 0x000000, 0.2);
+  wall(p, 0x4a6b8a);
+  windowPane(p, 250, 96, 110, 48, 0x4a6b8a);
+  for (let i = 0; i < 7; i++) p.shape(60 + i * 26, 96, 80 + i * 26, 124, (x, y) => Math.abs(x - (70 + i * 26)) <= (124 - y) * 0.36, [0xff5d73, 0xffd166, 0x4fc3f7, 0x7dffa8][i % 4]);
+  p.box(420, 98, 50, 46, 4, 0xfdf6e3); p.rect(428, 106, 34, 4, 0x3d6ea8); p.rect(428, 116, 26, 4, 0x3d6ea8);
+  for (const s of spots('colo')) { berth(p, s.x, s.y, s.dir!, 0x2f5a3c, 0x9ccc65); p.box(s.x + 100 * s.dir! - 20, s.y + 56, 40, 28, 4, 0x8a5a2b); }
+  p.rect(260, B.y1 - 20, 80, 20, 0x3b2a1c);
+  p.circle(300, 960, 0, 0);
+}
+
+function sceneBeach(p: Painter) {
+  fill(p, 0xe8cf8f);
+  for (let i = 0; i < 240; i++) { const x = B.x0 + (i * 53) % (B.x1 - B.x0), y = 260 + (i * 37) % Math.max(10, B.y1 - 260); p.rect(x, y, 3, 3, i % 3 ? 0xd4b878 : 0xf5e2b0); }
+  p.rect(B.x0, B.y0, B.x1 - B.x0, 250 - B.y0, 0x3fa7d6);
+  for (let y = B.y0 + 20; y < 240; y += 28) for (let x = al(B.x0, (y * 3) % 60, 60); x < B.x1; x += 60) p.rect(x, y, 30, 3, 0x9fdcf5, 0.6);
+  p.shape(B.x0, 236, B.x1, 262, (x, y) => y < 248 + Math.sin(x / 26) * 8, 0xffffff, 0.8);
+  p.box(520, 270, 50, 70, 4, 0xf2f2f2); p.rect(524, 274, 42, 18, 0xd14b3a); p.line(528, 340, 516, 380, 4, 0xbdbdbd); p.line(562, 340, 574, 380, 4, 0xbdbdbd);
+  const towels = [[0xff5d73, 0xffffff], [0x4fc3f7, 0xffd166], [0x7dffa8, 0x2f8a4a], [0xffd166, 0xd46a2f], [0xb39ddb, 0xffffff], [0xff8a5c, 0x3d6ea8]];
+  spots('beach').forEach((s, i) => {
+    const [a, b] = towels[i % towels.length];
+    p.rect(s.x - 124, s.y - 50, 248, 100, 0x000000, 0.15); p.rect(s.x - 120, s.y - 46, 240, 92, a);
+    for (let x = s.x - 120; x < s.x + 120; x += 36) p.rect(x, s.y - 46, 14, 92, b, 0.8);
+  });
+  for (const [x, y] of [[480, 470], [90, 680], [520, 720]]) {
+    p.ellipse(x + 14, y + 14, 66, 50, 0x000000, 0.12);
+    p.shape(x - 60, y - 60, x + 60, y + 60, (xx, yy) => (xx - x) ** 2 + (yy - y) ** 2 <= 3600 && Math.floor((Math.atan2(yy - y, xx - x) + 3.2) / 0.785) % 2 === 0, 0xd14b3a);
+    p.shape(x - 60, y - 60, x + 60, y + 60, (xx, yy) => (xx - x) ** 2 + (yy - y) ** 2 <= 3600 && Math.floor((Math.atan2(yy - y, xx - x) + 3.2) / 0.785) % 2 === 1, 0xffffff);
+    p.circle(x, y, 6, 0x5b3a29);
+  }
+  p.rrect(300, 690, 46, 34, 6, 0xc9a26b); p.rect(306, 676, 8, 14, 0xc9a26b); p.rect(332, 676, 8, 14, 0xc9a26b);
+  p.box(80, 470, 26, 24, 4, 0x4fc3f7); p.circle(400, 960, 16, 0xffd166);
+}
+
+function sceneLiving(p: Painter) {
+  planks(p, 0x6b4f3a, 0x000000, 0.2);
+  wall(p, 0x8a6a5a);
+  p.box(200, 150, 200, 34, 6, 0x3b2a1c);
+  p.box(220, 112, 160, 70, 4, 0x1a1a22); p.rect(228, 118, 144, 56, 0x4f6fa8, 0.8);
+  p.ellipse(300, 600, 210, 140, 0x7d4a4a, 0.6); p.ellipse(300, 600, 190, 120, 0x9a5a5a, 0.4);
+  p.box(230, 700, 140, 70, 10, 0x5b3a29); p.rect(250, 714, 30, 24, 0xfdf6e3); p.circle(330, 730, 10, 0xd14b3a); p.rect(300, 740, 40, 10, 0x222034);
+  for (const s of spots('living')) if (s.seat !== undefined) { p.box(s.x - 56, s.y - 56, 112, 112, 22, 0x6b4f8a); p.rrect(s.x - 38, s.y - 38, 76, 76, 14, 0x8565a8); }
+  p.box(40, 180, 70, 160, 4, 0x5b3a29); for (let y = 190; y < 330; y += 30) p.rect(48, y, 54, 20, [0x8a1c2c, 0x3d6ea8, 0xc9a227][(y / 30 | 0) % 3]);
+  p.circle(540, 220, 26, 0x3f6b3a); p.circle(530, 205, 16, 0x4e8a45);
+  p.ellipse(520, 960 - 70, 40, 26, 0xd46a2f); p.ellipse(520, 960 - 70, 30, 18, 0xffb36e);
+}
+
+const SCENES = { room: sceneRoom, teen: sceneTeen, tent: sceneTent, parents: sceneParents, building: sceneBuilding,
+  bus: sceneBus, classroom: sceneClassroom, restaurant: sceneRestaurant, cinema: sceneCinema, library: sceneLibrary,
+  office: sceneOffice, plane: scenePlane, train: sceneTrain, colo: sceneColo, beach: sceneBeach, living: sceneLiving } as Record<string, (p: Painter) => void>;
 
 /** Meubles des dormeurs (fixes) : lit, canapé, duvet, oreiller. */
 function furniture(p: Painter, w: World) {
   for (const q of w.people) {
     const d = q.dir, hx = q.x - 88 * d;
+    if (q.seat !== undefined || q.furn === 'towel' || q.furn === 'bunk') continue;
     if (w.L.scene === 'building') {
       if (q.furn === 'couch') { p.box(q.x - 120, q.y - 54, 240, 108, 20, 0x6b4f8a); p.rrect(q.x - 104, q.y - 38, 208, 76, 12, 0x8565a8); p.box(hx - 26, q.y - 30, 52, 60, 12, 0xe9c46a); }
       else { p.box(q.x - 118, q.y - 56, 236, 112, 10, 0x5b3a29); p.rrect(q.x - 110, q.y - 48, 220, 96, 8, 0xe8e2d6); p.box(hx - 28, q.y - 38, 56, 76, 12, 0xfbf7ef); }

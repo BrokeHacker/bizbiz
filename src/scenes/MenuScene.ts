@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { W, C, T } from '../config';
 import { LEVELS, INFINITE, unlocked, makeEpidemic, dailyNum, prepare, type Level, type LvData } from '../data/levels';
+import { starsTotal } from '../data/campaign';
 import { DEX, dzFromId, dzName, dzCss } from '../data/diseases';
 import { readIncoming } from '../share';
 import { responsiveMenu, view } from '../view';
@@ -25,16 +26,14 @@ export class MenuScene extends Phaser.Scene {
     logo(this, W / 2, 208);
     text(this, W / 2, 266, 'Tu es un moustique. Ils veulent dormir.', 19, T.dim);
 
-    const Y0 = 300, DY = 96;
-    LEVELS.forEach((L, i) => {
-      const ok = unlocked(i, save.stars);
-      this.card(Y0 + i * DY, L, { id: L.id }, `Nuit ${i + 1} · ${L.name}`, ok ? L.pitch : 'Réussis la nuit précédente', ok, ok ? save.stars[L.id] || 0 : -1);
-    });
-    this.card(Y0 + 3 * DY, INFINITE, { id: 'inf' }, INFINITE.name, INFINITE.pitch, true, -1, 'gold', save.best ? ['Record', save.best.toLocaleString('fr-FR')] : null);
+    const Y0 = 304, DY = 112;
+    const total = starsTotal(save.stars);
+    this.card(Y0, { ...INFINITE, icon: 'star' }, { id: '__campaign' }, 'Campagne', '50 missions · 5 chapitres · 15 lieux', true, -1, '', ['Étoiles', `${total}/150`]);
+    this.card(Y0 + DY, INFINITE, { id: 'inf' }, INFINITE.name, INFINITE.pitch, true, -1, 'gold', save.best ? ['Record', save.best.toLocaleString('fr-FR')] : null);
     const epi = makeEpidemic({ seed: 1 });
-    this.card(Y0 + 4 * DY, epi, { id: 'epi' }, 'Épidémie', '8 dormeurs. Contamine tout l\'immeuble.', true, save.stars.epi || 0, 'green');
+    this.card(Y0 + 2 * DY, epi, { id: 'epi' }, 'Épidémie', '8 dormeurs. Contamine tout l\'immeuble.', true, save.stars.epi || 0, 'green');
     const n = dailyNum(), played = save.daily.n === n;
-    this.card(Y0 + 5 * DY, { ...epi, icon: 'germ' }, { id: 'daily' }, `Souche du jour #${n}`, played ? 'Même partie pour tout le monde. Bats tes potes.' : 'Nouvelle souche ! Même partie pour tous.', true, -1, 'pink',
+    this.card(Y0 + 3 * DY, { ...epi, icon: 'germ' }, { id: 'daily' }, `Souche du jour #${n}`, played ? 'Même partie pour tout le monde. Bats tes potes.' : 'Nouvelle souche ! Même partie pour tous.', true, -1, 'pink',
       played ? ['Ton score', save.daily.best.toLocaleString('fr-FR')] : ['', 'NOUVEAU'], !played);
 
     text(this, W / 2, 896, view(this).touch ? 'Glisse pour voler · PIQUER pour piquer' : 'La souris guide le moustique · Clic (ou Espace) pour piquer', 15, T.dim);
@@ -126,6 +125,6 @@ export class MenuScene extends Phaser.Scene {
     if (!ok) return;
     const zone = this.add.zone(x, y, w, h).setOrigin(0).setInteractive({ useHandCursor: true });
     zone.on('pointerover', () => draw(true)); zone.on('pointerout', () => draw(false));
-    zone.on('pointerup', () => { sfx.unlock(); sfx.play('click'); this.scene.start('Brief', prepare(data)); });
+    zone.on('pointerup', () => { sfx.unlock(); sfx.play('click'); if (data.id === '__campaign') this.scene.start('Chapters'); else this.scene.start('Brief', prepare(data)); });
   }
 }

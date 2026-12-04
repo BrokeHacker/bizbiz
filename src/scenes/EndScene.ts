@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { W, T, C } from '../config';
 import { LEVELS, rankOf, resolveLevel, type LvData } from '../data/levels';
+import { nextLevel, levelOpen } from '../data/campaign';
 import { dzFromId, dzName, dzCss, dzColor } from '../data/diseases';
 import { strainLink, ensurePseudo, shareText } from '../share';
 import { responsiveMenu } from '../view';
@@ -34,15 +35,20 @@ export class EndScene extends Phaser.Scene {
 
   create(d: EndData) {
     const L = resolveLevel(d), idx = LEVELS.indexOf(L), epi = !!L.epidemic;
-    const won = d.result === 'win', hasNext = won && idx >= 0 && idx < LEVELS.length - 1;
+    const nxt = L.ch ? nextLevel(L) : undefined;
+    const won = d.result === 'win', hasNext = won && !!nxt && levelOpen(nxt, save.stars);
     responsiveMenu(this, d); fadeIn(this); starfield(this);
     this.time.delayedCall(won ? 700 : 300, () => music.play());
     panel(this, 40, 70, W - 80, 820, C.panel);
 
     /* 1. Verdict */
-    const icon = won ? L.icon : d.result === 'baby' ? 'baby' : 'splat';
+    const icon = won ? L.icon : d.result === 'baby' ? 'baby' : d.result === 'protect' ? 'shield' : d.result === 'spotted' ? 'flashlight' : 'splat';
     const ic = this.add.image(W / 2, 150, icon).setScale(0.5);
     this.tweens.add({ targets: ic, scale: 2.2, duration: 320, ease: 'Back.out' });
+    const FAIL: Record<string, [string, string]> = { protect: ['RATÉ !', 'Il ne fallait pas le toucher.'], spotted: ['REPÉRÉ !', 'On t’a vu une fois de trop.'], ...(L.fail || {}) };
+    if (L.clock) { TITLE.timeout = ['Temps écoulé…', T.gold]; SUB.timeout = 'La mission n’est pas remplie à temps.'; TITLE.win = ['MISSION RÉUSSIE !', T.green]; }
+    else { TITLE.timeout = ['6 h 00… raté', T.gold]; SUB.timeout = "Le réveil sonne, l'objectif n'est pas atteint."; TITLE.win = ['NUIT RÉUSSIE !', T.green]; }
+    for (const k of Object.keys(FAIL)) { TITLE[k] = [FAIL[k][0], T.pink]; SUB[k] = FAIL[k][1]; }
     const [title, col] = L.infinite ? ['SPLAT !', T.pink] : epi ? (won ? ['IMMEUBLE CONTAMINÉ !', T.green] : d.result === 'timeout' ? ['BILAN', T.gold] : TITLE[d.result] || ['Fin', T.white]) : TITLE[d.result] || ['Fin', T.white];
     text(this, W / 2, 222, title, 40, col);
     const s = Math.floor(d.t);
@@ -97,32 +103,32 @@ export class EndScene extends Phaser.Scene {
       const me = ensurePseudo();
       const st = { d: dz ? dz.id : 'hoquet', g: (d.gen || 0) + 1, n: [...(d.chain || []), me].slice(-4), s: d.score };
       const pts = d.score.toLocaleString('fr-FR') + ' pts';
-      const head = L.daily ? `BzzBzz 🦟 Souche du jour #${L.daily}` : epi ? 'BzzBzz 🦟 Épidémie' : L.infinite ? 'BzzBzz 🦟 Mode Infini' : `BzzBzz 🦟 Nuit ${idx + 1} · ${L.name}`;
+      const head = L.daily ? `BzzBzz 🦟 Souche du jour #${L.daily}` : epi ? 'BzzBzz 🦟 Épidémie' : L.infinite ? 'BzzBzz 🦟 Mode Infini' : L.ch ? `BzzBzz 🦟 Chapitre ${L.ch} · niveau ${L.num}` : `BzzBzz 🦟 Nuit ${idx + 1} · ${L.name}`;
       const body = epi ? `${'🤧'.repeat(d.infected)}${'😴'.repeat(8 - d.infected)} ${d.infected}/8\n🧬 ${d.mutations} mutation${d.mutations > 1 ? 's' : ''} · ${pts}`
-        : L.infinite ? `${rankOf(d.score)} · ${pts}` : `${d.stars.map(x => x ? '⭐' : '☆').join('')} · ${pts}`;
+        : L.infinite ? `${rankOf(d.score)} · ${pts}` : L.ch ? `${L.name}\n${d.stars.map(x => x ? '⭐' : '☆').join('')} · ${pts}` : `${d.stars.map(x => x ? '⭐' : '☆').join('')} · ${pts}`;
       const chain = st.n.length > 1 ? `\nChaîne : ${st.n.join(' → ')} → toi` : '';
       shareText(this, `${head}\n${body}\nJe t'ai refilé : ${dz ? dzName(dz) : 'un hoquet'} 🦠${chain}\nRiposte 👉 ${strainLink(st)}`);
     };
 
     /* Boutons */
     const replay = () => this.scene.start('Game', { ...d, seed: L.daily ? d.seed : epi ? Math.floor(Math.random() * 1e9) : undefined });
-    const menu = () => this.scene.start('Menu');
+    const menu = () => L.ch ? this.scene.start('Map', { ch: L.ch }) : this.scene.start('Menu');
     if (hasNext) {
-      const next = () => this.scene.start('Brief', { id: LEVELS[idx + 1].id });
-      button(this, W / 2, 752, 'NUIT SUIVANTE', next, { w: 400, h: 62, size: 24, fill: 0x7dffa8, shadow: 0x3fae6a });
+      const next = () => this.scene.start('Brief', { id: nxt!.id });
+      button(this, W / 2, 752, nxt!.ch !== L.ch ? 'CHAPITRE SUIVANT' : 'NIVEAU SUIVANT', next, { w: 400, h: 62, size: 24, fill: 0x7dffa8, shadow: 0x3fae6a });
       button(this, W / 2 - 160, 834, 'Rejouer', replay, { w: 144, h: 48, size: 17, ...SECONDARY });
       button(this, W / 2, 834, 'Partager', share, { w: 144, h: 48, size: 17, ...SECONDARY });
-      button(this, W / 2 + 160, 834, 'Menu', menu, { w: 144, h: 48, size: 17, ...SECONDARY });
+      button(this, W / 2 + 160, 834, L.ch ? 'Carte' : 'Menu', menu, { w: 144, h: 48, size: 17, ...SECONDARY });
       keys(this, next, menu);
     } else if (epi) {
       button(this, W / 2, 752, 'PARTAGER & CONTAMINER', share, { w: 440, h: 62, size: 22, fill: 0x8bc34a, shadow: 0x557a2b, icon: 'germ', iconScale: 0.7 });
       button(this, W / 2 - 104, 834, 'Rejouer', replay, { w: 192, h: 48, size: 18, ...SECONDARY });
-      button(this, W / 2 + 104, 834, 'Menu', menu, { w: 192, h: 48, size: 18, ...SECONDARY });
+      button(this, W / 2 + 104, 834, L.ch ? 'Carte' : 'Menu', menu, { w: 192, h: 48, size: 18, ...SECONDARY });
       keys(this, replay, menu);
     } else {
       button(this, W / 2, 752, 'REJOUER', replay, { w: 400, h: 62, size: 24 });
       button(this, W / 2 - 104, 834, 'Partager', share, { w: 192, h: 48, size: 18, ...SECONDARY });
-      button(this, W / 2 + 104, 834, 'Menu', menu, { w: 192, h: 48, size: 18, ...SECONDARY });
+      button(this, W / 2 + 104, 834, L.ch ? 'Carte' : 'Menu', menu, { w: 192, h: 48, size: 18, ...SECONDARY });
       keys(this, replay, menu);
     }
   }

@@ -23,7 +23,7 @@ export class BriefScene extends Phaser.Scene {
     panel(this, 40, 50, W - 80, 850, C.panel);
 
     this.add.image(W / 2, 112, L.icon).setScale(2.2);
-    text(this, W / 2, 168, idx >= 0 ? `NUIT ${idx + 1}` : L.daily ? 'DÉFI QUOTIDIEN · MÊME PARTIE POUR TOUS' : L.epidemic ? 'MODE ÉPIDÉMIE' : 'MODE INFINI', 15, T.dim);
+    text(this, W / 2, 168, L.ch ? `CHAPITRE ${L.ch} · NIVEAU ${L.num}` : idx >= 0 ? `NUIT ${idx + 1}` : L.daily ? 'DÉFI QUOTIDIEN · MÊME PARTIE POUR TOUS' : L.epidemic ? 'MODE ÉPIDÉMIE' : 'MODE INFINI', 15, T.dim);
     text(this, W / 2, 202, L.name, 34, T.gold);
     let y = 240;
     if (L.germ) {
@@ -66,7 +66,7 @@ export class BriefScene extends Phaser.Scene {
     }
 
     const go = () => this.scene.start('Game', { id: L.id });
-    const back = () => this.scene.start('Menu');
+    const back = () => L.ch ? this.scene.start('Map', { ch: L.ch }) : this.scene.start('Menu');
     button(this, W / 2, 776, 'JOUER', go, { w: 400, h: 64, size: 26 });
     button(this, W / 2, 856, 'Retour', back, { w: 192, h: 48, size: 18, ...SECONDARY });
     keys(this, go, back);

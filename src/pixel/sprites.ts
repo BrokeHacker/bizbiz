@@ -299,6 +299,130 @@ def('flashlight', { k: '#1a1530', G: '#5b5f73', g: '#9a9fb5', Y: '#ffe08a', y: '
   '......YYyY',
   '........YY',
 ]);
+def('napkin', { k: '#8a8478', W: '#fdfdf8', r: '#d14b3a' }, [
+  'kkkkkkkkkk',
+  'kWWWWWWWWk',
+  'kWrWWWWrWk',
+  'kWWWWWWWWk',
+  'kWWWrrWWWk',
+  'kWWWWWWWWk',
+  'kWrWWWWrWk',
+  'kkkkkkkkkk',
+]);
+def('bread', { k: '#6b3f17', B: '#d99a4e', b: '#f2c27a' }, [
+  '....kkkk....',
+  '..kkBBBBkk..',
+  '.kBbBBbBBBk.',
+  'kBBBbBBbBBBk',
+  'kBBBBBBBBBBk',
+  '.kBbBBbBBBk.',
+  '..kkBBBBkk..',
+  '....kkkk....',
+]);
+def('paper', { k: '#9a9fb5', W: '#ffffff', l: '#cfd8ff' }, [
+  '..kkkk..',
+  '.kWlWWk.',
+  'kWWWlWWk',
+  'kWlWWWlk',
+  'kWWlWWWk',
+  '.kWWWlk.',
+  '..kkkk..',
+]);
+def('eraser', { k: '#1a1530', P: '#ff8fb1', B: '#4fa8e0' }, [
+  'kkkkkkkkk',
+  'kPPPPBBBk',
+  'kPPPPBBBk',
+  'kPPPPBBBk',
+  'kkkkkkkkk',
+]);
+def('popcorn', { k: '#1a1530', R: '#d14b3a', W: '#fdfdf8', Y: '#ffe08a' }, [
+  '.WYW.YW.',
+  'WYWWYWWY',
+  'kWWYWWWk',
+  'kRWRWRWk',
+  'kRWRWRWk',
+  '.kRWRWk.',
+  '.kRWRWk.',
+  '..kkkk..',
+]);
+def('tong', { k: '#1a1530', B: '#4fc3f7', b: '#0288d1', w: '#ffffff' }, [
+  '..kkkk..',
+  '.kBBBBk.',
+  'kBBwBBBk',
+  'kBwBwBBk',
+  'kBBBBBBk',
+  'kBBBBBBk',
+  '.kBBBBk.',
+  '.kBBBBk.',
+  '..kbbk..',
+  '..kkkk..',
+]);
+def('ball', { k: '#1a1530', R: '#ff5d73', W: '#ffffff', Y: '#ffd166', B: '#4fa8e0' }, [
+  '...kkkk...',
+  '..kRRWWk..',
+  '.kRRRWWWk.',
+  'kRRRWWWBBk',
+  'kYYWWWBBBk',
+  'kYYYWWBBBk',
+  '.kYYWWWBk.',
+  '..kYYWWk..',
+  '...kkkk...',
+]);
+def('mag', { k: '#1a1530', P: '#f06292', W: '#fdf6e3', Y: '#ffd166' }, [
+  'kkkkkkkkkk',
+  'kPPPPPPPPk',
+  'kPYYYPPPPk',
+  'kPPPPPPPPk',
+  'kPWWWWWWPk',
+  'kPWWWWWWPk',
+  'kPPPPPPPPk',
+  'kkkkkkkkkk',
+]);
+def('cup', { k: '#1a1530', W: '#fdfdf8', b: '#6b3f17', g: '#c9c2b0' }, [
+  'kkkkkkk..',
+  'kbbbbbkkk',
+  'kWWWWWk.k',
+  'kWWWWWk.k',
+  'kWWWWWkkk',
+  'kWWWWWk..',
+  '.kgggk...',
+  '..kkk....',
+]);
+def('pen', { k: '#1a1530', B: '#3d6ea8', W: '#e0e0e0', Y: '#ffd166' }, [
+  'kk..........',
+  'kBkkkkkkkkk.',
+  'kBBBBBBBBWYk',
+  'kBkkkkkkkkk.',
+  'kk..........',
+]);
+def('crown', { k: '#1a1530', Y: '#ffd166', R: '#ff5d73' }, [
+  'k..k..k',
+  'kYkYkYk',
+  'kYYYYYk',
+  'kYRYRYk',
+  'kkkkkkk',
+]);
+def('shield', { k: '#1a1530', B: '#9be7ff', b: '#4fa8e0' }, [
+  'kkkkkkk',
+  'kBBBBbk',
+  'kBBBBbk',
+  'kBBBbbk',
+  '.kBBbk.',
+  '..kbk..',
+  '...k...',
+]);
+def('plane', { k: '#1a1530', W: '#e8eef7', B: '#4fa8e0' }, [
+  '.....kk.....',
+  '.....kWk....',
+  '.....kWk....',
+  'kkkkkkWkkkkk',
+  'kWWWWWBWWWWk',
+  'kkkkkkWkkkkk',
+  '.....kWk....',
+  '....kkWkk...',
+  '....kWWWk...',
+  '....kkkkk...',
+]);
 def('germ', { k: '#1a1530', g: '#8bc34a', G: '#c5e1a5' }, [
   '...k..k..k...',
   '....k.k.k....',

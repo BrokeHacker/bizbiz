@@ -8,6 +8,8 @@ import { BriefScene } from './scenes/BriefScene';
 import { GameScene } from './scenes/GameScene';
 import { EndScene } from './scenes/EndScene';
 import { DexScene } from './scenes/DexScene';
+import './data/campaign';
+import { ChaptersScene, MapScene } from './scenes/MapScene';
 
 class BootScene extends Phaser.Scene {
   constructor() { super('Boot'); }
@@ -29,7 +31,7 @@ async function start() {
     pixelArt: true,
     scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 3 },
-    scene: [BootScene, MenuScene, BriefScene, GameScene, EndScene, DexScene],
+    scene: [BootScene, MenuScene, BriefScene, GameScene, EndScene, DexScene, ChaptersScene, MapScene],
   });
   (window as any).__game = game; // pratique pour déboguer depuis la console
 }

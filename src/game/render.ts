@@ -90,21 +90,22 @@ export class Renderer {
 
     for (const f of w.floor) this.item(this.floorImg, f.type, f.x, f.y, f.rot, 30, Math.min(1, f.life / 3) * 0.9);
     this.drawBaby();
-    for (const p of w.people) this.drawPerson(p);
+    for (const p of w.people) if (!p.out) this.drawPerson(p);
 
     const lit = w.light > 0 ? Math.min(1, w.light / 0.4) * (w.light > 2.9 ? (Math.random() < 0.5 ? 0.6 : 1) : 1) : 0;
-    this.gDark.fillStyle(C.night, 0.62 * (1 - lit)).fillRect(v.x0 - 40, v.y0 - 40, v.VW + 80, v.VH + 80);
+    this.gDark.fillStyle(C.night, (w.L.day ? 0.08 : 0.62) * (1 - lit)).fillRect(v.x0 - 40, v.y0 - 40, v.VW + 80, v.VH + 80);
     if (lit > 0) this.gDark.fillStyle(0xffe696, 0.12 * lit).fillRect(v.x0 - 40, v.y0 - 40, v.VW + 80, v.VH + 80);
 
-    for (const p of w.people) if (p.pose !== 'lying') this.drawStanding(p);
+    for (const p of w.people) if (p.pose !== 'lying' && !p.out) this.drawStanding(p);
+    this.drawEnv();
     this.drawTorch();
-    for (const p of w.people) this.drawOverPerson(p);
+    for (const p of w.people) if (!p.out) this.drawOverPerson(p);
     this.drawBabyOver();
     for (const q of w.parts) { const r = Math.max(3, Math.round(q.r)); this.gOver.rect(q.x - r / 2, q.y - r / 2, r, r, q.c, q.life / q.max); }
     this.drawMos();
     this.drawThrows();
     for (const t of w.texts) this.fxTxt.get(t.t, clamp(t.x, v.x0 + 90, v.x1 - 90), t.y, t.big ? 26 : 17, t.c, { alpha: Math.min(1, t.life / t.max * 2) });
-    if (lit > 0) {
+    if (lit > 0 && !w.L.day) {
       this.fxTxt.get('LUMIÈRE ! Cache-toi !', 316, 180, 20, T.lamp);
       this.overImg.get('bulb', 170, 180, 1);
     }
@@ -124,6 +125,7 @@ export class Renderer {
   /* ================= Dormeurs allongés ================= */
   private drawPerson(p: Person) {
     const P = this.gPeople, w = this.w, d = p.dir, g = w.geo(p);
+    if (p.pose !== 'lying' && (p.seat !== undefined || p.furn === 'towel')) return;
     if (p.pose !== 'lying') {
       const hx0 = p.x - 88 * d, a1 = p.x + 5 * d, a2 = p.x + 118 * d;
       P.box(Math.min(a1, a2), p.y - 40, Math.abs(a2 - a1), 80, 24, p.blanket);
@@ -206,6 +208,10 @@ export class Renderer {
   /* ================= Surimpressions par dormeur ================= */
   private drawOverPerson(p: Person) {
     const O = this.gOver, w = this.w, g = w.geo(p), d = p.dir;
+    if (p.leaving) {
+      if (p.bubT > 0 && p.bubble) { const t = this.overTxt.get(p.bubble, p.sx, p.sy - 56, 15, '#ffffff', { alpha: Math.min(1, p.bubT * 3) }); void t; }
+      return;
+    }
     if (p.state === 'sleep') { const z = (p.zt % 2.4) / 2.4; this.overTxt.get('z', g.hx - 20 * d + z * 18, g.hy - 34 - z * 40, 16 + Math.round(z * 10), T.ice, { alpha: 1 - z }); }
     if (p.headset > 0 && p.state === 'sleep') { const z = ((p.zt + 1.2) % 1.8) / 1.8; this.overTxt.get('♪', g.hx + 30 * d + z * 10, g.hy + 30 - z * 30, 16, T.sky, { alpha: 1 - z }); }
 
@@ -236,34 +242,37 @@ export class Renderer {
     }
 
     // Jauges : énervement (couleur) + vigilance (jaune, seuil de réveil à 62 %)
-    const bx = p.x - 62, by = p.barBelow ? p.y + 60 : p.y - 92;
-    O.rect(bx - 3, by - 3, 130, 21, INK, 0.8);
+    const sit = p.seat !== undefined, BW = sit ? 84 : 124;
+    const bx = p.x - BW / 2, by = p.barBelow ? p.y + (sit ? 52 : 60) : p.y - (sit ? 66 : 92);
+    O.rect(bx - 3, by - 3, BW + 6, 21, INK, 0.8);
     const a = p.annoy / 100;
-    O.rect(bx, by, 124 * a, 9, Phaser.Display.Color.HSLToColor((110 - 110 * a) / 360, 0.8, 0.55).color);
-    O.rect(bx, by + 12, 124 * (p.alert / 100), 3, C.gold);
-    O.rect(bx + 124 * 0.62, by + 10, 3, 6, 0xffffff, 0.6);
+    O.rect(bx, by, BW * a, 9, Phaser.Display.Color.HSLToColor((110 - 110 * a) / 360, 0.8, 0.55).color);
+    if (!p.awake) { O.rect(bx, by + 12, BW * (p.alert / 100), 3, C.gold); O.rect(bx + BW * 0.62, by + 10, 3, 6, 0xffffff, 0.6); }
+    else O.rect(bx, by + 12, BW, 3, 0xff8a5c, 0.6);
     if (p.dz) {
       const col = dzColor(p.dz), inc = p.dzInc > 0, pu = 0.5 + 0.5 * Math.sin(w.t * 5 + p.x);
       if (!inc || Math.floor(w.t * 6) % 2) {
         O.circle(g.hx, g.hy, 40, col, 0.10 + 0.08 * pu);
         O.ring(g.hx, g.hy, 40, 2, col, 0.35 + 0.3 * pu, 7, w.t * 15);
       }
-      this.overImg.get('germ_w', bx + 138, by + 7, 0.6).setTint(col);
-      if (p.dz.fx[1]) this.overImg.get('germ_w', bx + 148, by + 15, 0.35).setTint(dzColor({ id: '', fx: [p.dz.fx[1]] }));
+      this.overImg.get('germ_w', bx + BW + 14, by + 7, 0.6).setTint(col);
+      if (p.dz.fx[1]) this.overImg.get('germ_w', bx + BW + 24, by + 15, 0.35).setTint(dzColor({ id: '', fx: [p.dz.fx[1]] }));
     }
     const face = p.state === 'rage' ? 'face_rage' : p.state === 'awake' ? 'face_angry' : p.annoy > 50 ? 'face_uneasy' : 'face_sleep';
     this.overImg.get(face, bx - 18, by + 7, 1);
     const labY = p.barBelow ? by + 30 : by - 14;
-    this.overTxt.get(p.name + (p.cracked ? ' ✓' : ''), bx + 62, labY, 15, '#e8e4ff');
-    if (p.state === 'awake' && p.slaps > 0) { this.overImg.get('hand', bx + (p.dz ? 172 : 140), by + 7, 0.45).setTint(0xff8a9a); this.overTxt.get('×' + p.slaps, bx + (p.dz ? 184 : 152), by + 7, 17, T.rose, { ox: 0 }); }
+    const lab = this.overTxt.get(p.name + (p.cracked ? ' ✓' : ''), bx + BW / 2, labY, sit ? 13 : 15, p.vip ? T.gold : p.protect ? '#9be7ff' : '#e8e4ff');
+    if (p.vip) this.overImg.get('crown', bx + BW / 2 - lab.width / 2 - 12, labY, 1);
+    if (p.protect) this.overImg.get('shield', bx + BW / 2 - lab.width / 2 - 12, labY, 1);
+    if (p.state === 'awake' && p.slaps > 0) { this.overImg.get('hand', bx + BW + (p.dz ? 48 : 16), by + 7, 0.45).setTint(0xff8a9a); this.overTxt.get('×' + p.slaps, bx + BW + (p.dz ? 60 : 28), by + 7, 17, T.rose, { ox: 0 }); }
     if (w.L.throws.length && !w.L.epidemic && p.state !== 'rage' && p.nextType) {
       const al = p.ammo > 0 ? 1 : 0.35;
       this.item(this.overImg, p.nextType, bx - 6, labY, 0, 20, al);
       this.overTxt.get('×' + p.ammo, bx + 8, labY, 14, '#e8e4ff', { ox: 0, alpha: al });
     }
     if (p.headsetBack && p.hsMax && p.headset === 0 && p.state === 'sleep') {
-      this.overImg.get('headset', bx + 142, by + 7, 0.7);
-      this.overTxt.get(Math.ceil(p.hsOffT) + 's', bx + 158, by + 7, 17, p.hsOffT < 4 ? T.rose : T.sky, { ox: 0 });
+      this.overImg.get('headset', bx + BW + 18, by + 7, 0.7);
+      this.overTxt.get(Math.ceil(p.hsOffT) + 's', bx + BW + 34, by + 7, 17, p.hsOffT < 4 ? T.rose : T.sky, { ox: 0 });
     }
     if (p.bubT > 0 && p.bubble) {
       const rageB = p.state === 'rage';
@@ -303,6 +312,41 @@ export class Renderer {
   }
 
   /* ================= Lampe torche ================= */
+  /* ================= Mécaniques de lieu ================= */
+  private drawEnv() {
+    const w = this.w, L = w.L, G = this.gTorch, O = this.gOver, v = this.v;
+    for (const l of L.lamps || []) {
+      if (!w.lampOn(l)) continue;
+      const fl = 1 + Math.sin(w.t * 9 + l.x) * 0.03;
+      for (const [k, a] of [[1, 0.09], [0.75, 0.1], [0.5, 0.12]] as const) { G.fillStyle(0xffe6a0, a); G.fillCircle(l.x, l.y, l.r * k * fl); }
+    }
+    if (w.lampT > 0) { const m = w.m; O.ring(m.x, m.y, 30, 4, 0xffe08a, 0.4 + w.lampT); }
+    for (const gd of w.guards) {
+      const c = gd.d.cone ?? 250;
+      for (const [R, al] of [[c, 0.08], [c * 0.7, 0.09], [c * 0.4, 0.11]] as const) { G.fillStyle(0xfff3b0, al); G.slice(gd.x, gd.y, R, gd.ang - 0.42, gd.ang + 0.42, false); G.fillPath(); }
+      this.drawStanding({ sx: gd.x, sy: gd.y, face: gd.ang, walk: gd.walk, pj: gd.d.pj, skin: gd.d.skin, hair: gd.d.hair, pose: 'standing', state: 'awake', name: gd.d.name, headset: 0, hand: null, throwing: null } as unknown as Person);
+      if (gd.bubT > 0 && gd.bubble) {
+        const t = this.overTxt.get(gd.bubble, 0, 0, 15, '#1a1530', { stroke: false, ox: 0 });
+        const bw = t.width + 18, x = clamp(gd.x - bw / 2, v.x0 + 6, v.x1 - bw - 6), y = gd.y - 86;
+        t.setPosition(Math.round(x + 9), Math.round(y + 14)); O.box(x, y, bw, 28, 9, 0xfffdf5, INK);
+      }
+    }
+    for (const f of L.fans || []) {
+      O.ring(f.x, f.y, f.r, 2, 0xbfe7ff, 0.12, 10, w.t * 40);
+      for (let i = 0; i < 3; i++) { const a = w.t * 9 + i * 2.094; O.line(f.x, f.y, f.x + Math.cos(a) * 46, f.y + Math.sin(a) * 46, 12, 0xd9d4c7, 0.85); }
+      O.circle(f.x, f.y, 10, 0x8a8478);
+    }
+    if (L.gusts && w.gust.on > 0) {
+      const gx = w.gust.x, gy = w.gust.y;
+      for (let i = 0; i < 9; i++) {
+        const x = v.x0 + ((i * 173 + w.t * 520 * Math.sign(gx || 1)) % v.VW + v.VW) % v.VW, y = 180 + ((i * 97) % 700);
+        O.line(x, y, x - gx * 60, y - gy * 60, 3, 0xe0f4ff, 0.35);
+      }
+    }
+    if (w.flashing > 0) { G.fillStyle(0xfff0d0, 0.5 * (w.flashing / 0.7)); G.fillRect(v.x0, v.y0, v.VW, v.VH); }
+    if (w.bumpWarn > 0 && Math.floor(w.t * 8) % 2) this.fxTxt.get('!', w.m.x, w.m.y - 40, 30, T.gold);
+  }
+
   private drawTorch() {
     const t = this.w.torch; if (!t || t.on <= 0) return;
     const p = this.w.people[t.owner], g = this.w.geo(p), G = this.gTorch, A = 0.36;
@@ -365,8 +409,8 @@ export class Renderer {
       I.get('infinity', cx - 38, 32, 1);
       X.get('Difficulté x' + w.nightFactor().toFixed(1), cx, 68, 14, T.dim);
     } else {
-      const mins = Math.floor(Math.min(1, w.t / w.dur) * 360), hh = Math.floor(mins / 60), mm = mins % 60;
-      X.get('0' + hh + ':' + (mm < 10 ? '0' : '') + mm, cx, 32, 34, T.gold);
+      const [h0, h1] = L.clock || [0, 6], mins = Math.floor(h0 * 60 + Math.min(1, w.t / w.dur) * (h1 - h0) * 60), hh = Math.floor(mins / 60) % 24, mm = mins % 60;
+      X.get((hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm, cx, 32, 34, T.gold);
       X.get(L.name, cx, 68, 14, T.dim);
     }
     X.get(Math.floor(w.score).toLocaleString('fr-FR'), VW - 16, 30, 28, T.white, { ox: 1 });
