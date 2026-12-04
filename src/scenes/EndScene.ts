@@ -90,11 +90,11 @@ export class EndScene extends Phaser.Scene {
       });
     }
     if (d.gemsWon) {
-      const gw = text(this, W / 2 + 14, 548, `+${d.gemsWon} Bzz`, 22, T.gold, { fontFamily: NUM }); this.add.image(W / 2 - gw.width / 2 - 6, 548, 'globule');
+      const gw = text(this, W / 2 + 14 - (d.lifeLost ? 120 : 0), 548, `+${d.gemsWon} Bzz`, 22, T.gold, { fontFamily: NUM }); this.add.image(gw.x - gw.width / 2 - 6 - 14, 548, 'globule');
       this.tweens.add({ targets: gw, scale: 1.12, duration: 380, yoyo: true, repeat: 2, delay: 900 });
     }
     if (d.lifeLost) {
-      const lt = text(this, W / 2 + 16, 548, `−1 vie · il t'en reste ${lives()}`, 20, T.pink, { fontFamily: NUM }); this.add.image(W / 2 - lt.width / 2 - 8, 548, 'heart');
+      const lt = text(this, W / 2 + 16 + (d.gemsWon ? 70 : 0), 548, d.gemsWon ? `−1 vie (reste ${lives()})` : `−1 vie · il t'en reste ${lives()}`, 20, T.pink, { fontFamily: NUM }); this.add.image(lt.x - lt.width / 2 - 8 - 16, 548, 'heart');
     }
     divider(this, 572);
 

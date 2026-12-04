@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { TEXT_RES, FONT } from '../config';
+import { TEXT_RES, FONT, BODY } from '../config';
 import { noLig } from '../util';
 
 /** Réserve d'images réutilisées d'une frame à l'autre (évite de créer/détruire en boucle). */
@@ -34,10 +34,12 @@ export class TxtPool {
       this.list.push(t); this.onNew(t);
     }
     this.i++;
-    s = noLig(s);
-    const st = o.stroke === false ? 0 : Math.max(3, Math.round(size / 5));
+    if (size > 22) s = noLig(s);
+    const st = o.stroke === false ? 0 : size <= 22 ? Math.max(2, Math.round(size / 6)) : Math.max(3, Math.round(size / 5));
     const sig = `${size}|${color}|${st}|${o.wrap || 0}`;
     if (t.getData('sig') !== sig) {
+      const small = size <= 22;
+      t.setFontFamily(small ? BODY : FONT).setFontStyle(small ? '800' : 'normal');
       t.setFontSize(size).setColor(color).setStroke('#1a1530', st);
       t.setWordWrapWidth(o.wrap || null as any);
       t.setData('sig', sig);

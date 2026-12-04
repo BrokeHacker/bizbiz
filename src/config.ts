@@ -7,6 +7,8 @@ export const PX = 3;
 
 export const FONT = '"Pixelify Sans", monospace';
 /** Police des chiffres/prix : Pixelify rend mal 2/5/8 et le €, on prend une police ronde très lisible. */
+/** Police des petits textes (≤ 22 px) : la police pixel y devient illisible (S/5, 3/8…). */
+export const BODY = '"Nunito", "Pixelify Sans", sans-serif';
 export const NUM = '"Lilita One", "Pixelify Sans", sans-serif';
 
 /** Palette commune (couleurs en 0xRRGGBB pour Phaser, en '#rrggbb' pour les textes). */

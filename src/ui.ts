@@ -1,15 +1,20 @@
 import Phaser from 'phaser';
-import { FONT, C, T, TEXT_RES } from './config';
+import { FONT, BODY, C, T, TEXT_RES } from './config';
 import { Painter } from './pixel/painter';
 import { sfx } from './audio';
 import { noLig } from './util';
 import { view } from './view';
 
 export function text(scene: Phaser.Scene, x: number, y: number, s: string, size = 18, color = T.white, opts: Partial<Phaser.Types.GameObjects.Text.TextStyle> = {}) {
-  return scene.add.text(x, y, noLig(s), {
-    fontFamily: FONT, fontSize: `${size}px`, color, stroke: '#1a1530', strokeThickness: Math.max(3, Math.round(size / 5)),
+  // Grands titres en police pixel ; petits textes dans une police ronde lisible.
+  const small = size <= 22 && !opts.fontFamily;
+  const st: Phaser.Types.GameObjects.Text.TextStyle = {
+    fontFamily: small ? BODY : FONT, fontSize: `${size}px`, color, stroke: '#1a1530',
+    strokeThickness: small ? Math.max(2, Math.round(size / 6)) : Math.max(3, Math.round(size / 5)),
     align: 'center', ...opts,
-  }).setOrigin(0.5).setResolution(TEXT_RES);
+  };
+  if (small) st.fontStyle = opts.fontStyle === 'bold' ? '900' : '800';
+  return scene.add.text(x, y, small ? s : noLig(s), st).setOrigin(0.5).setResolution(TEXT_RES);
 }
 
 /** Panneau pixel (fond + contour), dessiné dans un Graphics dédié. */
