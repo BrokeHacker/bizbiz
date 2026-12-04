@@ -378,12 +378,17 @@ export class Renderer {
     P.box(HOME.x - 20, HOME.y - 18, 40, 36, 6, C.panel2, INK, 0.9); I.get('home', HOME.x, HOME.y, 1);
     P.box(MUTE.x - 20, MUTE.y - 18, 40, 36, 6, C.panel2, INK, 0.9); I.get(sfx.muted ? 'speaker_off' : 'speaker', MUTE.x, MUTE.y, 1);
 
-    const can = !m.bite && !!w.findBiteSpot(), r = BTN.r + (can ? Math.round(Math.sin(w.t * 10) * 1.5) * 3 : 0);
+    const can = !m.bite && !!w.findBiteSpot();
+    if (!this.v.touch) {
+      // Souris : pas de bouton à aller chercher (le moustique suivrait le curseur jusqu'en bas à droite).
+      X.get(can ? 'CLIC pour piquer !' : 'Clic ou Espace pour piquer', VW - 16, this.v.VH - 24, can ? 18 : 15, can ? T.rose : T.dim, { ox: 1 });
+      return;
+    }
+    const r = BTN.r + (can ? Math.round(Math.sin(w.t * 10) * 1.5) * 3 : 0);
     P.circle(BTN.x, BTN.y + 6, r, INK, 0.6);
     P.circle(BTN.x, BTN.y, r + 3, can ? 0xffb3c0 : 0x4a4070);
     P.circle(BTN.x, BTN.y, r - 3, can ? C.blood : 0x3c2850, can ? 1 : 0.85);
     I.get('drop', BTN.x, BTN.y - 14, 2);
     X.get('PIQUER', BTN.x, BTN.y + 26, 17, T.white);
-    if (!this.v.touch) X.get('Espace ou clic droit', BTN.x - BTN.r - 16, BTN.y, 15, T.dim, { ox: 1 });
   }
 }

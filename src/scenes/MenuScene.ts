@@ -37,7 +37,7 @@ export class MenuScene extends Phaser.Scene {
     this.card(Y0 + 5 * DY, { ...epi, icon: 'germ' }, { id: 'daily' }, `Souche du jour #${n}`, played ? 'Même partie pour tout le monde. Bats tes potes.' : 'Nouvelle souche ! Même partie pour tous.', true, -1, 'pink',
       played ? ['Ton score', save.daily.best.toLocaleString('fr-FR')] : ['', 'NOUVEAU'], !played);
 
-    text(this, W / 2, 896, 'Glisse pour voler · PIQUER (ou Espace) pour piquer', 15, T.dim);
+    text(this, W / 2, 896, view(this).touch ? 'Glisse pour voler · PIQUER pour piquer' : 'La souris guide le moustique · Clic (ou Espace) pour piquer', 15, T.dim);
 
     // Maladex (en haut à gauche)
     const mv0 = view(this), found = DEX.filter(dz => save.dex[dz.id]).length;

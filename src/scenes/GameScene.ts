@@ -37,16 +37,27 @@ export class GameScene extends Phaser.Scene {
     const aim = (p: Phaser.Input.Pointer) => { const c = this.cameras.main; this.world.setTarget(p.x + c.scrollX, p.y + c.scrollY - (p.wasTouch ? 56 : 0)); };
     const hit = (p: Phaser.Input.Pointer, b: { x: number; y: number; r: number }, pad = 10) => dist(p.x, p.y, b.x, b.y) < b.r + pad;
 
+    // Sur téléphone, le navigateur rejoue chaque toucher en faux événement souris
+    // (à l'endroit tapé). Sans filtre, toucher PIQUER envoyait le moustique en bas à droite.
+    // Dès qu'un vrai toucher a eu lieu, on ignore donc la souris.
+    let touchSeen = false;
+    const isMouse = (p: Phaser.Input.Pointer) => !p.wasTouch && !(p.event as PointerEvent | undefined)?.pointerType?.match(/touch|pen/);
+    const overHud = (p: Phaser.Input.Pointer) => hit(p, BTN, 24) || hit(p, HOME, 10) || hit(p, MUTE, 10);
+
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (!isMouse(p)) touchSeen = true; else if (touchSeen) return;
       sfx.unlock();
-      if (hit(p, BTN)) { this.world.tryBite(); return; }
+      if (!isMouse(p) && hit(p, BTN)) { this.world.tryBite(); return; }
       if (hit(p, HOME, 6)) { sfx.play('click'); this.quit(); return; }
       if (hit(p, MUTE, 6)) { sfx.toggleMute(); return; }
-      if (p.rightButtonDown()) { this.world.tryBite(); return; }
+      // Souris : le moustique suit déjà le curseur, donc n'importe quel clic pique.
+      if (isMouse(p)) { if (!overHud(p)) aim(p); this.world.tryBite(); return; }
       this.steer = p.id; aim(p);
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-      if (this.steer === p.id || (!p.wasTouch && this.steer === null)) aim(p);
+      if (this.steer === p.id) { if (!isMouse(p) || !touchSeen) aim(p); return; }
+      // Souris sans clic : le moustique suit le curseur, sauf au-dessus des boutons du HUD.
+      if (isMouse(p) && !touchSeen && this.steer === null && !overHud(p)) aim(p);
     });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => { if (this.steer === p.id) this.steer = null; });
     this.input.mouse?.disableContextMenu();
