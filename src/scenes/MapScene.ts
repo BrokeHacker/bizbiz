@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
-import { W, T, C } from '../config';
-import { CHAPTERS, chapterLevels, chapterOpen, levelOpen, starsTotal, CAMPAIGN, partStars, partOpen, PART_NEED } from '../data/campaign';
+import { W, T, C, NUM } from '../config';
+import { CHAPTERS, chapterLevels, chapterOpen, levelOpen, starsTotal, CAMPAIGN, partStars, partOpen, partLevels, prevPart, PART_NEED, PART_SIZE } from '../data/campaign';
+import type { Level } from '../data/levels';
 import { responsiveMenu } from '../view';
 import { save } from '../save';
 import { sfx } from '../audio';
@@ -53,7 +54,7 @@ export class ChaptersScene extends Phaser.Scene {
   }
 }
 
-/** Carte d'un chapitre : 10 étapes sur un chemin sinueux. */
+/** Carte d'un chapitre : 2 parties de 5 niveaux, chacune dans sa carte. */
 export class MapScene extends Phaser.Scene {
   constructor() { super('Map'); }
 
@@ -61,50 +62,63 @@ export class MapScene extends Phaser.Scene {
     const ch = CHAPTERS[(data.ch || 1) - 1], lv = chapterLevels(ch.id);
     responsiveMenu(this, data); fadeIn(this); starfield(this); music.play();
     panel(this, 24, 40, W - 48, 880, C.panel);
-    text(this, W / 2, 80, `CHAPITRE ${ch.id}`, 15, T.dim);
-    text(this, W / 2, 112, ch.name, 32, T.gold);
+    text(this, W / 2, 76, `CHAPITRE ${ch.id}`, 15, T.dim);
+    text(this, W / 2, 108, ch.name, 32, T.gold);
 
-    const pos = lv.map((_, i) => ({ x: Math.round(300 + Math.sin(i * 1.25 + 0.3) * 150), y: 206 + i * 63 + (i >= 5 ? 40 : 0) }));
-    const g = this.add.graphics(); const p = new Painter(g);
-    for (let i = 0; i < pos.length - 1; i++) p.dashed(pos[i].x, pos[i].y, pos[i + 1].x, pos[i + 1].y, 5, ch.color, 0.8, 12);
-
-    // Séparateur entre les deux parties du chapitre
-    {
-      const by = (pos[4].y + pos[5].y) / 2, o2 = partOpen(ch.id, 2), got = partStars(ch.id, 1);
-      const gb = this.add.graphics(); new Painter(gb).rrect(60, by - 19, W - 120, 38, 12, C.ink);
-      new Painter(gb).rrect(63, by - 16, W - 126, 32, 10, o2 ? 0x2b2552 : 0x1a1530);
-      if (o2) text(this, W / 2, by, `PARTIE 2 · débloquée avec ${got} ★`, 17, T.green);
-      else { const t = text(this, W / 2 + 14, by, `PARTIE 2 : ${PART_NEED} ★ requises · ${got}/${PART_NEED}`, 17, T.gold); this.add.image(t.x - t.width / 2 - 16, by, 'lock').setScale(0.8); }
-    }
-    let firstOpenUndone = -1;
-    lv.forEach((L, i) => {
-      const { x, y } = pos[i], open = levelOpen(L, save.stars), st = save.stars[L.id] || 0, dn = !!save.done[L.id], bits = save.sbits[L.id] || 0, boss = i === 9;
-      if (open && !dn && firstOpenUndone < 0) firstOpenUndone = i;
-      const r = boss ? 32 : 26;
-      p.circle(x, y + 4, r + 3, C.ink);
-      p.circle(x, y, r + 3, C.ink);
-      p.circle(x, y, r, !open ? 0x2a2648 : dn ? ch.color : 0xffd166);
-      p.circle(x, y - r * 0.35, r * 0.6, 0xffffff, open ? 0.12 : 0.04);
-      if (open) text(this, x, y, boss ? '★' : String(i + 1), boss ? 26 : 22, dn ? T.white : '#1a1530', { stroke: undefined, strokeThickness: dn ? 4 : 0 });
-      else this.add.image(x, y, 'lock').setScale(1);
-      if (boss && open) this.add.image(x, y - r - 12, 'crown').setScale(1.4);
-      const right = x < 300, tx = right ? x + r + 14 : x - r - 14;
-      text(this, tx, y - 9, L.name.replace(/^BOSS( FINAL)? · /, ''), 15, open ? T.white : '#55507a', { align: right ? 'left' : 'right' }).setOrigin(right ? 0 : 1, 0.5);
-      if (open) for (let k = 0; k < 3; k++) this.add.image(tx + (right ? 1 : -1) * (8 + k * 20), y + 13, (bits ? bits & (1 << k) : k < st) ? 'star' : 'star_off').setScale(0.42);
-      if (!open) return;
-      const z = this.add.zone(Math.min(x - r, right ? x - r : tx - 190), y - 30, 230, 60).setOrigin(0).setInteractive({ useHandCursor: true });
-      z.on('pointerup', () => { sfx.unlock(); sfx.play('click'); this.scene.start('Brief', { id: L.id }); });
-    });
-    if (firstOpenUndone >= 0) {
-      const { x, y } = pos[firstOpenUndone];
-      // Le moustique se pose du côté opposé au nom du niveau
-      const mx = x < 300 ? x - 62 : x + 62;
-      const m = this.add.image(mx, y - 4, 'mosq_a2').setScale(2).setFlipX(x >= 300);
-      this.tweens.add({ targets: m, y: y - 14, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    let current: Level | null = null;
+    for (const part of [1, 2]) {
+      const levels = partLevels(ch.id, part), open = partOpen(ch.id, part), got = partStars(ch.id, part);
+      const x = 44, w = W - 88, y = part === 1 ? 142 : 504, h = 348;
+      const g = this.add.graphics(); const p = new Painter(g);
+      // Carte de la partie
+      p.rrect(x - 3, y - 3, w + 6, h + 6, 16, C.ink);
+      p.rrect(x, y, w, h, 14, open ? 0x221d44 : 0x16132c);
+      p.rrect(x, y, 8, h, 4, open ? ch.color : 0x2a2648);
+      // En-tête : nom + étoiles + jauge avec repère à 13
+      text(this, x + 26, y + 26, `PARTIE ${part}`, 20, open ? T.white : '#6b6596').setOrigin(0, 0.5);
+      this.add.image(x + w - 92, y + 26, open ? 'star' : 'star_off').setScale(0.55);
+      text(this, x + w - 18, y + 26, `${got} / ${PART_SIZE * 3}`, 18, open ? T.gold : '#6b6596', { fontFamily: NUM }).setOrigin(1, 0.5);
+      const bx = x + 26, bw = w - 52, by = y + 52;
+      p.rrect(bx, by, bw, 10, 5, 0x0e0c20);
+      if (got) p.rrect(bx, by, Math.max(10, bw * got / 15), 10, 5, got >= PART_NEED ? 0x7dffa8 : C.gold);
+      const tx = bx + bw * PART_NEED / 15;
+      p.rect(tx - 1, by - 5, 3, 20, 0xffffff, 0.7);
+      text(this, tx, by + 22, `${PART_NEED} ★`, 13, T.dim);
+      // Niveaux : une ligne chacun
+      levels.forEach((L, k) => {
+        const ry = y + 104 + k * 50, lo = levelOpen(L, save.stars), dn = !!save.done[L.id], boss = L.num === 10;
+        const st = save.stars[L.id] || 0, bits = save.sbits[L.id] || 0;
+        const isCur = lo && !dn && !current;
+        if (isCur) current = L;
+        if (isCur) { p.rrect(x + 16, ry - 22, w - 32, 44, 10, C.gold); p.rrect(x + 19, ry - 19, w - 38, 38, 8, 0x3b3216); }
+        p.circle(x + 50, ry, 19, C.ink);
+        p.circle(x + 50, ry, 17, !lo ? 0x2a2648 : dn ? ch.color : C.gold);
+        if (lo) text(this, x + 50, ry, boss ? '★' : String(L.num), 18, dn ? T.white : '#1a1530', { fontFamily: NUM, stroke: undefined, strokeThickness: 0 });
+        else this.add.image(x + 50, ry, 'lock').setScale(0.7).setAlpha(0.7);
+        if (boss && lo) this.add.image(x + 50, ry - 22, 'crown');
+        text(this, x + 82, ry, L.name.replace(/^BOSS( FINAL)? · /, ''), 17, !lo ? '#55507a' : T.white).setOrigin(0, 0.5);
+        if (isCur) text(this, x + w - 30, ry, 'JOUER ▶', 16, T.gold, { fontStyle: 'bold' }).setOrigin(1, 0.5);
+        else if (lo) for (let j = 0; j < 3; j++) this.add.image(x + w - 86 + j * 26, ry, (bits ? bits & (1 << j) : j < st) ? 'star' : 'star_off').setScale(0.5);
+        if (!lo) return;
+        const z = this.add.zone(x + 16, ry - 22, w - 32, 44).setOrigin(0).setInteractive({ useHandCursor: true });
+        z.on('pointerup', () => { sfx.unlock(); sfx.play('click'); this.scene.start('Brief', { id: L.id }); });
+      });
+      // Partie fermée : voile + explication
+      if (!open) {
+        const pp = prevPart(ch.id, part)!, need = partStars(pp[0], pp[1]);
+        const vy = y + 104 + 2 * 50, p = new Painter(this.add.graphics());
+        p.rect(x, y + 76, w, h - 80, 0x16132c, 0.55);
+        p.rrect(x + 40, vy - 40, w - 80, 80, 14, C.ink);
+        p.rrect(x + 43, vy - 37, w - 86, 74, 12, 0x2a2350);
+        this.add.image(x + 84, vy, 'lock').setScale(1.3);
+        text(this, x + 116, vy - 14, `Il te faut ${PART_NEED} ★ en partie 1`, 18, T.white).setOrigin(0, 0.5);
+        text(this, x + 116, vy + 14, `Tu en as ${need} · encore ${PART_NEED - need} !`, 16, T.gold).setOrigin(0, 0.5);
+      }
     }
 
     const back = () => this.scene.start('Chapters');
-    button(this, W / 2, 880, 'Chapitres', back, { w: 220, h: 48, size: 18, ...SECONDARY });
-    keys(this, firstOpenUndone >= 0 ? () => this.scene.start('Brief', { id: lv[firstOpenUndone].id }) : undefined, back);
+    button(this, W / 2, 884, 'Chapitres', back, { w: 220, h: 48, size: 18, ...SECONDARY });
+    const cur = current as Level | null;
+    keys(this, cur ? () => this.scene.start('Brief', { id: cur.id }) : undefined, back);
   }
 }
