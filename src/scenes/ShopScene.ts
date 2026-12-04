@@ -6,7 +6,7 @@ import { sfx } from '../audio';
 import { Painter } from '../pixel/painter';
 import { text, panel, button, SECONDARY } from '../ui';
 import { lives, nextIn, fmt, addLife, watchAd, MAX_LIVES, REFILL_PRICE } from '../lives';
-import { BOOSTERS, PACKS, WHEEL, CONTINUE_PRICE, purchase, buyBooster, bundlePrice, isUnlocked, count, spend, give, today, wheelReady, type BId } from '../boosters';
+import { BOOSTERS, PACKS, WHEEL, CONTINUE_PRICE, purchase, buyBooster, bundlePrice, isUnlocked, count, spend, give, today, wheelReady, pickWheel, type BId } from '../boosters';
 
 /* ======================================================================
  * Fenêtres posées par-dessus une autre scène (qui est mise en pause) :
@@ -254,7 +254,7 @@ export class WheelScene extends Phaser.Scene {
     let spun = false;
     const spin = button(this, W / 2, 790, 'TOURNER !', () => {
       if (spun) return; spun = true; spin.setVisible(false);
-      const k = Math.floor(Math.random() * n), seg = Math.PI * 2 / n;
+      const k = pickWheel(), seg = Math.PI * 2 / n;
       const end = -(k + 0.5) * seg + Math.PI * 2 * 6;
       save.wheel = today(); persist();
       let last = 0;

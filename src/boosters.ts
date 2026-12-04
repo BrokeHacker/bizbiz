@@ -77,12 +77,19 @@ export async function purchase(pack: Pack): Promise<boolean> {
 }
 
 /* ---------- Roue du jour ---------- */
-export const WHEEL: { label: string; gems?: number; id?: BId; n?: number; c: number }[] = [
-  { label: '3', gems: 3, c: 0xd0142f }, { label: 'Berceuse', id: 'berceuse', n: 1, c: 0x5b4bb7 },
-  { label: '5', gems: 5, c: 0xff5d73 }, { label: 'Trompe', id: 'trompe', n: 1, c: 0xd46a2f },
-  { label: '2', gems: 2, c: 0xd0142f }, { label: 'Panne', id: 'panne', n: 1, c: 0x2f5a7a },
-  { label: '20', gems: 20, c: 0xffd166 }, { label: 'Vie', id: 'vie', n: 1, c: 0x2f8a4a },
+/** Roue du jour : 8 cases de même taille, mais tirées selon leur poids (w, sur 100). Le jackpot (20 Bzz) est le plus rare. */
+export const WHEEL: { label: string; gems?: number; id?: BId; n?: number; c: number; w: number }[] = [
+  { label: '3', gems: 3, c: 0xd0142f, w: 20 }, { label: 'Berceuse', id: 'berceuse', n: 1, c: 0x5b4bb7, w: 12 },
+  { label: '5', gems: 5, c: 0xff5d73, w: 14 }, { label: 'Trompe', id: 'trompe', n: 1, c: 0xd46a2f, w: 12 },
+  { label: '2', gems: 2, c: 0xd0142f, w: 22 }, { label: 'Panne', id: 'panne', n: 1, c: 0x2f5a7a, w: 12 },
+  { label: '20', gems: 20, c: 0xffd166, w: 2 }, { label: 'Vie', id: 'vie', n: 1, c: 0x2f8a4a, w: 6 },
 ];
+/** Tire une case de la roue selon les poids. */
+export function pickWheel() {
+  let r = Math.random() * WHEEL.reduce((a, s) => a + s.w, 0);
+  for (let i = 0; i < WHEEL.length; i++) { r -= WHEEL[i].w; if (r < 0) return i; }
+  return 0;
+}
 export const today = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
 export const wheelReady = () => save.wheel !== today();
 

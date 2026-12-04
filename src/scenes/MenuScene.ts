@@ -11,7 +11,10 @@ import { Painter } from '../pixel/painter';
 import { text, starfield, fadeIn, logo, button, panel, SECONDARY } from '../ui';
 import { music } from '../music';
 import { wallet, openShop, hearts } from './ShopScene';
-import { wheelReady } from '../boosters';
+import { wheelReady, today } from '../boosters';
+
+/** Jour où la roue s'est déjà ouverte toute seule (évite de la rouvrir à chaque retour au menu). */
+let wheelAuto = -1;
 
 export class MenuScene extends Phaser.Scene {
   constructor() { super('Menu'); }
@@ -53,7 +56,7 @@ export class MenuScene extends Phaser.Scene {
     dexBtn.on('pointerup', () => { sfx.unlock(); sfx.play('click'); this.scene.start('Dex'); });
 
     readIncoming();
-    if (save.received) this.received(); else if (!sfx.ctx) this.startVeil();
+    if (save.received) this.received(); else if (!sfx.ctx) this.startVeil(); else this.autoWheel();
 
     const mv = view(this);
     const mute = this.add.image(mv.x1 - 36, mv.y0 + 36, sfx.muted ? 'speaker_off' : 'speaker').setScale(1.2).setInteractive({ useHandCursor: true });
@@ -81,9 +84,17 @@ export class MenuScene extends Phaser.Scene {
       zone.destroy(); this.input.keyboard?.off('keydown', go);
       sfx.unlock(); music.play(); sfx.play('click');
       this.tweens.add({ targets: veil, alpha: 0, duration: 260, onComplete: () => veil.destroy() });
+      this.autoWheel();
     };
     zone.once('pointerdown', go);
     this.input.keyboard?.once('keydown', go);
+  }
+
+  /** Première arrivée du jour sur le menu : la roue s'ouvre toute seule (une fois par jour). */
+  private autoWheel() {
+    if (!wheelReady() || wheelAuto === today()) return;
+    wheelAuto = today();
+    this.time.delayedCall(450, () => { if (this.scene.isActive()) { this.scene.launch('Wheel', { from: 'Menu' }); this.scene.pause(); } });
   }
 
   /** Quelqu'un t'a envoyé une souche : on propose de riposter. */
