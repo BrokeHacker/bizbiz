@@ -154,6 +154,23 @@ export class Renderer {
       this.seenCracks = w.cracks; this.seenBites = w.bites;
       cs.draw(this.gOver, this.fxTxt, w.t);
     }
+    if (ch && ch.open > 0 && ch.items.length) {
+      // Butin qui sort du coffre : une ligne par objet, en colonne au-dessus du coffre (4 s).
+      const age = w.t - ch.at, n = ch.items.length;
+      if (age < 4.5) {
+        const fade = age > 3.8 ? 1 - (age - 3.8) / 0.7 : 1, rh = 34, top = ch.y - 70 - n * rh;
+        const cx = clamp(ch.x, 150, (w.plan ? w.plan.MW : W) - 150);
+        this.gOver.rrect(cx - 130, top - 44, 260, n * rh + 58, 12, 0x0c0a1c, 0.82 * fade);
+        this.fxTxt.get('COFFRE OUVERT !', cx, top - 24, 20, '#ffd166', { alpha: fade });
+        ch.items.forEach((it, i) => {
+          const k = Math.min(1, Math.max(0, (age - 0.15 - i * 0.22) / 0.25)); if (k <= 0) return;
+          const y = top + 6 + i * rh + (1 - k) * 30, a = k * fade, ix = cx - 100;
+          if (it.icon === 'xp') { this.gOver.rrect(ix - 15, y - 10, 30, 20, 6, 0xff5d73, a); this.fxTxt.get('XP', ix, y, 12, '#1a1530', { alpha: a, stroke: false }); }
+          else { const im = this.overImg.get(it.icon, ix, y, it.icon.startsWith('b_') ? 0.42 : it.icon === 'star' ? 0.55 : 0.85, 0, a); if (it.icon === 'star') im.setTint(0x9dffbf); }
+          this.fxTxt.get(it.label, ix + 22, y, 17, it.css, { alpha: a, ox: 0 });
+        });
+      }
+    }
     if (ch && ch.open <= 0) {
       // Scintillement visible même dans le noir, et anneau d'ouverture.
       const k = (w.t % 1.6) / 1.6, a = Math.sin(k * Math.PI);
@@ -594,6 +611,14 @@ export class Renderer {
 
     if (w.plan) this.drawDoorArrows();
     this.drawChestArrow();
+    const cc = w.chest;
+    if (cc && cc.open > 0 && cc.items.length && w.t - cc.at > 3.6) {
+      // Rappel permanent : butin en attente, gardé seulement si la mission est réussie.
+      const txt = 'Coffre : ' + cc.items.map(i => i.label).join(' · ');
+      this.gHud.rrect(10, 148, this.v.VW - 20, 46, 10, 0x0c0a1c, 0.8);
+      this.hudTxt.get(txt, this.v.VW / 2, 162, 14, '#ffd166', { wrap: this.v.VW - 40 });
+      this.hudTxt.get('Réussis la mission pour le garder', this.v.VW / 2, 182, 12, '#c9c4bb');
+    }
 
     // Bonus en partie : icône, stock (ou + pour en acheter), minuteur de l'effet en cours
     for (const B of BOOST_BTN) {

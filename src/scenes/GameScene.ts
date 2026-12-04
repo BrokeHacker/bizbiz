@@ -10,9 +10,10 @@ import { save, persist, discover } from '../save';
 import { dist } from '../util';
 import { onResize } from '../view';
 import { addXP, buzzMul, addStats, checkQuests } from '../cosmetics';
-import { hasChest, chestTier, rollLoot, applyLoot, type Loot } from '../loot';
+import { hasChest, chestTier, rollLoot, applyLoot, lootLabel, type Loot } from '../loot';
 
 export class GameScene extends Phaser.Scene {
+  private loot: Loot[] | null = null;
   private world!: World;
   private rend!: Renderer;
   private steer: number | null = null;
@@ -33,7 +34,15 @@ export class GameScene extends Phaser.Scene {
     this.world = new World(L);
     this.world.onDiscover = id => discover(id);
     this.world.onSfx = n => sfx.play(n);
-    if (hasChest(L)) this.world.placeChest(chestTier(L));
+    this.loot = null;
+    if (hasChest(L)) {
+      this.world.placeChest(chestTier(L));
+      // Le butin est tiré dès l'ouverture, pour le montrer tout de suite ; il n'est donné qu'en cas de victoire.
+      this.world.onChestOpen = () => {
+        const loot = this.loot = rollLoot(this.world.chest!.tier as never);
+        return loot.map(l => ({ label: lootLabel(l), icon: l.k === 'gems' ? 'globule' : l.k === 'boost' ? 'b_' + l.id : l.k === 'life' ? 'heart' : l.k === 'xp' ? 'xp' : 'star', css: l.k === 'gems' ? '#ffd166' : l.k === 'item' ? '#9dffbf' : l.k === 'xp' ? '#ff8a9a' : '#ffffff' }));
+      };
+    }
     // Bonus de départ choisis au briefing : consommés maintenant.
     const pre = (data.boost || []).filter(id => use(id as BId));
     this.world.applyPre(pre);
@@ -150,7 +159,7 @@ export class GameScene extends Phaser.Scene {
       // Coffre : gagné seulement si la mission est réussie.
       let chest: { tier: string; loot: Loot[] } | null = null, chestLost = false;
       if (w.chest && w.chest.open > 0) {
-        if (won) { const loot = rollLoot(w.chest.tier as never); if (applyLoot(L.id, loot)) pass.up = true; chest = { tier: w.chest.tier, loot }; }
+        if (won) { const loot = this.loot || rollLoot(w.chest.tier as never); if (applyLoot(L.id, loot)) pass.up = true; chest = { tier: w.chest.tier, loot }; }
         else chestLost = true;
       }
       const unlockedNow = checkQuests().map(i => i.name);

@@ -55,7 +55,7 @@ export class World {
   clouds: { x: number; y: number; r: number; t: number; max: number }[] = [];
   floor: { x: number; y: number; type: string; rot: number; life: number }[] = [];
   /** Coffre caché (campagne) : on le « pique » pour l'ouvrir. Contenu gagné si la mission réussit. */
-  chest: { x: number; y: number; room: number; tier: string; t: number; opening: boolean; open: number } | null = null;
+  chest: { x: number; y: number; room: number; tier: string; t: number; opening: boolean; open: number; at: number; items: { label: string; icon: string; css: string }[] } | null = null;
   /** Dernier dormeur qui a craqué (effets cosmétiques). */
   lastCrack: Person | null = null;
   bites = 0; cracks = 0; livesLost = 0; spotted = 0; babyMax = 0;
@@ -68,6 +68,8 @@ export class World {
   torch: { owner: number; cd: number; on: number; ang: number; base: number; spotCd: number } | null;
   baby: { x: number; y: number; alert: number; cry: boolean; z: number } | null;
   onSfx: (name: string) => void = () => {};
+  /** Tirage du butin à l'ouverture du coffre (fourni par la scène) : ce qui s'affiche au-dessus du coffre. */
+  onChestOpen: () => { label: string; icon: string; css: string }[] = () => [];
   /* Mécaniques de lieu */
   guards: Guard[] = [];
   lampT = 0; spotCd = 0;
@@ -125,15 +127,14 @@ export class World {
     let seed = [...this.L.id].reduce((a, ch) => a * 17 + ch.charCodeAt(0), 3);
     const ok = cands.filter(c => far(c) > 190);
     const c = ok.length ? ok[(seed >>> 0) % ok.length] : cands.sort((a, b) => far(b) - far(a))[0];
-    this.chest = { x: c.x, y: c.y, room, tier, t: 0, opening: false, open: 0 };
+    this.chest = { x: c.x, y: c.y, room, tier, t: 0, opening: false, open: 0, at: 0, items: [] };
   }
   /** Ouvrir le coffre fait un peu de bruit : les dormeurs de la pièce s'agitent. */
   private openChest() {
-    const c = this.chest!; c.open = 0.01; c.opening = false;
+    const c = this.chest!; c.open = 0.01; c.opening = false; c.at = this.t; c.items = this.onChestOpen();
     this.shake = Math.max(this.shake, 6); this.onSfx('power');
     this.burst(c.x, c.y - 10, 26, [0xffd166, 0xfff6c8, 0xffffff], [120, 320], 0.8, [3, 6]);
-    this.float(c.x, c.y - 60, 'COFFRE OUVERT !', '#ffd166', true);
-    this.float(c.x, c.y - 30, 'Gagne la mission pour le garder', '#fff6c8');
+
     for (const p of this.people) if (!p.out && p.state === 'sleep' && (!this.plan || p.room === c.room)) { p.alert += 18 * p.alertMul; if (p.alert > 30) this.say(p, 'Hein ? CRIIIC ?', 1.2); }
   }
 
