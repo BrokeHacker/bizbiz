@@ -13,8 +13,6 @@ export class MenuScene extends Phaser.Scene {
   create() {
     sfx.buzz(0);
     fadeIn(this); starfield(this); music.play();
-    // Les navigateurs n'autorisent le son qu'après un premier contact
-    this.input.once('pointerdown', () => sfx.unlock());
 
     const mos = this.add.image(W / 2, 120, 'mosq_a2').setScale(4);
     this.tweens.add({ targets: mos, y: 104, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
@@ -33,8 +31,33 @@ export class MenuScene extends Phaser.Scene {
     text(this, W / 2, 870, 'Glisse pour voler · PIQUER (ou Espace) pour piquer', 15, T.dim);
     text(this, W / 2, 896, 'Fais craquer les dormeurs, évite les claques.', 15, T.dim);
 
+    if (!sfx.ctx) this.startVeil();
+
     const mute = this.add.image(W - 36, 36, sfx.muted ? 'speaker_off' : 'speaker').setScale(1.2).setInteractive({ useHandCursor: true });
     mute.on('pointerup', () => { sfx.unlock(); sfx.toggleMute(); mute.setTexture(sfx.muted ? 'speaker_off' : 'speaker'); });
+  }
+
+  /**
+   * Les navigateurs bloquent le son tant que le joueur n'a pas touché la page.
+   * Au tout premier écran, un voile « Touche pour commencer » obtient ce contact
+   * et lance la musique tout de suite.
+   */
+  private startVeil() {
+    const veil = this.add.container(0, 0).setDepth(50);
+    const g = this.add.graphics(); const p = new Painter(g);
+    p.rect(0, 300, W, 660, 0x0b0d1a, 0.92);
+    const t = text(this, W / 2, 560, 'TOUCHE POUR COMMENCER', 26, T.gold);
+    const hint = text(this, W / 2, 606, 'son conseillé', 15, T.dim);
+    veil.add([g, t, hint]);
+    this.tweens.add({ targets: t, alpha: 0.25, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    const zone = this.add.zone(0, 0, W, 960).setOrigin(0).setInteractive().setDepth(51);
+    const go = () => {
+      zone.destroy(); this.input.keyboard?.off('keydown', go);
+      sfx.unlock(); music.play(); sfx.play('click');
+      this.tweens.add({ targets: veil, alpha: 0, duration: 260, onComplete: () => veil.destroy() });
+    };
+    zone.once('pointerdown', go);
+    this.input.keyboard?.once('keydown', go);
   }
 
   private card(y: number, L: Level, title: string, sub: string, ok: boolean, stars: number, inf = false) {
