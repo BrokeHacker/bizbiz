@@ -7,7 +7,7 @@ import { save, persist } from './save';
  *  - bonus de DÉPART choisis au briefing (consommés au lancement) ;
  *  - bonus EN PARTIE déclenchés d'un tap (barre en bas à gauche) ;
  *  - SECONDE CHANCE payante quand la mission échoue (prix croissant) ;
- *  - monnaie premium : les Globules (packs payants, étoiles, roue du jour).
+ *  - monnaie premium : les Bzz (packs payants, étoiles, roue du jour).
  * Chaque bonus se débloque au fil de la campagne, avec 3 exemplaires offerts.
  * ==================================================================== */
 
@@ -28,17 +28,17 @@ export const PRE = BOOSTERS.filter(b => b.kind === 'pre');
 
 /** Prix de la seconde chance selon le nombre déjà achetées dans la même partie. */
 export const CONTINUE_PRICE = [9, 15, 25];
-/** Globules gagnés par nouvelle étoile. */
+/** Bzz gagnés par nouvelle étoile. */
 export const GEMS_PER_STAR = 2;
 
 /** Packs payants. Les prix sont indicatifs : le paiement réel passera par l’App Store / Google Play. */
 export interface Pack { id: string; name: string; gems: number; price: string; tag?: string; items?: Partial<Record<BId, number>>; once?: boolean }
 export const PACKS: Pack[] = [
   { id: 'starter', name: 'Pack Débutant', gems: 30, price: '1,99 €', tag: 'UNE SEULE FOIS', items: { berceuse: 2, trompe: 2, panne: 2, vie: 2, turbo: 2, panse: 2 }, once: true },
-  { id: 'g12', name: 'Une goutte', gems: 12, price: '0,99 €' },
-  { id: 'g65', name: 'Une fiole', gems: 65, price: '4,99 €', tag: '+8 %' },
-  { id: 'g140', name: 'Une poche', gems: 140, price: '9,99 €', tag: 'POPULAIRE' },
-  { id: 'g300', name: 'La banque du sang', gems: 300, price: '19,99 €', tag: 'MEILLEUR PRIX' },
+  { id: 'g12', name: 'Une poignée', gems: 12, price: '0,99 €' },
+  { id: 'g65', name: 'Un essaim', gems: 65, price: '4,99 €', tag: '+8 %' },
+  { id: 'g140', name: 'Une nuée', gems: 140, price: '9,99 €', tag: 'POPULAIRE' },
+  { id: 'g300', name: 'Le grand essaim', gems: 300, price: '19,99 €', tag: 'MEILLEUR PRIX' },
 ];
 
 export const doneCount = () => Object.keys(save.done).length;
@@ -89,7 +89,13 @@ export function makeBoosterTextures(scene: Phaser.Scene) {
     const g = scene.make.graphics({}, false); draw(new Painter(g)); g.generateTexture(key, s, s); g.destroy();
   };
   const O = 0x1a1530;
-  mk('globule', 30, p => { p.circle(15, 15, 14, O); p.circle(15, 15, 12, 0xd0142f); p.circle(15, 15, 6, 0x8a0a1f); p.circle(10, 10, 3, 0xff8a9a); });
+  // Pièce « Bzz » : pièce d'or frappée d'un petit moustique
+  mk('globule', 30, p => {
+    p.circle(15, 15, 14, O); p.circle(15, 15, 12, 0xc99a2e); p.circle(15, 14, 11, 0xffd166); p.ring(15, 14, 9, 2, 0xe0a93a);
+    p.ellipse(15, 15, 4, 3, 0x8a5a1a); p.circle(11, 15, 2, 0x8a5a1a); p.line(9, 15, 5, 17, 2, 0x8a5a1a);
+    p.ellipse(16, 10, 4, 2, 0xfff2b0); p.ellipse(18, 11, 3, 2, 0xfff2b0);
+    p.rect(9, 7, 3, 3, 0xffffff, 0.8);
+  });
   mk('b_berceuse', 48, p => {
     p.circle(22, 26, 17, O); p.circle(22, 26, 15, 0xffd166); p.circle(29, 21, 13, O); p.circle(30, 20, 12, 0x5b4bb7);
     p.rect(33, 6, 12, 3, 0xf4f1ff); p.rect(39, 9, 3, 3, 0xf4f1ff); p.rect(36, 12, 3, 3, 0xf4f1ff); p.rect(33, 15, 12, 3, 0xf4f1ff);

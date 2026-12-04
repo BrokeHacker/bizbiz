@@ -91,7 +91,7 @@ export class GameScene extends Phaser.Scene {
     this.rend.draw();
     if (w.over && !this.ended) {
       this.ended = true; sfx.buzz(0);
-      // Seconde chance (missions de campagne) : on propose de reprendre contre des Globules.
+      // Seconde chance (missions de campagne) : on propose de reprendre contre des Bzz.
       const L0 = w.L;
       if (w.result && w.result !== 'win' && !L0.infinite && !L0.epidemic && w.continues < CONTINUE_PRICE.length) {
         const TT: Record<string, [string, string]> = { splat: ['SPLAT !', 'Une claque bien placée.'], timeout: ['Temps écoulé…', 'Il te manquait quelques secondes.'], baby: ['OUINNNN !', 'Le bébé s’est réveillé.'], protect: ['RATÉ !', 'Il ne fallait pas le toucher.'], spotted: ['REPÉRÉ !', 'On t’a vu une fois de trop.'] };

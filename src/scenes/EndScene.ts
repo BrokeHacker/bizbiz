@@ -89,7 +89,7 @@ export class EndScene extends Phaser.Scene {
       });
     }
     if (d.gemsWon) {
-      const gw = text(this, W / 2 + 14, 548, `+${d.gemsWon} Globules`, 18, T.gold); this.add.image(W / 2 - gw.width / 2 - 6, 548, 'globule');
+      const gw = text(this, W / 2 + 14, 548, `+${d.gemsWon} Bzz`, 18, T.gold); this.add.image(W / 2 - gw.width / 2 - 6, 548, 'globule');
       this.tweens.add({ targets: gw, scale: 1.12, duration: 380, yoyo: true, repeat: 2, delay: 900 });
     }
     divider(this, 572);
