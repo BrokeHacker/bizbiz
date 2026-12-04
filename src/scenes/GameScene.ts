@@ -127,15 +127,17 @@ export class GameScene extends Phaser.Scene {
         persist();
       }
       else {
-        stars = w.starConds();
-        if (w.result === 'win') save.done[L.id] = true;
+        // Étoiles d'UNE seule partie, et seulement si elle est gagnée. On garde le meilleur total.
+        const won = w.result === 'win';
+        stars = won ? w.starConds() : [false, false, false];
+        if (won) save.done[L.id] = true;
         else if (L.ch) { loseLife(); lifeLost = true; }
-        // Les étoiles se cumulent d'une partie à l'autre : chaque défi n'a besoin d'être réussi qu'une fois.
-        const bits = stars.reduce((b, on, i) => b | (on ? 1 << i : 0), save.sbits[L.id] || 0);
-        const fresh = [0, 1, 2].filter(i => (bits & (1 << i)) && !((save.sbits[L.id] || 0) & (1 << i))).length;
-        gemsWon = fresh * GEMS_PER_STAR; save.gems += gemsWon;
-        save.sbits[L.id] = bits;
-        save.stars[L.id] = Math.max(save.stars[L.id] || 0, [0, 1, 2].filter(i => bits & (1 << i)).length);
+        const n = stars.filter(Boolean).length, best = save.stars[L.id] || 0;
+        if (n > best) {
+          gemsWon = (n - best) * GEMS_PER_STAR; save.gems += gemsWon;
+          save.stars[L.id] = n;
+          save.sbits[L.id] = stars.reduce((b, on, i) => b | (on ? 1 << i : 0), 0);
+        }
         persist();
       }
       this.time.delayedCall(450, () => this.scene.start('End', {
