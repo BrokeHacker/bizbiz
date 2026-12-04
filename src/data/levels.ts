@@ -60,6 +60,18 @@ export interface PersonDef {
 export interface GuardDef { name: string; path: [number, number][]; speed?: number; cone?: number; skin: number; hair: number; pj: number; line?: string[] }
 export interface LampDef { x: number; y: number; r: number; on?: number; off?: number; ph?: number }
 
+/* ---------- Plans à plusieurs pièces ---------- */
+/** Une pièce = une case de la grille (600 × 960), avec son propre décor. */
+export interface RoomDef { c: number; r: number; scene: string; name: string }
+/**
+ * Porte entre deux pièces voisines (indices dans rooms). `at` = position le long du mur,
+ * en coordonnées de la pièce a (y pour un mur vertical, x pour un mur horizontal).
+ * Sans `cycle` ni `by`, elle reste ouverte. `cycle` = [ouverte s, fermée s, décalage s] (courant d'air).
+ * `by` = indice du dormeur qui l'ouvre en se levant (craquage) ; elle reste fermée avant.
+ */
+export interface DoorDef { a: number; b: number; at: number; cycle?: [number, number, number?]; by?: number }
+export interface MapDef { cols: number; rows: number; rooms: RoomDef[]; doors: DoorDef[] }
+
 /* ---------- Niveaux ---------- */
 export interface Level {
   id: string;
@@ -102,6 +114,12 @@ export interface Level {
   epidemic?: boolean;    // mode Épidémie (immeuble, bilan de contamination)
   seed?: number;         // graine du hasard (Souche du jour)
   daily?: number;        // numéro de la Souche du jour
+  /** Niveau à plusieurs pièces (coordonnées des personnages en coordonnées du plan). */
+  map?: MapDef;
+  /** Sang que chaque dormeur peut donner au total (missions « boire »). */
+  bloodCap?: number;
+  /** Position de départ du moustique. */
+  start?: { x: number; y: number };
 }
 
 const cracked = (w: World) => w.people.filter(p => p.cracked > 0).length;

@@ -6,7 +6,8 @@ import { THROW } from '../data/levels';
 import { clamp, dist, rand } from '../util';
 import { sfx } from '../audio';
 import { ImgPool, TxtPool } from './pools';
-import { INDOOR, bakeBackground } from './backgrounds';
+import { INDOOR, bakeBackground, bakeMap, MAP_PAD } from './backgrounds';
+import { GAP } from './rooms';
 import { view, type View } from '../view';
 import type { World, Person } from './world';
 import { LIVE, isUnlocked, count, type BId } from '../boosters';
@@ -41,6 +42,8 @@ export class Renderer {
   private bg: Phaser.GameObjects.RenderTexture | null = null;
   private addW!: (o: Phaser.GameObjects.GameObject) => void;
   private v!: View;
+  /** Plan à plusieurs pièces : la caméra suit le moustique (tactile) ou montre tout (souris). */
+  private follow = false; private zoom = 1; private camX = 0; private camY = 0; private camInit = false;
 
   constructor(private scene: Phaser.Scene, private w: World) {
     const addW = (o: Phaser.GameObjects.GameObject) => { this.worldObjs.push(o); this.hudCam?.ignore(o); };
@@ -76,9 +79,21 @@ export class Renderer {
     this.hudCam.setSize(v.VW, v.VH);
     // Pièces fermées : sur grand écran, le moustique reste entre les murs.
     const closed = INDOOR.has(w.L.scene);
-    w.bounds = { x0: closed ? Math.max(v.x0, 4) : v.x0, y0: v.y0, x1: closed ? Math.min(v.x1, W - 4) : v.x1, y1: v.y1 };
     this.bg?.destroy();
-    this.bg = bakeBackground(this.scene, w, v).setDepth(0); this.addW(this.bg);
+    if (w.plan) {
+      const pl = w.plan;
+      // Souris : vue d'ensemble si le plan tient à une taille lisible, sinon la caméra suit aussi.
+      const fitZ = Math.min(1, (v.VW - 40) / pl.MW, (v.VH - 141 - 80) / pl.MH);
+      this.follow = v.touch || fitZ < 0.5;
+      this.zoom = v.touch ? 1 : Math.max(0.5, fitZ);
+      this.scene.cameras.main.setZoom(this.zoom).setBackgroundColor(0x0b0d1a);
+      this.camInit = false;
+      this.bg = bakeMap(this.scene, w, pl).setDepth(0); this.addW(this.bg);
+    } else {
+      this.scene.cameras.main.setZoom(1);
+      w.bounds = { x0: closed ? Math.max(v.x0, 4) : v.x0, y0: v.y0, x1: closed ? Math.min(v.x1, W - 4) : v.x1, y1: v.y1 };
+      this.bg = bakeBackground(this.scene, w, v).setDepth(0); this.addW(this.bg);
+    }
     // HUD : en haut, bords gauche/droit de l'écran ; bouton PIQUER en bas à droite
     HOME.x = v.VW - 82; MUTE.x = v.VW - 34;
     BTN.x = v.VW - 88; BTN.y = v.VH - 92;
@@ -90,7 +105,9 @@ export class Renderer {
   draw() {
     const w = this.w, cam = this.scene.cameras.main;
     const s = w.shake > 0.5 ? w.shake : 0, v = this.v;
-    cam.setScroll(-v.OX + (s ? Math.round(rand(-s, s)) : 0), -v.OY + (s ? Math.round(rand(-s, s)) : 0));
+    const sh = () => (s ? Math.round(rand(-s, s)) : 0);
+    if (w.plan) this.moveCam(sh(), sh());
+    else cam.setScroll(-v.OX + sh(), -v.OY + sh());
 
     for (const p of [this.floorImg, this.overImg, this.mosImg, this.throwImg, this.hudImg]) p.begin();
     for (const p of [this.overTxt, this.fxTxt, this.hudTxt]) p.begin();
@@ -102,8 +119,21 @@ export class Renderer {
     for (const p of w.people) if (!p.out) this.drawPerson(p);
 
     const lit = w.light > 0 ? Math.min(1, w.light / 0.4) * (w.light > 2.9 ? (Math.random() < 0.5 ? 0.6 : 1) : 1) : 0;
-    this.gDark.fillStyle(C.night, Math.min(0.85, (w.L.day ? 0.08 : 0.5) + (w.boost.panne > 0 ? 0.25 : 0)) * (1 - lit)).fillRect(v.x0 - 40, v.y0 - 40, v.VW + 80, v.VH + 80);
-    if (lit > 0) this.gDark.fillStyle(0xffe696, 0.12 * lit).fillRect(v.x0 - 40, v.y0 - 40, v.VW + 80, v.VH + 80);
+    const dark = Math.min(0.85, (w.L.day ? 0.08 : 0.5) + (w.boost.panne > 0 ? 0.25 : 0));
+    if (w.plan) {
+      // Obscurité pièce par pièce : seule la pièce où quelqu'un a craqué s'allume.
+      const pl = w.plan, P = MAP_PAD;
+      this.gDark.fillStyle(C.night, dark).fillRect(-P, -P, pl.MW + 2 * P, GAP / 2 + P);
+      pl.rooms.forEach((r, i) => {
+        const on = i === w.lightRoom ? lit : 0;
+        this.gDark.fillStyle(C.night, dark * (1 - on)).fillRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
+        if (on > 0) this.gDark.fillStyle(0xffe696, 0.12 * on).fillRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
+      });
+      this.drawDoors();
+    } else {
+      this.gDark.fillStyle(C.night, dark * (1 - lit)).fillRect(v.x0 - 40, v.y0 - 40, v.VW + 80, v.VH + 80);
+      if (lit > 0) this.gDark.fillStyle(0xffe696, 0.12 * lit).fillRect(v.x0 - 40, v.y0 - 40, v.VW + 80, v.VH + 80);
+    }
 
     for (const p of w.people) if (p.pose !== 'lying' && !p.out) this.drawStanding(p);
     this.drawEnv();
@@ -114,10 +144,12 @@ export class Renderer {
     this.drawMos();
     this.drawThrows();
     if (w.boost.trompe > 0 && w.m.dead <= 0) { const k = 0.5 + 0.5 * Math.sin(w.t * 18); this.gThrow.ring(w.m.x, w.m.y, 30 + k * 6, 3, 0xffb36e, 0.7); }
-    for (const t of w.texts) this.fxTxt.get(t.t, clamp(t.x, v.x0 + 90, v.x1 - 90), t.y, t.big ? 26 : 17, t.c, { alpha: Math.min(1, t.life / t.max * 2) });
+    const tx0 = w.plan ? 90 : v.x0 + 90, tx1 = w.plan ? w.plan.MW - 90 : v.x1 - 90;
+    for (const t of w.texts) this.fxTxt.get(t.t, clamp(t.x, tx0, tx1), t.y, t.big ? 26 : 17, t.c, { alpha: Math.min(1, t.life / t.max * 2) });
     if (lit > 0 && !w.L.day) {
-      this.fxTxt.get('LUMIÈRE ! Cache-toi !', 316, 180, 20, T.lamp);
-      this.overImg.get('bulb', 170, 180, 1);
+      const r0 = w.plan ? w.plan.rooms[Math.max(0, w.lightRoom)] : { x0: 0, y0: 0 };
+      this.fxTxt.get(w.plan ? 'LUMIÈRE ! Change de pièce !' : 'LUMIÈRE ! Cache-toi !', r0.x0 + 316, r0.y0 + 180, 20, T.lamp);
+      this.overImg.get('bulb', r0.x0 + (w.plan ? 140 : 170), r0.y0 + 180, 1);
     }
     this.drawHUD();
 
@@ -280,6 +312,11 @@ export class Renderer {
       this.item(this.overImg, p.nextType, bx - 6, labY, 0, 20, al);
       this.overTxt.get('×' + p.ammo, bx + 8, labY, 14, '#e8e4ff', { ox: 0, alpha: al });
     }
+    if (w.L.bloodCap) {
+      const left = Math.max(0, w.L.bloodCap - p.given), lx = bx + BW / 2 + lab.width / 2 + 16;
+      this.overImg.get('drop', lx, labY, 0.6, 0, left > 0 ? 1 : 0.35);
+      this.overTxt.get(left > 0 ? String(Math.ceil(left)) : 'à sec', lx + 10, labY, 14, left > 0 ? '#ff8a9a' : T.dim, { ox: 0 });
+    }
     if (p.headsetBack && p.hsMax && p.headset === 0 && p.state === 'sleep') {
       this.overImg.get('headset', bx + BW + 18, by + 7, 0.7);
       this.overTxt.get(Math.ceil(p.hsOffT) + 's', bx + BW + 34, by + 7, 17, p.hsOffT < 4 ? T.rose : T.sky, { ox: 0 });
@@ -287,7 +324,7 @@ export class Renderer {
     if (p.bubT > 0 && p.bubble) {
       const rageB = p.state === 'rage';
       const t = this.overTxt.get(p.bubble, 0, 0, 16, rageB ? '#ffffff' : '#1a1530', { stroke: false, alpha: Math.min(1, p.bubT * 3), ox: 0 });
-      const bw = t.width + 20, x = clamp(g.hx - bw / 2 + 20 * d, 6, W - bw - 6), y = g.hy < 300 ? g.hy + 40 : g.hy - 82;
+      const bb = w.box(p), bw = t.width + 20, x = clamp(g.hx - bw / 2 + 20 * d, bb.x0 + 6, bb.x1 - bw - 6), y = g.hy < 300 ? g.hy + 40 : g.hy - 82;
       t.setPosition(Math.round(x + 10), Math.round(y + 15));
       O.box(x, y, bw, 30, 9, rageB ? C.pink : 0xfffdf5, INK, Math.min(1, p.bubT * 3));
     }
@@ -404,6 +441,90 @@ export class Renderer {
     }
   }
 
+  /* ================= Plan à plusieurs pièces ================= */
+  private moveCam(sx: number, sy: number) {
+    const w = this.w, pl = w.plan!, cam = this.scene.cameras.main, v = this.v;
+    if (!this.follow) {
+      // Souris / grand écran : tout le plan d'un coup d'œil, sous le HUD.
+      const z = this.zoom;
+      // Phaser zoome autour du centre de la caméra : on recentre en coordonnées de monde.
+      cam.centerOn(pl.MW / 2 + sx, pl.MH / 2 - 10 / z + sy);
+      return;
+    }
+    // Tactile : la caméra suit le moustique, avec une zone morte au centre.
+    const z = this.zoom, m = w.m, top = 141 / z, bot = (v.touch ? 120 : 80) / z, VW = v.VW / z, VH = v.VH / z;
+    const fit = (lo: number, hi: number, size: number) => (hi - lo <= size ? (lo + hi - size) / 2 : null);
+    const loX = -40, hiX = pl.MW + 40, loY = -top - 10, hiY = pl.MH + bot;
+    const fx = fit(loX, hiX, VW), fy = fit(loY, hiY, VH);
+    let tx = this.camX, ty = this.camY;
+    const dzx = VW * 0.18, dzy = (VH - top - bot) * 0.16, cx = tx + VW / 2, cy = ty + top + (VH - top - bot) / 2;
+    if (m.x < cx - dzx) tx = m.x + dzx - VW / 2; else if (m.x > cx + dzx) tx = m.x - dzx - VW / 2;
+    if (m.y < cy - dzy) ty = m.y + dzy - top - (VH - top - bot) / 2; else if (m.y > cy + dzy) ty = m.y - dzy - top - (VH - top - bot) / 2;
+    tx = fx ?? clamp(tx, loX, hiX - VW); ty = fy ?? clamp(ty, loY, hiY - VH);
+    if (!this.camInit) { this.camInit = true; this.camX = tx; this.camY = ty; }
+    this.camX += (tx - this.camX) * 0.2; this.camY += (ty - this.camY) * 0.2;
+    // Avec un zoom, Phaser zoome autour du centre : on place le centre de la vue.
+    cam.centerOn(Math.round(this.camX + VW / 2) + sx, Math.round(this.camY + VH / 2) + sy);
+  }
+
+  /** Battants des portes : ouverts contre le mur, fermés en travers, qui tremblent avant de claquer. */
+  private drawDoors() {
+    const w = this.w, pl = w.plan!, D = this.gPeople;
+    pl.doors.forEach((g, i) => {
+      const open = w.doorOpen[i], warn = w.doorWarn[i], a = g.leaf, wood = 0x8a5a2b, dark = 0x5b3a29;
+      const wob = warn > 0 ? Math.sin(w.t * 40) * 4 * warn : 0;
+      if (g.vert) {
+        const x = (a.x0 + a.x1) / 2, len = a.y1 - a.y0;
+        if (!open) { D.box(x - 8, a.y0, 16, len, 3, wood, INK); D.rect(x - 2, a.y0 + 8, 4, len - 16, dark); }
+        else {
+          const th = Math.PI / 2 * 0.35 * warn + wob * 0.01;
+          D.line(a.x0, a.y0, a.x0 - len * Math.cos(th), a.y0 + len * Math.sin(th), 10, wood);
+        }
+      } else {
+        const y = (a.y0 + a.y1) / 2, len = a.x1 - a.x0;
+        if (!open) { D.box(a.x0, y - 8, len, 16, 3, wood, INK); D.rect(a.x0 + 8, y - 2, len - 16, 4, dark); }
+        else { const th = Math.PI / 2 * 0.35 * warn + wob * 0.01; D.line(a.x0, a.y0, a.x0 + len * Math.sin(th), a.y0 - len * Math.cos(th), 10, wood); }
+      }
+      if (warn > 0 && Math.floor(w.t * 6) % 2) this.overTxt.get('!', g.cx, g.cy - (g.vert ? 80 : 30), 30, T.gold);
+      if (!open && g.d.by !== undefined) {
+        const who = w.people[g.d.by];
+        this.overTxt.get(`Fermée · fais craquer ${who.name}`, g.cx, g.cy + (g.vert ? 90 : 34), 14, '#ffb36e');
+      }
+    });
+  }
+
+  /** Mini-carte (tactile) : pièces, portes, dormeurs, moustique. */
+  private drawMiniMap() {
+    const w = this.w, pl = w.plan!, P = this.gHud, v = this.v;
+    const s = 130 / Math.max(pl.MW, pl.MH * 0.75), mw = pl.MW * s, mh = pl.MH * s, x0 = v.VW - mw - 14, y0 = 152;
+    P.box(x0 - 6, y0 - 6, mw + 12, mh + 12, 6, 0x0c0a1c, C.border, 0.85);
+    pl.rooms.forEach((r, i) => P.rect(x0 + r.x0 * s, y0 + r.y0 * s, (r.x1 - r.x0) * s, (r.y1 - r.y0) * s, i === w.mRoom ? 0x4a3f7a : 0x2a2244));
+    pl.doors.forEach((g, i) => P.rect(x0 + g.cx * s - 4, y0 + g.cy * s - 4, 8, 8, w.doorOpen[i] ? 0x7dffa8 : 0xff5d73));
+    for (const p of w.people) {
+      if (p.out) continue;
+      const b = w.bodyPos(p), c = p.state === 'rage' ? 0xff5d73 : p.state === 'awake' ? 0xff8a5c : p.cracked ? 0x7dffa8 : 0xe8e4ff;
+      P.circle(x0 + b.x * s, y0 + b.y * s, 4, c);
+    }
+    if (Math.floor(w.t * 4) % 2) P.circle(x0 + w.m.x * s, y0 + w.m.y * s, 4, 0xffd166);
+    // cadre de la vue
+    const cam = this.scene.cameras.main;
+    const wv = cam.worldView, ex = (u: number) => clamp(u, x0, x0 + mw), ey = (u: number) => clamp(u, y0, y0 + mh);
+    const vx = ex(x0 + wv.x * s), vy = ey(y0 + (wv.y + 141 / cam.zoom) * s), vw = ex(x0 + (wv.x + wv.width) * s) - vx, vh = ey(y0 + (wv.y + wv.height - 120 / cam.zoom) * s) - vy;
+    P.rect(vx, vy, vw, 2, 0xffffff, 0.5); P.rect(vx, vy + vh, vw, 2, 0xffffff, 0.5); P.rect(vx, vy, 2, vh, 0xffffff, 0.5); P.rect(vx + vw, vy, 2, vh, 0xffffff, 0.5);
+    // flèches vers les dormeurs hors de l'écran
+    for (const p of w.people) {
+      if (p.out) continue;
+      const b = w.bodyPos(p), sx = (b.x - wv.x) * cam.zoom, sy = (b.y - wv.y) * cam.zoom;
+      if (sx > 0 && sx < v.VW && sy > 100 && sy < v.VH) continue;
+      let ax = clamp(sx, 30, v.VW - 30); const ay = clamp(sy, 175, v.VH - 150);
+      if (ay < y0 + mh + 26) ax = Math.min(ax, x0 - 30);
+      const ang = Math.atan2(sy - ay, sx - ax);
+      P.circle(ax, ay, 17, INK, 0.85); P.circle(ax, ay, 14, p.cracked ? 0x2f6b4a : 0x3c3266);
+      P.line(ax + Math.cos(ang) * 14, ay + Math.sin(ang) * 14, ax + Math.cos(ang) * 26, ay + Math.sin(ang) * 26, 6, 0xffd166);
+      this.hudTxt.get(p.name[0], ax, ay - 1, 16, p.cracked ? '#7dffa8' : T.white);
+    }
+  }
+
   /* ================= HUD ================= */
   private drawHUD() {
     const w = this.w, m = w.m, L = w.L, P = this.gHud, I = this.hudImg, X = this.hudTxt, VW = this.v.VW, cx = VW / 2;
@@ -431,6 +552,8 @@ export class Renderer {
     } else X.get(L.objText(w), 14, 118, 16, T.gold, { ox: 0 });
     P.box(HOME.x - 20, HOME.y - 18, 40, 36, 6, C.panel2, INK, 0.9); I.get('home', HOME.x, HOME.y, 1);
     P.box(MUTE.x - 20, MUTE.y - 18, 40, 36, 6, C.panel2, INK, 0.9); I.get(sfx.muted ? 'speaker_off' : 'speaker', MUTE.x, MUTE.y, 1);
+
+    if (w.plan && this.follow) this.drawMiniMap();
 
     // Bonus en partie : icône, stock (ou + pour en acheter), minuteur de l'effet en cours
     for (const B of BOOST_BTN) {

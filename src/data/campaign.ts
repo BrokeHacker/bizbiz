@@ -1,6 +1,7 @@
 import type { World, Person } from '../game/world';
 import { LEVELS, EXTRA, type Level, type PersonDef, type GuardDef, type LampDef } from './levels';
 import { PLACES, LOOKS } from './places';
+import { GAP } from '../game/rooms';
 
 /**
  * Campagne : 5 chapitres de 10 niveaux.
@@ -113,6 +114,8 @@ const N = (scene: string, d: Partial<Def> & Pick<Def, 'name' | 'pitch' | 'rule' 
 
 const HOME_ROOM = [{ x: 205, y: 265, dir: 1 as const, furn: 'bed' as const }, { x: 400, y: 530, dir: -1 as const, furn: 'bed' as const }, { x: 225, y: 790, dir: 1 as const, furn: 'couch' as const }];
 const room = (i: number, name: string, o: Opt = {}): PersonDef => { const h = hash(name); return { name, ...HOME_ROOM[i], skin: pk(LOOKS.skins, h, 1), hair: pk(LOOKS.hairs, h, 5), pj: pk(LOOKS.cloth, h, 9), blanket: pk(LOOKS.cloth, h, 13), ...o }; };
+/** Place un personnage dans la pièce (c, r) d'un plan à plusieurs pièces. */
+const shift = (c: number, r: number, d: PersonDef): PersonDef => ({ ...d, x: d.x + c * (600 + GAP), y: d.y + r * (960 + GAP) });
 const TENT = (o1: Opt = {}, o2: Opt = {}) => [
   { name: 'Julie', x: 300, y: 330, dir: 1 as const, blanket: 0xd46a2f, skin: 0xe7b48f, hair: 0x7a3b1c, pj: 0xf2e3c6, furn: 'bag' as const, ...o1 },
   { name: 'Marco', x: 300, y: 640, dir: -1 as const, blanket: 0x2f6fd4, skin: 0xc98a62, hair: 0x1d1410, pj: 0x9ccc65, furn: 'bag' as const, ...o2 },
@@ -141,9 +144,12 @@ const DEFS: Def[][] = [
       rule: 'La télé éclaire la pièce par moments : ne traîne pas dans la lumière, sinon ils te repèrent. Papi dort assis dans son fauteuil.',
       lamps: [TV], people: [at('living', 0, 'Mamie Jo'), at('living', 1, 'Papi Raymond', { hair: 0xbdbdbd })], ...crackAll(), stars3: noSpot }),
     { ...LEVELS[2] } as Def,
-    N('room', { name: 'Petit creux', icon: 'drop', pitch: 'Juste un en-cas avant de repartir.', dur: 90,
-      rule: 'Pas besoin de faire craquer qui que ce soit : bois du sang. Le visage et le ventre en donnent le plus.',
-      people: [room(0, 'Gérard'), room(1, 'Sophie')], ...suck(150), stars3: fast(45) }),
+    N('room', { name: 'Petit creux', icon: 'drop', pitch: 'Toute la maison dort. Fais le tour du frigo… euh, des chambres.', dur: 110,
+      rule: 'Bois 150 gouttes de sang, mais chacun n’en a que 60 à donner : passe de pièce en pièce. Tu ne traverses que les portes ouvertes. Celle de la chambre d’ami claque avec le courant d’air : quand elle tremble, dépêche-toi.',
+      map: { cols: 2, rows: 2, rooms: [{ c: 0, r: 0, scene: 'room', name: 'Chambre' }, { c: 1, r: 0, scene: 'living', name: 'Salon' }, { c: 0, r: 1, scene: 'teen', name: 'Chambre d’ami' }],
+        doors: [{ a: 0, b: 1, at: 600 }, { a: 0, b: 2, at: 470, cycle: [6, 4] }] },
+      bloodCap: 60, start: { x: 420, y: 700 },
+      people: [room(0, 'Gérard'), shift(1, 0, at('living', 0, 'Sophie')), shift(0, 1, { ...room(1, 'Tonton Marc'), x: 300, y: 500, dir: 1 })], ...suck(150), stars3: fast(70), throws: ['slipper', 'pillow'] }),
     N('room', { name: 'La coloc', icon: 'bulb', pitch: 'Trois colocs, zéro patience.', dur: 150,
       rule: 'Quand quelqu’un craque, il allume la lumière : tout le monde se réveille plus vite. Enchaîne les craquages pour monter le combo.',
       people: [room(0, 'Gérard'), room(1, 'Sophie'), room(2, 'Kevin')], ...crackAll(), stars3: combo(3) }),

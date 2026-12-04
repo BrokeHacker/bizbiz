@@ -19,6 +19,7 @@ export class GameScene extends Phaser.Scene {
   constructor() { super('Game'); }
 
   private lv!: LvData;
+  private aim: (p: Phaser.Input.Pointer) => void = () => {};
 
   create(data: LvData) {
     this.lv = data;
@@ -39,7 +40,7 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.fadeIn(180, 11, 13, 26);
 
     // Le doigt cache le moustique : sur tactile, on vise un peu au-dessus du doigt.
-    const aim = (p: Phaser.Input.Pointer) => { const c = this.cameras.main; this.world.setTarget(p.x + c.scrollX, p.y + c.scrollY - (p.wasTouch ? 56 : 0)); };
+    const aim = this.aim = (p: Phaser.Input.Pointer) => { const c = this.cameras.main, q = c.getWorldPoint(p.x, p.y); this.world.setTarget(q.x, q.y - (p.wasTouch ? 56 : 0) / c.zoom); };
     const hit = (p: Phaser.Input.Pointer, b: { x: number; y: number; r: number }, pad = 10) => dist(p.x, p.y, b.x, b.y) < b.r + pad;
 
     // Sur téléphone, le navigateur rejoue chaque toucher en faux événement souris
@@ -89,6 +90,8 @@ export class GameScene extends Phaser.Scene {
       sfx.buzz(w.buzzVol, w.buzzFreq);
     }
     this.rend.draw();
+    // Plan à plusieurs pièces : la caméra bouge sous le doigt, on revise la cible à chaque image.
+    if (w.plan && this.steer !== null) { const p = this.input.manager.pointers.find(q => q.id === this.steer); if (p?.isDown) this.aim(p); }
     if (w.over && !this.ended) {
       this.ended = true; sfx.buzz(0);
       // Seconde chance (missions de campagne) : on propose de reprendre contre des Bzz.

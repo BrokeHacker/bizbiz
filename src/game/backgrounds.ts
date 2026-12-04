@@ -6,6 +6,7 @@ import type { View } from '../view';
 import { PLACES } from '../data/places';
 import { decorate2 } from './decor';
 import { floorPlan, doorY } from './floorplan';
+import { GAP, type Plan } from './rooms';
 
 /** Zone visible en coordonnées du monde (le décor déborde de la zone de jeu 600 × 960). */
 let B = { x0: 0, y0: 0, x1: W, y1: H };
@@ -424,5 +425,64 @@ export function bakeBackground(scene: Phaser.Scene, w: World, v: View) {
     const t = scene.make.text({ add: false, text: l.s, style: { fontFamily: '"Pixelify Sans", monospace', fontSize: `${l.size}px`, color: l.color, fontStyle: l.bold ? 'bold' : 'normal', stroke: parseInt(l.color.slice(1), 16) > 0x999999 || /#ff|#ffd|#9b|#c8|#7d/.test(l.color) ? '#1a1530' : '#fdf6e3', strokeThickness: 3 } }).setOrigin(0.5).setRotation(l.angle || 0).setResolution(TEXT_RES);
     rt.draw(t, l.x + v.OX, l.y + v.OY); t.destroy();
   }
+  return rt;
+}
+
+/* ======================================================================
+ * Niveaux à plusieurs pièces : chaque pièce a son décor complet,
+ * les murs épais les séparent, les portes sont percées dedans.
+ * Les battants (ouverts / fermés) sont dessinés en direct par le Renderer.
+ * ==================================================================== */
+export const MAP_PAD = 160;
+export function bakeMap(scene: Phaser.Scene, w: World, plan: Plan) {
+  const P = MAP_PAD, RW = plan.MW + 2 * P, RH = plan.MH + 2 * P;
+  const rt = scene.add.renderTexture(-P, -P, RW, RH).setOrigin(0, 0);
+  const stampAll = (deco: { labels: { x: number; y: number; s: string; size: number; color: string; angle?: number; bold?: boolean }[]; stamps: { key: string; x: number; y: number; scale: number; angle?: number; alpha?: number }[] }, ox: number, oy: number) => {
+    for (const s of deco.stamps) { const im = scene.make.image({ key: s.key, add: false }).setScale(s.scale).setAngle(s.angle || 0).setAlpha(s.alpha ?? 1); rt.draw(im, s.x + ox, s.y + oy); im.destroy(); }
+    for (const l of deco.labels) {
+      const t = scene.make.text({ add: false, text: l.s, style: { fontFamily: '"Pixelify Sans", monospace', fontSize: `${l.size}px`, color: l.color, fontStyle: l.bold ? 'bold' : 'normal', stroke: parseInt(l.color.slice(1), 16) > 0x999999 || /#ff|#ffd|#9b|#c8|#7d/.test(l.color) ? '#1a1530' : '#fdf6e3', strokeThickness: 3 } }).setOrigin(0.5).setRotation(l.angle || 0).setResolution(TEXT_RES);
+      rt.draw(t, l.x + ox, l.y + oy); t.destroy();
+    }
+  };
+  // Fond : la nuit dehors, puis la masse des murs autour des pièces
+  { const g = scene.make.graphics({}, false), p = new Painter(g);
+    p.rect(0, 0, RW, RH, 0x0b0d1a);
+    for (let i = 0; i < 90; i++) p.rect((i * 211) % RW, (i * 137) % RH, 3, 3, 0xfff6c8, 0.25);
+    for (const r of plan.rooms) {
+      const wc = HALL[plan.def.rooms[plan.rooms.indexOf(r)].scene]?.wall ?? 0x2b2540;
+      p.rect(r.x0 + P - GAP / 2, r.y0 + P - GAP / 2, 600 + GAP, 960 + GAP, wc); p.rect(r.x0 + P - GAP / 2, r.y0 + P - GAP / 2, 600 + GAP, 960 + GAP, 0x000000, 0.45);
+    }
+    rt.draw(g); g.destroy(); }
+  // Chaque pièce : son décor complet, dessiné dans ses coordonnées locales
+  plan.def.rooms.forEach((rd, i) => {
+    const r = plan.rooms[i], key = SCENES[rd.scene] ? rd.scene : 'room';
+    B = { x0: 0, y0: 0, x1: W, y1: H };
+    const g = scene.make.graphics({}, false), p = new Painter(g);
+    SCENES[key](p);
+    const deco = decorate2(p, key, B);
+    // ombre des murs sur les bords
+    for (let k = 0; k < 4; k++) { p.rect(k * 6, 150, 6, H - 150, 0x000000, 0.08); p.rect(W - (k + 1) * 6, 150, 6, H - 150, 0x000000, 0.08); p.rect(0, H - (k + 1) * 6, W, 6, 0x000000, 0.08); }
+    rt.draw(g, r.x0 + P, r.y0 + P); g.destroy();
+    deco.labels.push({ x: 300, y: 28, s: rd.name.toUpperCase(), size: 22, color: '#fdf6e3', bold: true });
+    stampAll(deco, r.x0 + P, r.y0 + P);
+  });
+  // Encadrements de portes (le passage, vu du dessus)
+  { const g = scene.make.graphics({}, false), p = new Painter(g);
+    for (const d of plan.doors) {
+      const a = d.leaf, fl = HALL[plan.def.rooms[d.d.a].scene]?.floor ?? 0x1c1726;
+      if (d.vert) {
+        p.rect(a.x0 + P - 6, a.y0 + P, a.x1 - a.x0 + 12, a.y1 - a.y0, fl);
+        p.rect(a.x0 + P - 6, a.y0 + P - 6, a.x1 - a.x0 + 12, 6, 0x8a5a2b); p.rect(a.x0 + P - 6, a.y1 + P, a.x1 - a.x0 + 12, 6, 0x8a5a2b);
+      } else {
+        // la porte traverse aussi le mur du fond de la pièce du dessous
+        const yb = a.y1 + 150;
+        p.rect(a.x0 + P, a.y0 + P - 6, a.x1 - a.x0, yb - a.y0 + 6, fl);
+        p.rect(a.x0 + P - 6, a.y0 + P - 6, 6, yb - a.y0 + 6, 0x8a5a2b); p.rect(a.x1 + P, a.y0 + P - 6, 6, yb - a.y0 + 6, 0x8a5a2b);
+        p.rect(a.x0 + P, yb + P - 3, a.x1 - a.x0, 3, 0x000000, 0.4);
+      }
+    }
+    rt.draw(g); g.destroy(); }
+  // Meubles des dormeurs (coordonnées du plan)
+  { const g = scene.make.graphics({}, false), p = new Painter(g); furniture(p, w); rt.draw(g, P, P); g.destroy(); }
   return rt;
 }

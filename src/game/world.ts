@@ -1,4 +1,5 @@
 import { W, H } from '../config';
+import { Plan, type Rect } from './rooms';
 import { THROW, LINES, type Level, type PersonDef, type GuardDef } from '../data/levels';
 import { rand, clamp, dist, pick, segDist, angDiff } from '../util';
 import { type Dz, dzFromId, dzName, dzCss, mutate, SECRETS } from '../data/diseases';
@@ -28,6 +29,8 @@ export interface Person extends Omit<PersonDef, 'dz'> {
   sw: number; swX: number; swY: number; sneezeT: number;
   /** En train de partir (resto, bureau…) / parti pour de bon. */
   leaving: boolean; out: boolean; regen: number; wokeOnce: boolean;
+  /** Pièce (niveaux à plusieurs pièces) et sang déjà donné. */
+  room: number; given: number;
 }
 
 export interface Guard { d: GuardDef; x: number; y: number; i: number; dirn: 1 | -1; ang: number; look: number; pause: number; spotCd: number; walk: number; bubble: string; bubT: number }
@@ -71,6 +74,8 @@ export class World {
   /** Bonus actifs : multiplicateurs de départ et minuteurs des bonus en partie. */
   boost = { speed: 1, drain: 1, panne: 0, trompe: 0, berceuse: 0 };
   continues = 0;
+  /** Plan à plusieurs pièces : pièce du moustique, pièce éclairée, portes ouvertes. */
+  plan: Plan | null = null; mRoom = 0; lightRoom = -1; doorOpen: boolean[] = []; doorWarn: number[] = [];
   sucked = 0; zoneBites: Record<string, number> = {}; left = 0; maxCombo = 1; woke = 0; protectMax = 0;
 
   constructor(L: Level) {
@@ -80,7 +85,7 @@ export class World {
       ammo: L.ammo || 0, throwing: null, nextType: L.throws.length ? pick(L.throws) : null, wantThrow: false,
       annoy: 0, alert: 0, state: 'sleep', st: 0, itch: 0, hand: null, lvl: 1, bubble: '', bubT: 0, zt: Math.random() * 3,
       slaps: 0, pause: 0.25, cracked: 0, headsetBack: 0, hsOffT: 0, alertMul: 1, hsHint: 0,
-      sw: 0, swX: 0, swY: 0, sneezeT: 0, dzInc: 0, dzCd: {}, leaving: false, out: false, regen: 0, wokeOnce: false,
+      sw: 0, swX: 0, swY: 0, sneezeT: 0, room: 0, given: 0, dzInc: 0, dzCd: {}, leaving: false, out: false, regen: 0, wokeOnce: false,
       ...d, headset: d.headset || 0, hsMax: d.headset || 0, dz: d.dz ? dzFromId(d.dz) : null,
     } as Person));
     for (const p of this.people) {
@@ -88,6 +93,14 @@ export class World {
       if (p.exposed) p.exposedT = 1e9;
       if (p.awake) { p.state = 'awake'; p.alert = 75; p.slaps = 1 + Math.floor(Math.random() * 3); p.st = 0; p.pause = rand(0.5, 1.5); }
     }
+    if (L.map) {
+      const pl = this.plan = new Plan(L.map);
+      this.bounds = { x0: 0, y0: 0, x1: pl.MW, y1: pl.MH };
+      for (const p of this.people) p.room = Math.max(0, pl.roomAt(p.x, p.y));
+      this.updDoors();
+    }
+    if (L.start) { const m = this.m; m.x = m.tx = L.start.x; m.y = m.ty = L.start.y; }
+    if (this.plan) this.mRoom = Math.max(0, this.plan.roomAt(this.m.x, this.m.y));
     this.guards = (L.guards || []).map(d => ({ d, x: d.path[0][0], y: d.path[0][1], i: 0, dirn: 1, ang: 0, look: 0, pause: 1, spotCd: 0, walk: 0, bubble: '', bubT: 0 }));
     this.bumpT = rand(4, 7); this.gust.t = rand(5, 8); this.flashT = L.flash || 0;
     if (L.germ) this.m.germ = dzFromId(L.germ);
@@ -126,8 +139,61 @@ export class World {
     return g;
   }
 
+  /* ---------- Pièces ---------- */
+  /** Rectangle de la pièce d'une personne (tout l'écran sur un niveau classique). */
+  box(p: Person): Rect { return this.plan ? this.plan.rooms[p.room] : { x0: 0, y0: 0, x1: W, y1: H }; }
+  /** Le moustique est-il dans la même pièce que cette personne ? */
+  here(p: Person) { return !this.plan || p.room === this.mRoom; }
+  /** Centre de la pièce du moustique (textes au milieu de l'écran). */
+  ctr(dy = 0) { const r = this.plan ? this.plan.rooms[this.mRoom] : { x0: 0, y0: 0 }; return { x: r.x0 + 300, y: r.y0 + 480 + dy }; }
+  doorState(i: number) {
+    const d = this.plan!.doors[i].d;
+    if (d.by !== undefined) return { open: this.people[d.by].cracked > 0, warn: 0 };
+    if (!d.cycle) return { open: true, warn: 0 };
+    const [o, c, ph = 0] = d.cycle, k = (this.t + ph) % (o + c);
+    return { open: k < o, warn: k < o && k > o - 1.3 ? (k - (o - 1.3)) / 1.3 : 0 };
+  }
+  updDoors() {
+    if (!this.plan) return;
+    const before = this.doorOpen.slice();
+    this.plan.doors.forEach((_, i) => { const s = this.doorState(i); this.doorOpen[i] = s.open; this.doorWarn[i] = s.warn; });
+    this.doorOpen.forEach((o, i) => {
+      if (before[i] === undefined || before[i] === o) return;
+      const g = this.plan!.doors[i];
+      if (g.d.by !== undefined && o) { this.float(g.cx, g.cy - 40, 'PORTE OUVERTE !', '#7dffa8', true); this.onSfx('power'); }
+      else if (dist(this.m.x, this.m.y, g.cx, g.cy) < 700) { this.float(g.cx, g.cy - 30, o ? 'Porte ouverte' : 'CLAC ! Porte fermée', o ? '#7dffa8' : '#ffb36e'); if (!o) this.onSfx('thud'); }
+    });
+  }
+  /** Point vers lequel voler : la cible, ou la prochaine porte si elle est dans une autre pièce. */
+  steerPt() {
+    const m = this.m, pl = this.plan;
+    if (!pl) return { x: m.tx, y: m.ty };
+    const tr = pl.roomAt(m.tx, m.ty);
+    if (tr < 0 || tr === this.mRoom) return { x: m.tx, y: m.ty };
+    const path = pl.path(this.mRoom, tr, this.doorOpen);
+    // Porte fermée sur le chemin : on va l'attendre devant.
+    const wait = path ? null : pl.path(this.mRoom, tr, this.doorOpen.map(() => true));
+    if (wait?.length) { const g = pl.doors[wait[0]]; return g.d.a === this.mRoom ? g.pa : g.pb; }
+    if (!path || !path.length) return { x: m.tx, y: m.ty };
+    const g = pl.doors[path[0]], fromA = g.d.a === this.mRoom, near = fromA ? g.pa : g.pb, far = fromA ? g.pb : g.pa;
+    const inDoor = m.x >= g.pass.x0 && m.x <= g.pass.x1 && m.y >= g.pass.y0 && m.y <= g.pass.y1;
+    return inDoor || dist(m.x, m.y, near.x, near.y) < 50 ? far : near;
+  }
+  /** Déplace le moustique en glissant le long des murs. */
+  moveMos(nx: number, ny: number) {
+    const m = this.m, pl = this.plan;
+    if (!pl) { m.x = nx; m.y = ny; return; }
+    const o = this.doorOpen;
+    if (pl.free(nx, ny, o)) { m.x = nx; m.y = ny; }
+    else if (pl.free(nx, m.y, o)) { m.x = nx; m.vy *= 0.5; }
+    else if (pl.free(m.x, ny, o)) { m.y = ny; m.vx *= 0.5; }
+    else { m.vx *= -0.3; m.vy *= -0.3; }
+    if (!pl.free(m.x, m.y, o)) { const s = pl.snap(m.x, m.y, this.mRoom); m.x = s.x; m.y = s.y; m.vx = 0; m.vy = 0; }
+    const r = pl.roomAt(m.x, m.y); if (r >= 0 && pl.air[r] && m.y >= pl.air[r].y0) this.mRoom = r;
+  }
+
   bodyPos(p: Person) { return p.pose === 'lying' ? { x: p.x, y: p.y } : { x: p.sx, y: p.sy }; }
-  upSpot(p: Person) { if (p.seat !== undefined) return { x: p.x, y: p.y }; const s = p.upSide || (p.y < 480 ? -1 : 1); return { x: clamp(p.x + 30 * p.dir, 50, W - 50), y: clamp(p.y + 92 * s, 180, H - 40) }; }
+  upSpot(p: Person) { if (p.seat !== undefined) return { x: p.x, y: p.y }; const b = this.box(p), s = p.upSide || (p.y - b.y0 < 480 ? -1 : 1); return { x: clamp(p.x + 30 * p.dir, b.x0 + 50, b.x1 - 50), y: clamp(p.y + 92 * s, b.y0 + 180, b.y1 - 40) }; }
 
   findBiteSpot() {
     const m = this.m; if (m.dead > 0) return null;
@@ -162,8 +228,14 @@ export class World {
   /* ---------- Piqûres ---------- */
   finishBite(b: NonNullable<World['m']['bite']>) {
     const p = b.p, m = this.m, Z = ZONES[b.zone] || ZONES.bras;
-    this.sucked += Math.min(Z.bl, 100 - m.blood); this.zoneBites[b.zone] = (this.zoneBites[b.zone] || 0) + 1;
-    m.blood = Math.min(100, m.blood + Z.bl);
+    let bl = Z.bl;
+    if (this.L.bloodCap) {
+      bl = Math.max(0, Math.min(bl, this.L.bloodCap - p.given)); p.given += bl;
+      if (bl <= 0) this.float(b.x, b.y - 50, 'À SEC ! Va voir ailleurs', '#9ab3c9');
+      else if (p.given >= this.L.bloodCap) this.float(b.x, b.y - 50, p.name + ' est à sec !', '#ffb36e');
+    }
+    this.sucked += Math.min(bl, 100 - m.blood); this.zoneBites[b.zone] = (this.zoneBites[b.zone] || 0) + 1;
+    m.blood = Math.min(100, m.blood + bl);
     const pts = Z.pts * this.combo * (this.boost.trompe > 0 ? 2 : 1); this.score += pts; this.bites++;
     const hs = p.headset > 0;
     p.annoy = Math.min(100, p.annoy + Z.an * (hs ? 0.4 : 1)); p.alert += Z.al * p.alertMul; p.itch = hs ? 2 : 7;
@@ -273,7 +345,7 @@ export class World {
   updSleepwalk(p: Person, dt: number) {
     p.sw -= dt;
     if (p.sw <= 0) { p.pose = 'returning'; return; }
-    if (dist(p.sx, p.sy, p.swX, p.swY) < 10) { p.swX = clamp(p.sx + rand(-220, 220), 50, W - 50); p.swY = clamp(p.y + rand(-200, 200), 190, H - 40); }
+    if (dist(p.sx, p.sy, p.swX, p.swY) < 10) { const b = this.box(p); p.swX = clamp(p.sx + rand(-220, 220), b.x0 + 50, b.x1 - 50); p.swY = clamp(p.y + rand(-200, 200), b.y0 + 190, b.y1 - 40); }
     const dx = p.swX - p.sx, dy = p.swY - p.sy, L = Math.hypot(dx, dy) || 1, st = Math.min(L, 60 * dt);
     p.sx += dx / L * st; p.sy += dy / L * st; p.walk += dt * 6; p.face = Math.atan2(dy, dx);
     for (const q of this.people) if (q !== p && !q.dz) { const b = this.bodyPos(q); if (dist(p.sx, p.sy, b.x, b.y) < 100) this.infect(q, p.dz!, 'CONTACT'); }
@@ -304,9 +376,11 @@ export class World {
       q.x += q.vx * dt; q.y += q.vy * dt; q.rot += q.spin * dt; q.trav += Math.hypot(q.vx, q.vy) * dt;
       if (m.dead <= 0 && m.inv <= 0 && dist(q.x, q.y, m.x, m.y) < T.r) { this.say(q.owner, pick(LINES.hit)); this.loseLife(T.hit); q.done = true; q.drop = !T.cloud; }
       else if (q.trav >= q.range) { q.done = true; if (T.cloud) { this.clouds.push({ x: q.x, y: q.y, r: T.cloud, t: T.cloudT!, max: T.cloudT! }); this.onSfx('spray'); } else q.drop = true; }
+      else if (this.plan && !this.plan.free(q.x, q.y, this.doorOpen) && this.plan.roomAt(q.x, q.y) !== q.owner.room) { q.done = true; q.drop = true; }
       else if (q.x < this.bounds.x0 - 60 || q.x > this.bounds.x1 + 60 || q.y < this.bounds.y0 + 40 || q.y > this.bounds.y1 + 60) q.done = true;
       if (q.done && q.drop) {
-        this.floor.push({ x: clamp(q.x, 20, W - 20), y: clamp(q.y, 160, H - 20), type: q.type, rot: q.rot, life: 30 });
+        const b = this.box(q.owner);
+        this.floor.push({ x: clamp(q.x, b.x0 + 20, b.x1 - 20), y: clamp(q.y, b.y0 + 160, b.y1 - 20), type: q.type, rot: q.rot, life: 30 });
         this.onSfx('thud');
         if (this.baby && !this.baby.cry && dist(q.x, q.y, this.baby.x, this.baby.y) < 190) { this.baby.alert += 25; this.float(this.baby.x, this.baby.y - 70, 'Le bébé bouge…', '#9be7ff'); }
       }
@@ -338,7 +412,7 @@ export class World {
     else {
       if (p.state !== 'rage') p.face = Math.atan2(m.y - p.sy, m.x - p.sx);
       if (p.upT > 9 && p.state !== 'rage') { p.pose = 'returning'; this.say(p, p.seat !== undefined ? 'Bon, je me rassois.' : 'Bon, je retourne me coucher.'); return; }
-      if (p.state === 'rage' || p.hand || p.throwing || m.dead > 0) return;
+      if (p.state === 'rage' || p.hand || p.throwing || m.dead > 0 || !this.here(p)) return;
       const d = dist(m.x, m.y, p.sx, p.sy); if (d < 115) return;
       gx = m.x + (p.sx - m.x) / d * 105; gy = m.y + (p.sy - m.y) / d * 105;
     }
@@ -354,7 +428,7 @@ export class World {
     this.clampStand(p);
     if (p.pose === 'returning' && L < 6) { p.pose = 'lowering'; p.poseT = 0; p.sw = 0; }
   }
-  clampStand(p: Person) { if (p.leaving) return; p.sx = clamp(p.sx, 40, W - 40); p.sy = clamp(p.sy, 175, H - 30); }
+  clampStand(p: Person) { if (p.leaving) return; const b = this.box(p); p.sx = clamp(p.sx, b.x0 + 40, b.x1 - 40); p.sy = clamp(p.sy, b.y0 + 175, b.y1 - 30); }
 
   /* ---------- Craquage / vies ---------- */
   crack(p: Person) {
@@ -364,7 +438,7 @@ export class World {
     const pts = 1000 * this.combo; this.score += pts; this.float(p.x, p.y - 95, 'CRAQUAGE ! +' + pts, '#ff5d73', true);
     if (p.hsMax && p.headsetBack) { p.headset = p.hsMax; this.float(p.x, p.y + 80, 'Il remet son casque !', '#9be7ff'); }
     this.combo = Math.min(this.combo + 1, 5); this.comboT = 14; this.maxCombo = Math.max(this.maxCombo, this.combo); this.shake = 12; this.onSfx('rage');
-    if (!this.L.noLight && !this.L.day) this.light = 3.2;
+    if (!this.L.noLight && !this.L.day) { this.light = 3.2; this.lightRoom = p.room; }
     if (this.baby) { this.baby.alert += 22; this.float(this.baby.x, this.baby.y - 70, 'Chuuut !', '#9be7ff'); }
     if (this.m.bite && this.m.bite.p === p) this.m.bite = null;
   }
@@ -388,14 +462,14 @@ export class World {
     }
     if (m.blow > 0) {
       m.blow -= dt; m.vx *= Math.pow(0.05, dt); m.vy *= Math.pow(0.05, dt);
-      m.x = clamp(m.x + m.vx * dt, this.bounds.x0 + 8, this.bounds.x1 - 8); m.y = clamp(m.y + m.vy * dt, this.bounds.y0 + 98, this.bounds.y1 - 8);
+      this.moveMos(clamp(m.x + m.vx * dt, this.bounds.x0 + 8, this.bounds.x1 - 8), clamp(m.y + m.vy * dt, this.bounds.y0 + 98, this.bounds.y1 - 8));
       m.ang += dt * 25; return;
     }
-    const ac = 28 * this.boost.speed * this.boost.speed, ax = (m.tx - m.x) * ac - m.vx * 7.5, ay = (m.ty - m.y) * ac - m.vy * 7.5;
+    const tg = this.steerPt(), ac = 28 * this.boost.speed * this.boost.speed, ax = (tg.x - m.x) * ac - m.vx * 7.5, ay = (tg.y - m.y) * ac - m.vy * 7.5;
     m.vx += ax * dt; m.vy += ay * dt;
     const wt = this.t * 7; m.vx += Math.sin(wt * 1.3) * 380 * dt; m.vy += Math.cos(wt * 1.7) * 380 * dt;
     const sp = Math.hypot(m.vx, m.vy), MAX = 470 * this.boost.speed; if (sp > MAX) { m.vx *= MAX / sp; m.vy *= MAX / sp; }
-    m.x = clamp(m.x + m.vx * dt, this.bounds.x0 + 8, this.bounds.x1 - 8); m.y = clamp(m.y + m.vy * dt, this.bounds.y0 + 98, this.bounds.y1 - 8);
+    this.moveMos(clamp(m.x + m.vx * dt, this.bounds.x0 + 8, this.bounds.x1 - 8), clamp(m.y + m.vy * dt, this.bounds.y0 + 98, this.bounds.y1 - 8));
     if (sp > 40) { let da = Math.atan2(m.vy, m.vx) - m.ang; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283; m.ang += da * Math.min(1, dt * 10); }
     m.blood -= 2.3 * this.boost.drain * dt; if (m.blood <= 0) { m.blood = 55; this.loseLife('ÉPUISÉ !'); }
   }
@@ -407,7 +481,7 @@ export class World {
     p.bubT -= dt; p.zt += dt; if (p.hsHint > 0) p.hsHint -= dt; if (p.exposedT > 0) p.exposedT -= dt;
     let stim = false;
     this.updPose(p, dt);
-    if (p.state !== 'rage' && m.dead <= 0) {
+    if (p.state !== 'rage' && m.dead <= 0 && this.here(p)) {
       const d = Math.min(dist(m.x, m.y, g.e1x, g.e1y), dist(m.x, m.y, g.e2x, g.e2y)), R = 85;
       if (d < R) {
         if (p.headset > 0) { if (p.hsHint <= 0) { this.float(g.hx, g.hy - 50, 'Il entend rien… (casque)', '#9be7ff'); p.hsHint = 2.5; } }
@@ -420,7 +494,7 @@ export class World {
       p.hsOffT -= dt;
       if (p.hsOffT <= 0) { p.headset = p.hsMax; this.say(p, '*remet son casque*'); this.float(p.x, p.y - 70, 'Casque remis !', '#9be7ff'); }
     }
-    if (this.light > 0 && p.state !== 'rage') { p.alert += 45 * dt; stim = true; }
+    if (this.light > 0 && p.state !== 'rage' && (!this.plan || p.room === this.lightRoom)) { p.alert += 45 * dt; stim = true; }
     if (!stim) { p.alert -= (p.state === 'sleep' ? 9 : 6) * dt; if (p.itch <= 0) p.annoy -= 1 * dt; }
     p.alert = clamp(p.alert, 0, 100); p.annoy = clamp(p.annoy, 0, 100);
     if (p.annoy >= 100 && p.state !== 'rage') { this.crack(p); return; }
@@ -437,7 +511,7 @@ export class World {
       if (p.throwing) this.updThrow(p, dt);
       else if (!p.hand) {
         if (!busy) {
-          const bp = this.bodyPos(p), reach = this.light > 0 ? 520 : (standing ? 200 : 285), d = dist(m.x, m.y, bp.x, bp.y), ready = m.dead <= 0 && p.st > p.pause;
+          const bp = this.bodyPos(p), reach = this.light > 0 ? 520 : (standing ? 200 : 285), d = dist(m.x, m.y, bp.x, bp.y), ready = m.dead <= 0 && p.st > p.pause && this.here(p);
           if (p.slaps <= 0 && p.awake) {
             // Éveillé en permanence : il reprend des forces au lieu de se rendormir.
             if (standing) p.pose = 'returning';
@@ -516,7 +590,7 @@ export class World {
         }
       }
       const d = dist(m.x, m.y, g.x, g.y);
-      if (m.dead <= 0 && g.spotCd <= 0 && d < cone && d > 20 && angDiff(Math.atan2(m.y - g.y, m.x - g.x), g.ang) < 0.42) {
+      if (m.dead <= 0 && g.spotCd <= 0 && d < cone && (!this.plan || this.plan.roomAt(g.x, g.y) === this.mRoom) && d > 20 && angDiff(Math.atan2(m.y - g.y, m.x - g.x), g.ang) < 0.42) {
         g.spotCd = 2.4; g.bubble = 'UN MOUSTIQUE !'; g.bubT = 1.6; this.spot(m.x, m.y, 'REPÉRÉ !');
       }
     }
@@ -529,7 +603,7 @@ export class World {
     this.updGuards(dt);
     // Lampes : y rester plus d'une demi-seconde = repéré
     let lit = false;
-    for (const l of L.lamps || []) if (this.lampOn(l) && dist(m.x, m.y, l.x, l.y) < l.r) lit = true;
+    for (const l of L.lamps || []) if (this.lampOn(l) && dist(m.x, m.y, l.x, l.y) < l.r && (!this.plan || this.plan.roomAt(l.x, l.y) === this.mRoom)) lit = true;
     this.lampT = lit && m.dead <= 0 ? this.lampT + dt : 0;
     if (this.lampT > 0.6) { this.spot(m.x, m.y, 'DANS LA LUMIÈRE !'); this.lampT = 0; }
     // Secousses du véhicule
@@ -614,12 +688,13 @@ export class World {
       if (this.baby) this.baby.alert = 0;
       if (this.torch) this.torch.on = 0;
       this.light = 0; this.boost.berceuse = 2.5;
-      for (let i = 0; i < 14; i++) this.float(rand(80, 520), rand(260, 860), 'z', '#c9b8ec');
-      this.float(300, 420, 'BERCEUSE… zzz', '#c9b8ec', true);
+      const c0 = this.ctr();
+      for (let i = 0; i < 14; i++) this.float(c0.x + rand(-220, 220), c0.y + rand(-220, 380), 'z', '#c9b8ec');
+      this.float(c0.x, c0.y - 60, 'BERCEUSE… zzz', '#c9b8ec', true);
     } else if (id === 'panne') {
       this.boost.panne = 10; this.lampT = 0; if (this.torch) this.torch.on = 0; this.flashing = 0;
       for (const g of this.guards) { g.bubble = 'Qui a éteint ?!'; g.bubT = 1.8; }
-      this.float(300, 420, 'COUPURE DE COURANT !', '#ffe08a', true);
+      this.float(this.ctr().x, this.ctr(-60).y, 'COUPURE DE COURANT !', '#ffe08a', true);
     } else if (id === 'trompe') {
       this.boost.trompe = 10;
       this.float(m.x, m.y - 40, 'TROMPE TURBO !', '#ffb36e', true);
@@ -640,12 +715,13 @@ export class World {
     this.proj = []; this.clouds = []; this.light = 0;
     this.over = false; this.result = null; this.pending = null; this.endT = 0; this.continues++;
     m.inv = Math.max(m.inv, 2.5);
-    this.float(300, 440, r === 'timeout' ? '+20 SECONDES !' : 'SECONDE CHANCE !', '#7dffa8', true);
+    this.float(this.ctr().x, this.ctr(-40).y, r === 'timeout' ? '+20 SECONDES !' : 'SECONDE CHANCE !', '#7dffa8', true);
   }
 
   update(dt: number) {
     if (this.over) return;
     this.t += dt;
+    this.updDoors();
     for (const k of ['panne', 'trompe', 'berceuse'] as const) if (this.boost[k] > 0) this.boost[k] = Math.max(0, this.boost[k] - dt);
     this.updMos(dt);
     for (const p of this.people) this.updPerson(p, dt);
@@ -670,10 +746,10 @@ export class World {
 
     if (this.endT > 0) { this.endT -= dt; if (this.endT <= 0) { this.over = true; this.result = this.pending; } return; }
     if (this.L.done && !this.pending && this.L.done(this)) {
-      this.pending = 'win'; this.winT = this.t; this.endT = 1.8; this.onSfx('win'); this.float(300, 480, this.L.epidemic ? 'IMMEUBLE CONTAMINÉ !' : this.L.clock ? 'MISSION RÉUSSIE !' : 'NUIT RÉUSSIE !', '#7dffa8', true);
-      if (this.L.epidemic) { const b = Math.round(this.dur - this.t) * 60; this.score += b; this.float(300, 530, 'Bonus vitesse +' + b, '#ffe36e'); }
+      this.pending = 'win'; this.winT = this.t; this.endT = 1.8; this.onSfx('win'); this.float(this.ctr().x, this.ctr().y, this.L.epidemic ? 'IMMEUBLE CONTAMINÉ !' : this.L.clock ? 'MISSION RÉUSSIE !' : 'NUIT RÉUSSIE !', '#7dffa8', true);
+      if (this.L.epidemic) { const b = Math.round(this.dur - this.t) * 60; this.score += b; this.float(this.ctr().x, this.ctr(50).y, 'Bonus vitesse +' + b, '#ffe36e'); }
     } else if (!this.pending && this.t >= this.dur) {
-      if (this.L.surviveWin) { this.pending = 'win'; this.winT = this.t; this.endT = 1.2; this.onSfx('win'); this.float(300, 480, 'TU AS TENU !', '#7dffa8', true); }
+      if (this.L.surviveWin) { this.pending = 'win'; this.winT = this.t; this.endT = 1.2; this.onSfx('win'); this.float(this.ctr().x, this.ctr().y, 'TU AS TENU !', '#7dffa8', true); }
       else { this.pending = 'timeout'; this.over = true; this.result = 'timeout'; }
     }
   }
