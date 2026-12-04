@@ -93,7 +93,7 @@ export class Renderer {
     for (const p of w.people) if (!p.out) this.drawPerson(p);
 
     const lit = w.light > 0 ? Math.min(1, w.light / 0.4) * (w.light > 2.9 ? (Math.random() < 0.5 ? 0.6 : 1) : 1) : 0;
-    this.gDark.fillStyle(C.night, (w.L.day ? 0.08 : 0.62) * (1 - lit)).fillRect(v.x0 - 40, v.y0 - 40, v.VW + 80, v.VH + 80);
+    this.gDark.fillStyle(C.night, (w.L.day ? 0.08 : 0.5) * (1 - lit)).fillRect(v.x0 - 40, v.y0 - 40, v.VW + 80, v.VH + 80);
     if (lit > 0) this.gDark.fillStyle(0xffe696, 0.12 * lit).fillRect(v.x0 - 40, v.y0 - 40, v.VW + 80, v.VH + 80);
 
     for (const p of w.people) if (p.pose !== 'lying' && !p.out) this.drawStanding(p);

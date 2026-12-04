@@ -4,6 +4,7 @@ import { Painter } from '../pixel/painter';
 import type { World } from './world';
 import type { View } from '../view';
 import { PLACES } from '../data/places';
+import { decorate2 } from './decor';
 
 /** Zone visible en coordonnées du monde (le décor déborde de la zone de jeu 600 × 960). */
 let B = { x0: 0, y0: 0, x1: W, y1: H };
@@ -347,9 +348,17 @@ function furniture(p: Painter, w: World) {
 export function bakeBackground(scene: Phaser.Scene, w: World, v: View) {
   B = { x0: v.x0, y0: v.y0, x1: v.x1, y1: v.y1 };
   const g = scene.make.graphics({}, false); const p = new Painter(g);
-  (SCENES[w.L.scene] || sceneRoom)(p);
+  const key = SCENES[w.L.scene] ? w.L.scene : 'room';
+  SCENES[key](p);
+  const deco = decorate2(p, key, B);
   furniture(p, w);
   const rt = scene.add.renderTexture(v.x0, v.y0, v.VW, v.VH).setOrigin(0, 0);
   rt.draw(g, v.OX, v.OY); g.destroy();
+  // Petits textes et tampons d'images du décor (affiches, panneaux, gags)
+  for (const s of deco.stamps) { const im = scene.make.image({ key: s.key, add: false }).setScale(s.scale).setAngle(s.angle || 0).setAlpha(s.alpha ?? 1); rt.draw(im, s.x + v.OX, s.y + v.OY); im.destroy(); }
+  for (const l of deco.labels) {
+    const t = scene.make.text({ add: false, text: l.s, style: { fontFamily: '"Pixelify Sans", monospace', fontSize: `${l.size}px`, color: l.color, fontStyle: l.bold ? 'bold' : 'normal', stroke: parseInt(l.color.slice(1), 16) > 0x999999 || /#ff|#ffd|#9b|#c8|#7d/.test(l.color) ? '#1a1530' : '#fdf6e3', strokeThickness: 3 } }).setOrigin(0.5).setRotation(l.angle || 0).setResolution(2);
+    rt.draw(t, l.x + v.OX, l.y + v.OY); t.destroy();
+  }
   return rt;
 }
