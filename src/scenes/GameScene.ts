@@ -2,9 +2,8 @@ import Phaser from 'phaser';
 import { loseLife } from '../lives';
 import { resolveLevel, mulberry, type LvData } from '../data/levels';
 import { World } from '../game/world';
-import { Renderer, BTN, HOME, MUTE, BOOST_BTN } from '../game/render';
+import { Renderer, BTN, HOME, MUTE, BOOST_BTN, DENY } from '../game/render';
 import { use, count, LIVE, GEMS_PER_STAR, CONTINUE_PRICE, type BId } from '../boosters';
-import { openShop } from './ShopScene';
 import { sfx } from '../audio';
 import { music } from '../music';
 import { save, persist, discover } from '../save';
@@ -51,7 +50,7 @@ export class GameScene extends Phaser.Scene {
     const overHud = (p: Phaser.Input.Pointer) => hit(p, BTN, 24) || hit(p, HOME, 10) || hit(p, MUTE, 10) || BOOST_BTN.some(b => hit(p, b, 8));
     const boost = (id: BId) => {
       if (this.world.over || this.world.pending) return;
-      if (count(id) <= 0) { openShop(this, 'boosters'); return; }
+      if (count(id) <= 0) { DENY[id] = Date.now(); sfx.play('miss'); return; } // pas de boutique en plein niveau
       if (this.world.useBooster(id)) use(id);
     };
 

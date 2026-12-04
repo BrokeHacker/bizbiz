@@ -161,13 +161,11 @@ export class ContinueScene extends Phaser.Scene {
     text(this, W / 2, 428, d.left, 18, T.gold, { wordWrap: { width: W - 180 } }).setOrigin(0.5, 0);
     const price = CONTINUE_PRICE[Math.min(d.n, CONTINUE_PRICE.length - 1)];
     text(this, W / 2, 528, d.timeout ? '+20 secondes pour finir' : 'Reprends là où tu en étais, avec 2 vies', 16, T.ice);
-    const yes = () => {
-      if (spend(price)) { sfx.play('power'); this.scene.stop(); d.onYes(); }
-      else { this.scene.launch('Shop', { from: 'Continue', tab: 'gems', need: price }); this.scene.pause(); }
-    };
-    button(this, W / 2, 600, `CONTINUER · ${price}`, yes, { w: 320, h: 62, size: 26, font: NUM, fill: 0x7dffa8, shadow: 0x3fae6a, icon: 'globule', iconScale: 1 });
-    text(this, W / 2, 650, `Tu as ${save.gems} Bzz`, 16, T.dim, { fontFamily: NUM });
-    this.events.on('shopClosed', () => this.scene.restart(d));
+    // Pas de boutique en plein niveau : sans assez de Bzz, le bouton est grisé.
+    const ok = save.gems >= price;
+    const yes = () => { if (ok && spend(price)) { sfx.play('power'); this.scene.stop(); d.onYes(); } else sfx.play('miss'); };
+    button(this, W / 2, 600, `CONTINUER · ${price}`, yes, { w: 320, h: 62, size: 26, font: NUM, icon: 'globule', iconScale: 1, ...(ok ? { fill: 0x7dffa8, shadow: 0x3fae6a } : { fill: 0x4a4570, shadow: 0x2a2648, color: '#8a84b0' }) });
+    text(this, W / 2, 650, ok ? `Tu as ${save.gems} Bzz` : `Pas assez de Bzz (tu en as ${save.gems})`, 16, ok ? T.dim : T.rose, { fontFamily: NUM });
     button(this, W / 2, 704, 'Abandonner', () => { this.scene.stop(); d.onNo(); }, { w: 200, h: 46, size: 17, ...SECONDARY });
   }
 }

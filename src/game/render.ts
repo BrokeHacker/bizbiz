@@ -17,6 +17,8 @@ export const BTN = { x: 512, y: 868, r: 62 };
 export const HOME = { x: W - 82, y: 118, r: 22 };
 export const MUTE = { x: W - 34, y: 118, r: 22 };
 /** Boutons des bonus en partie (bas gauche). */
+/** Instant du dernier appui sur un bonus épuisé (le bouton tremble). */
+export const DENY: Record<string, number> = {};
 export const BOOST_BTN: { id: BId; x: number; y: number; r: number }[] = [];
 
 const INK = 0x1a1530;
@@ -431,12 +433,13 @@ export class Renderer {
     P.box(MUTE.x - 20, MUTE.y - 18, 40, 36, 6, C.panel2, INK, 0.9); I.get(sfx.muted ? 'speaker_off' : 'speaker', MUTE.x, MUTE.y, 1);
 
     // Bonus en partie : icône, stock (ou + pour en acheter), minuteur de l'effet en cours
-    for (const b of BOOST_BTN) {
+    for (const B of BOOST_BTN) {
+      const dt = Date.now() - (DENY[B.id] || 0), b = dt < 400 ? { ...B, x: B.x + Math.sin(dt / 25) * 5 * (1 - dt / 400) } : B;
       const n = count(b.id), act = b.id === 'panne' ? w.boost.panne / 10 : b.id === 'trompe' ? w.boost.trompe / 10 : b.id === 'berceuse' ? w.boost.berceuse / 2.5 : 0;
       P.circle(b.x, b.y + 5, b.r, INK, 0.6); P.circle(b.x, b.y, b.r + 3, act > 0 ? 0xffd166 : C.border); P.circle(b.x, b.y, b.r - 1, 0x221d40, 0.95);
       if (act > 0) P.shape(b.x - b.r, b.y - b.r, b.x + b.r, b.y + b.r, (x, y) => { const d = Math.hypot(x - b.x, y - b.y); const a = (Math.atan2(x - b.x, -(y - b.y)) + 2 * Math.PI) % (2 * Math.PI); return d < b.r - 1 && a < act * 2 * Math.PI; }, 0xffd166, 0.35);
-      I.get('b_' + b.id, b.x, b.y, 1);
-      P.circle(b.x + 24, b.y - 24, 15, INK); P.circle(b.x + 24, b.y - 24, 13, n > 0 ? C.gold : 0x7dffa8); X.get(n > 0 ? String(n) : '+', b.x + 24, b.y - 25, n > 0 ? 18 : 22, '#1a1530');
+      I.get('b_' + b.id, b.x, b.y, 1, 0, n > 0 ? 1 : 0.35);
+      P.circle(b.x + 24, b.y - 24, 15, INK); P.circle(b.x + 24, b.y - 24, 13, n > 0 ? C.gold : 0x6b6596); X.get(String(n), b.x + 24, b.y - 25, 18, '#1a1530');
       if (!this.v.touch) X.get(LIVE.find(l => l.id === b.id)!.key!, b.x - 24, b.y + 24, 13, T.dim);
     }
     const can = !m.bite && !!w.findBiteSpot();
