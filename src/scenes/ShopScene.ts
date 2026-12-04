@@ -86,7 +86,7 @@ export class ShopScene extends Phaser.Scene {
         add(this.add.image(104, y, 'globule').setScale(pk.gems >= 1000 ? 2 : pk.gems >= 300 ? 1.8 : pk.gems >= 140 ? 1.6 : pk.gems >= 60 ? 1.4 : 1.2));
         add(text(this, 132, y - 13, `${pk.gems} Bzz`, 26, T.gold, { fontFamily: NUM }).setOrigin(0, 0.5));
         const extra = pk.once ? pk.name : [pk.bonus ? `+${pk.bonus} offerts` : pk.name, pk.items ? `+${Object.values(pk.items)[0]} de chaque bonus`.replace(' bonus', pk.bonus! >= 400 ? '' : ' bonus') : ''].filter(Boolean).join(' · ');
-        add(text(this, 132, y + 16, extra, 15, pk.bonus ? T.green : T.dim, { wordWrap: { width: 250 } }).setOrigin(0, 0.5));
+        add(text(this, 132, y + 16, extra, 16, pk.bonus ? T.green : T.dim, { ...(pk.bonus ? { fontFamily: NUM } : {}), wordWrap: { width: 250 } }).setOrigin(0, 0.5));
         if (pk.tag) add(text(this, W - 72, cy - h / 2 - 2, pk.tag, 15, '#1a1530', { fontFamily: NUM, backgroundColor: '#ffd166', padding: { x: 7, y: 3 }, stroke: undefined, strokeThickness: 0, fontStyle: 'normal' }).setOrigin(1, 0.5));
         if (big) { const ids = Object.keys(pk.items!) as BId[]; ids.forEach((id, i) => add(this.add.image(146 + i * 42, y + 60, 'b_' + id).setScale(0.72))); add(text(this, 146 + ids.length * 42 - 6, y + 60, '×2', 20, T.white, { fontFamily: NUM }).setOrigin(0, 0.5)); }
         add(button(this, W - 142, y + 2, pk.price, async () => {

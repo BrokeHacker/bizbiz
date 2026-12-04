@@ -40,8 +40,8 @@ export const PACKS: Pack[] = [
   { id: 'g12', name: 'Une poignée', gems: 12, price: '0,99 €' },
   { id: 'g70', name: 'Un essaim', gems: 70, bonus: 10, price: '4,99 €', tag: '+17 %' },
   { id: 'g160', name: 'Une nuée', gems: 160, bonus: 40, price: '9,99 €', tag: 'POPULAIRE · +33 %' },
-  { id: 'g360', name: 'Le grand essaim', gems: 360, bonus: 120, price: '19,99 €', tag: 'MEILLEURE AFFAIRE · +50 %', items: each(3) },
-  { id: 'g1000', name: 'La reine des moustiques', gems: 1000, bonus: 400, price: '49,99 €', tag: 'LE PLUS RENTABLE · +67 %', items: each(10) },
+  { id: 'g500', name: 'Le grand essaim', gems: 500, bonus: 260, price: '19,99 €', tag: 'MEILLEURE AFFAIRE · ×2', items: each(3) },
+  { id: 'g5000', name: 'La reine des moustiques', gems: 5000, bonus: 4400, price: '49,99 €', tag: 'LE PLUS RENTABLE · ×8', items: each(10) },
 ];
 
 export const doneCount = () => Object.keys(save.done).length;
