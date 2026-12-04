@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { dzColor, dzName, dzCss } from '../data/diseases';
 import { W, H, C, T } from '../config';
 import { Painter } from '../pixel/painter';
 import { THROW } from '../data/levels';
@@ -241,12 +242,21 @@ export class Renderer {
     O.rect(bx, by, 124 * a, 9, Phaser.Display.Color.HSLToColor((110 - 110 * a) / 360, 0.8, 0.55).color);
     O.rect(bx, by + 12, 124 * (p.alert / 100), 3, C.gold);
     O.rect(bx + 124 * 0.62, by + 10, 3, 6, 0xffffff, 0.6);
+    if (p.dz) {
+      const col = dzColor(p.dz), inc = p.dzInc > 0, pu = 0.5 + 0.5 * Math.sin(w.t * 5 + p.x);
+      if (!inc || Math.floor(w.t * 6) % 2) {
+        O.circle(g.hx, g.hy, 40, col, 0.10 + 0.08 * pu);
+        O.ring(g.hx, g.hy, 40, 2, col, 0.35 + 0.3 * pu, 7, w.t * 15);
+      }
+      this.overImg.get('germ_w', bx + 138, by + 7, 0.6).setTint(col);
+      if (p.dz.fx[1]) this.overImg.get('germ_w', bx + 148, by + 15, 0.35).setTint(dzColor({ id: '', fx: [p.dz.fx[1]] }));
+    }
     const face = p.state === 'rage' ? 'face_rage' : p.state === 'awake' ? 'face_angry' : p.annoy > 50 ? 'face_uneasy' : 'face_sleep';
     this.overImg.get(face, bx - 18, by + 7, 1);
     const labY = p.barBelow ? by + 30 : by - 14;
     this.overTxt.get(p.name + (p.cracked ? ' ✓' : ''), bx + 62, labY, 15, '#e8e4ff');
-    if (p.state === 'awake' && p.slaps > 0) { this.overImg.get('hand', bx + 140, by + 7, 0.45).setTint(0xff8a9a); this.overTxt.get('×' + p.slaps, bx + 152, by + 7, 17, T.rose, { ox: 0 }); }
-    if (w.L.throws.length && p.state !== 'rage' && p.nextType) {
+    if (p.state === 'awake' && p.slaps > 0) { this.overImg.get('hand', bx + (p.dz ? 172 : 140), by + 7, 0.45).setTint(0xff8a9a); this.overTxt.get('×' + p.slaps, bx + (p.dz ? 184 : 152), by + 7, 17, T.rose, { ox: 0 }); }
+    if (w.L.throws.length && !w.L.epidemic && p.state !== 'rage' && p.nextType) {
       const al = p.ammo > 0 ? 1 : 0.35;
       this.item(this.overImg, p.nextType, bx - 6, labY, 0, 20, al);
       this.overTxt.get('×' + p.ammo, bx + 8, labY, 14, '#e8e4ff', { ox: 0, alpha: al });
@@ -309,6 +319,7 @@ export class Renderer {
     if (m.dead > 0) { this.mosImg.get('splat', m.x, m.y, 1.4); return; }
     if (m.inv > 0 && Math.floor(m.inv * 12) % 2 === 0) return;
     M.circle(m.x, m.y, 30, 0xbee6ff, 0.08); M.circle(m.x, m.y, 20, 0xbee6ff, 0.1);
+    if (m.germ) { const c = dzColor(m.germ), pu = 0.5 + 0.5 * Math.sin(this.w.t * 8); M.ring(m.x, m.y, 30, 3, c, 0.4 + 0.4 * pu, 6, -this.w.t * 30); this.mosImg.get('germ_w', m.x + 22, m.y - 22, 0.4).setTint(c); }
     const up = Math.sin(m.wing) > 0 ? 'a' : 'b', bl = m.blood > 66 ? 2 : m.blood > 33 ? 1 : 0;
     this.mosImg.get(`mosq_${up}${bl}`, m.x, m.y, 1, Math.round(m.ang / (Math.PI / 8)) * (Math.PI / 8));
     if (m.bite) {
@@ -360,7 +371,10 @@ export class Renderer {
     }
     X.get(Math.floor(w.score).toLocaleString('fr-FR'), VW - 16, 30, 28, T.white, { ox: 1 });
     if (w.combo > 1) X.get('COMBO x' + w.combo, VW - 16, 64, 16, '#ff8a5c', { ox: 1 });
-    X.get(L.objText(w), 14, 118, 16, T.gold, { ox: 0 });
+    if (m.germ) {
+      X.get(L.objText(w), 14, 107, 15, T.gold, { ox: 0 });
+      I.get('germ_w', 24, 129, 0.45).setTint(dzColor(m.germ)); X.get('Germe : ' + dzName(m.germ), 38, 129, 14, dzCss(m.germ), { ox: 0 });
+    } else X.get(L.objText(w), 14, 118, 16, T.gold, { ox: 0 });
     P.box(HOME.x - 20, HOME.y - 18, 40, 36, 6, C.panel2, INK, 0.9); I.get('home', HOME.x, HOME.y, 1);
     P.box(MUTE.x - 20, MUTE.y - 18, 40, 36, 6, C.panel2, INK, 0.9); I.get(sfx.muted ? 'speaker_off' : 'speaker', MUTE.x, MUTE.y, 1);
 

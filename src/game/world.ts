@@ -1,6 +1,7 @@
 import { W, H } from '../config';
 import { THROW, LINES, type Level, type PersonDef } from '../data/levels';
 import { rand, clamp, dist, pick, segDist, angDiff } from '../util';
+import { type Dz, dzFromId, dzName, dzCss, mutate, SECRETS } from '../data/diseases';
 
 /**
  * Simulation pure du jeu : aucune dépendance au rendu.
@@ -13,7 +14,7 @@ export type PState = 'sleep' | 'awake' | 'rage';
 export interface Zone { c?: boolean; x?: number; y?: number; r?: number; x1?: number; y1?: number; x2?: number; y2?: number; w?: number; name: string }
 export interface Geo { standing?: boolean; hx: number; hy: number; e1x: number; e1y: number; e2x: number; e2y: number; ax1?: number; ay1?: number; ax2?: number; ay2?: number; zones: Zone[] }
 
-export interface Person extends PersonDef {
+export interface Person extends Omit<PersonDef, 'dz'> {
   annoy: number; alert: number; state: PState; st: number; itch: number;
   hand: { x: number; y: number; t: number; wind: number; phase: 'wind' | 'slap' } | null;
   lvl: number; bubble: string; bubT: number; zt: number;
@@ -22,6 +23,9 @@ export interface Person extends PersonDef {
   ammo: number; nextType: string | null;
   throwing: { t: number; type: string; wind: number; ax: number; ay: number } | null;
   pose: Pose; poseT: number; sx: number; sy: number; upT: number; face: number; walk: number; exposedT: number;
+  /** Maladie (null = en bonne santé), incubation restante, minuteurs des symptômes. */
+  dz: Dz | null; dzInc: number; dzCd: Record<string, number>;
+  sw: number; swX: number; swY: number; sneezeT: number;
 }
 
 export interface FloatText { x: number; y: number; t: string; c: string; big: boolean; life: number; max: number; id: number }
@@ -45,7 +49,10 @@ export class World {
   floor: { x: number; y: number; type: string; rot: number; life: number }[] = [];
   bites = 0; cracks = 0; livesLost = 0; spotted = 0; babyMax = 0;
   buzzVol = 0; buzzFreq = 520;
-  m = { x: 470, y: 700, vx: 0, vy: 0, tx: 470, ty: 700, lives: 3, blood: 70, bite: null as null | { p: Person; zone: string; t: number; x: number; y: number }, inv: 0, wing: 0, dead: 0, ang: 0 };
+  m = { x: 470, y: 700, vx: 0, vy: 0, tx: 470, ty: 700, lives: 3, blood: 70, bite: null as null | { p: Person; zone: string; t: number; x: number; y: number }, inv: 0, wing: 0, dead: 0, ang: 0, germ: null as Dz | null, blow: 0 };
+  /** Statistiques de contagion. */
+  infections = 0; mutations = 0; epi = false; seen = new Set<string>();
+  onDiscover: (id: string) => void = () => {};
   people: Person[];
   torch: { owner: number; cd: number; on: number; ang: number; base: number; spotCd: number } | null;
   baby: { x: number; y: number; alert: number; cry: boolean; z: number } | null;
@@ -58,8 +65,10 @@ export class World {
       ammo: L.ammo || 0, throwing: null, nextType: L.throws.length ? pick(L.throws) : null, wantThrow: false,
       annoy: 0, alert: 0, state: 'sleep', st: 0, itch: 0, hand: null, lvl: 1, bubble: '', bubT: 0, zt: Math.random() * 3,
       slaps: 0, pause: 0.25, cracked: 0, headsetBack: 0, hsOffT: 0, alertMul: 1, hsHint: 0,
-      ...d, headset: d.headset || 0, hsMax: d.headset || 0,
+      sw: 0, swX: 0, swY: 0, sneezeT: 0, dzInc: 0, dzCd: {},
+      ...d, headset: d.headset || 0, hsMax: d.headset || 0, dz: d.dz ? dzFromId(d.dz) : null,
     } as Person));
+    if (L.germ) this.m.germ = dzFromId(L.germ);
     this.torch = L.torch !== undefined ? { owner: L.torch, cd: rand(5, 7), on: 0, ang: 0, base: 0, spotCd: 0 } : null;
     this.baby = L.baby ? { x: L.baby.x, y: L.baby.y, alert: 0, cry: false, z: 0 } : null;
   }
@@ -144,6 +153,107 @@ export class World {
     }
     if (p.state === 'awake' && Math.random() < 0.3 + 0.6 * p.annoy / 100) { p.slaps = Math.min(7, p.slaps + 1); this.float(p.x + 70, p.y - 60, '+1 claque', '#ff8a9a'); }
     this.burst(b.x, b.y, 7, [0xd0142f], [30, 90], 0.6, [2, 3]);
+    this.germBite(p, b.x, b.y);
+  }
+
+  /* ---------- Maladies ---------- */
+  /** Croisement de la souche du moustique avec la personne piquée. */
+  germBite(p: Person, x: number, y: number) {
+    const m = this.m, g = m.germ;
+    if (g && !p.dz) { this.infect(p, g, 'PIQÛRE'); return; }
+    if (!p.dz) return;
+    if (g && g.id !== p.dz.id) {
+      const mu = mutate(g, p.dz);
+      if (mu) {
+        p.dz = mu; p.dzInc = 1.5; p.dzCd = {}; this.mutations++; m.germ = mu;
+        const pts = 800 * this.combo; this.score += pts; this.shake = Math.max(this.shake, 8); this.onSfx('rage');
+        this.float(x, y - 84, 'MUTATION !', dzCss(mu), true);
+        this.float(x, y - 58, dzName(mu), dzCss(mu));
+        this.float(x, y - 30, '+' + pts, dzCss(mu));
+        this.burst(x, y, 18, [0x8bc34a, 0xf06292, 0xfff176], [60, 200], 0.9, [2, 4]);
+        this.discover(mu); return;
+      }
+    }
+    if (!g || g.id !== p.dz.id) { m.germ = p.dz; this.float(x, y - 54, 'Germe : ' + dzName(p.dz), dzCss(p.dz)); this.discover(p.dz); this.onSfx('click'); }
+  }
+
+  discover(d: Dz) { if (!this.seen.has(d.id)) { this.seen.add(d.id); this.onDiscover(d.id); } }
+
+  infect(p: Person, d: Dz, how: string) {
+    if (p.dz) return false;
+    p.dz = d; p.dzInc = 2.5; p.dzCd = {}; this.infections++;
+    const pts = 300 * this.combo; this.score += pts;
+    const g = this.geo(p);
+    this.float(g.hx, g.hy - 62, how + ' : CONTAMINÉ ! +' + pts, dzCss(d));
+    this.burst(g.hx, g.hy, 12, [0x8bc34a, 0xc5e1a5], [40, 120], 0.8, [2, 3]);
+    this.discover(d);
+    if (!this.epi && this.people.length > 1 && this.people.every(q => q.dz)) {
+      this.epi = true; const b = 1500 * this.combo; this.score += b; this.shake = 10; this.onSfx('spot');
+      this.float(300, 440, 'ÉPIDÉMIE TOTALE ! +' + b, '#a5d66b', true);
+    }
+    return true;
+  }
+
+  has(p: Person, f: string) { return !!p.dz && p.dzInc <= 0 && p.dz.fx.includes(f as any); }
+  near(p: Person, r: number) { const a = this.bodyPos(p); return this.people.filter(q => q !== p && dist(a.x, a.y, this.bodyPos(q).x, this.bodyPos(q).y) < r); }
+
+  /** Un ronfleur endormi à proximité couvre le bourdonnement. */
+  snoreMask(g: Geo) {
+    for (const q of this.people) if (this.has(q, 'ronfle') && q.state === 'sleep') { const h = this.geo(q); if (dist(h.hx, h.hy, g.hx, g.hy) < 260) return 0.4; }
+    return 1;
+  }
+
+  updDisease(p: Person, dt: number, g: Geo) {
+    if (!p.dz || p.state === 'rage') return;
+    if (p.dzInc > 0) { p.dzInc -= dt; return; }
+    const cd = p.dzCd, asleep = p.state === 'sleep', d = p.dir, col = dzCss(p.dz);
+    const tick = (k: string, a: number, b: number) => { cd[k] = (cd[k] ?? rand(a * 0.3, b * 0.6)) - dt; if (cd[k] <= 0) { cd[k] = rand(a, b); return true; } return false; };
+    if (this.has(p, 'ronfle') && asleep && tick('ronfle', 1.6, 2.4)) this.float(g.hx + 30 * d, g.hy - 34, 'RRRZZZ', '#a5d66b');
+    if (this.has(p, 'hoquet') && tick('hoquet', 2.6, 4.2)) { this.float(g.hx, g.hy - 40, 'HIC !', '#ffc777'); p.alert = Math.min(100, p.alert + 4); }
+    if (this.has(p, 'rire') && asleep && tick('rire', 6, 9)) {
+      this.float(g.hx, g.hy - 46, 'HI HI HI !', '#ff8ab0', true); p.annoy += 3; this.score += 40 * this.combo;
+      for (const q of this.near(p, 300)) if (q.state !== 'rage') { q.alert = Math.min(100, q.alert + 14); q.annoy += 5; }
+      if (this.baby && dist(g.hx, g.hy, this.baby.x, this.baby.y) < 330) { this.baby.alert += 12; this.float(this.baby.x, this.baby.y - 70, 'Le bébé bouge…', '#9be7ff'); }
+    }
+    if (this.has(p, 'parle') && asleep && p.bubT <= 0 && tick('parle', 7, 10)) {
+      this.say(p, pick(SECRETS), 2.8); const pts = 60 * this.combo; this.score += pts; this.float(g.hx, g.hy + 40, '+' + pts + ' potin', '#7fd6ff');
+      for (const q of this.near(p, 300)) if (q.state !== 'rage') q.annoy += 3;
+    }
+    if (this.has(p, 'atchoum')) {
+      if (p.sneezeT > 0) { p.sneezeT -= dt; if (p.sneezeT <= 0) this.sneeze(p); }
+      else if (tick('atchoum', 7, 11)) { p.sneezeT = 0.9; this.float(g.hx, g.hy - 40, 'A… a…', '#fff39a'); }
+    }
+    if (this.has(p, 'somnam') && asleep && p.pose === 'lying' && tick('somnam', 11, 17)) this.sleepwalk(p);
+    void col;
+  }
+
+  sneeze(p: Person) {
+    const g = this.geo(p), m = this.m;
+    this.float(g.hx, g.hy - 50, 'ATCHOUM !', '#fff39a', true); this.shake = Math.max(this.shake, 5); this.onSfx('spray');
+    this.burst(g.hx, g.hy, 20, [0xd4e157, 0xf0f4c3], [80, 260], 0.7, [2, 3]);
+    p.alert = Math.min(100, p.alert + 8);
+    const dm = dist(m.x, m.y, g.hx, g.hy);
+    if (m.dead <= 0 && dm < 170) {
+      const a = Math.atan2(m.y - g.hy, m.x - g.hx); m.vx = Math.cos(a) * 1300; m.vy = Math.sin(a) * 1300; m.blow = 0.45; m.bite = null;
+      this.float(m.x, m.y - 30, 'SOUFFLÉ !', '#fff39a');
+    }
+    for (const q of this.people) if (q !== p && !q.dz) { const h = this.geo(q); if (dist(h.hx, h.hy, g.hx, g.hy) < 230) this.infect(q, p.dz!, 'POSTILLONS'); }
+  }
+
+  sleepwalk(p: Person) {
+    p.pose = 'rising'; p.poseT = 0; const s = this.upSpot(p); p.sx = s.x; p.sy = s.y; p.upT = 0; p.exposedT = 0;
+    p.sw = rand(7, 10); p.swX = p.sx; p.swY = p.sy;
+    this.say(p, pick(['…faut que j’aille au boulot…', '…j’arrive, maman…', '…où est la mer…', '…les croissants…', '…je vole…']), 1.8);
+  }
+
+  /** Errance du somnambule : marche au hasard et contamine ceux qu'il frôle. */
+  updSleepwalk(p: Person, dt: number) {
+    p.sw -= dt;
+    if (p.sw <= 0) { p.pose = 'returning'; return; }
+    if (dist(p.sx, p.sy, p.swX, p.swY) < 10) { p.swX = clamp(p.sx + rand(-220, 220), 50, W - 50); p.swY = clamp(p.y + rand(-200, 200), 190, H - 40); }
+    const dx = p.swX - p.sx, dy = p.swY - p.sy, L = Math.hypot(dx, dy) || 1, st = Math.min(L, 60 * dt);
+    p.sx += dx / L * st; p.sy += dy / L * st; p.walk += dt * 6; p.face = Math.atan2(dy, dx);
+    for (const q of this.people) if (q !== p && !q.dz) { const b = this.bodyPos(q); if (dist(p.sx, p.sy, b.x, b.y) < 100) this.infect(q, p.dz!, 'CONTACT'); }
   }
 
   /* ---------- Lancers ---------- */
@@ -160,6 +270,7 @@ export class World {
     const g = this.geo(p), T = THROW[th.type];
     const tx = th.ax + m.vx * 0.15, ty = th.ay + m.vy * 0.15;
     let dx = tx - g.hx, dy = ty - g.hy; const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+    if (this.has(p, 'hoquet')) { const a = Math.atan2(dy, dx) + rand(-0.55, 0.55); dx = Math.cos(a); dy = Math.sin(a); this.float(g.hx, g.hy - 40, 'HIC !', '#ffc777'); }
     this.proj.push({ x: g.hx + dx * 20, y: g.hy + dy * 20, vx: dx * T.speed, vy: dy * T.speed, type: th.type, rot: 0, spin: rand(8, 14) * (Math.random() < 0.5 ? -1 : 1), trav: 0, range: T.cloud ? len : len + 220, owner: p });
     this.onSfx('throw'); p.ammo--; p.slaps--; p.throwing = null; p.nextType = pick(this.L.throws); this.resetAtk(p, 0.7, 1.4);
   }
@@ -194,7 +305,8 @@ export class World {
   }
   updPose(p: Person, dt: number) {
     const m = this.m;
-    if (p.pose === 'rising') { p.poseT += dt; p.face = Math.atan2(m.y - p.sy, m.x - p.sx); if (p.poseT >= 0.45) { p.pose = 'standing'; p.upT = 0; } return; }
+    if (p.pose === 'rising') { p.poseT += dt; if (p.sw <= 0) p.face = Math.atan2(m.y - p.sy, m.x - p.sx); if (p.poseT >= 0.45) { p.pose = 'standing'; p.upT = 0; } return; }
+    if (p.pose === 'standing' && p.sw > 0 && p.state === 'sleep') { this.updSleepwalk(p, dt); this.clampStand(p); return; }
     if (p.pose === 'lowering') { p.poseT += dt; if (p.poseT >= 0.45) { p.pose = 'lying'; p.exposedT = 0; } return; }
     if (p.pose !== 'standing' && p.pose !== 'returning') return;
     p.upT += dt;
@@ -216,9 +328,10 @@ export class World {
         if (Math.random() < dt * 0.8) this.float(this.baby.x, this.baby.y - 70, 'Chut, les pas…', '#9be7ff');
       }
     }
-    p.sx = clamp(p.sx, 40, W - 40); p.sy = clamp(p.sy, 175, H - 30);
-    if (p.pose === 'returning' && L < 6) { p.pose = 'lowering'; p.poseT = 0; }
+    this.clampStand(p);
+    if (p.pose === 'returning' && L < 6) { p.pose = 'lowering'; p.poseT = 0; p.sw = 0; }
   }
+  clampStand(p: Person) { p.sx = clamp(p.sx, 40, W - 40); p.sy = clamp(p.sy, 175, H - 30); }
 
   /* ---------- Craquage / vies ---------- */
   crack(p: Person) {
@@ -249,6 +362,11 @@ export class World {
       if (b.t >= 0.7) { this.finishBite(b); m.bite = null; }
       return;
     }
+    if (m.blow > 0) {
+      m.blow -= dt; m.vx *= Math.pow(0.05, dt); m.vy *= Math.pow(0.05, dt);
+      m.x = clamp(m.x + m.vx * dt, this.bounds.x0 + 8, this.bounds.x1 - 8); m.y = clamp(m.y + m.vy * dt, this.bounds.y0 + 98, this.bounds.y1 - 8);
+      m.ang += dt * 25; return;
+    }
     const ax = (m.tx - m.x) * 28 - m.vx * 7.5, ay = (m.ty - m.y) * 28 - m.vy * 7.5;
     m.vx += ax * dt; m.vy += ay * dt;
     const wt = this.t * 7; m.vx += Math.sin(wt * 1.3) * 380 * dt; m.vy += Math.cos(wt * 1.7) * 380 * dt;
@@ -267,10 +385,11 @@ export class World {
       const d = Math.min(dist(m.x, m.y, g.e1x, g.e1y), dist(m.x, m.y, g.e2x, g.e2y)), R = 85;
       if (d < R) {
         if (p.headset > 0) { if (p.hsHint <= 0) { this.float(g.hx, g.hy - 50, 'Il entend rien… (casque)', '#9be7ff'); p.hsHint = 2.5; } }
-        else { const k = 1 - d / R, wake = p.state === 'awake' ? 1.5 : 1; p.annoy += k * 22 * wake * dt; p.alert += k * (40 + lv * 8) * night * p.alertMul * dt; stim = true; this.score += k * 60 * dt * this.combo; }
+        else { const k = 1 - d / R, wake = p.state === 'awake' ? 1.5 : 1; p.annoy += k * 22 * wake * dt; p.alert += k * (40 + lv * 8) * night * p.alertMul * this.snoreMask(g) * dt; stim = true; this.score += k * 60 * dt * this.combo; }
       }
     }
     if (p.itch > 0) { p.itch -= dt; p.annoy += 3.5 * dt; }
+    this.updDisease(p, dt, g);
     if (p.headsetBack && p.hsMax && p.headset === 0 && p.state === 'sleep') {
       p.hsOffT -= dt;
       if (p.hsOffT <= 0) { p.headset = p.hsMax; this.say(p, '*remet son casque*'); this.float(p.x, p.y - 70, 'Casque remis !', '#9be7ff'); }
@@ -281,7 +400,7 @@ export class World {
     if (p.annoy >= 100 && p.state !== 'rage') { this.crack(p); return; }
 
     if (p.state === 'sleep') {
-      if (p.alert >= 62) { p.state = 'awake'; p.slaps = this.rollSlaps(p); this.resetAtk(p, 0.2, 0.6); this.say(p, p.slaps ? pick(LINES.wake) : '…bof, flemme.'); this.onSfx('wake'); }
+      if (p.alert >= 62) { if (p.sw > 0) { p.sw = 0; this.float(g.hx, g.hy - 50, 'Hein ? Où je suis ?', '#c9b8ec'); } p.state = 'awake'; p.slaps = this.rollSlaps(p); this.resetAtk(p, 0.2, 0.6); this.say(p, p.slaps ? pick(LINES.wake) : '…bof, flemme.'); this.onSfx('wake'); }
       else if (p.alert > 30 && p.bubT <= 0 && Math.random() < dt * 0.6) this.say(p, pick(LINES.grumble));
     } else if (p.state === 'awake') {
       p.st += dt;
@@ -306,6 +425,7 @@ export class World {
           const f = Math.min(1, dt * (2.3 + lv * 0.5)); h.x += (m.x - h.x) * f; h.y += (m.y - h.y) * f;
           if (h.t >= h.wind) {
             h.phase = 'slap'; h.t = 0; this.onSfx('slap'); this.shake = Math.max(this.shake, 6);
+            if (this.has(p, 'hoquet')) { h.x += rand(-70, 70); h.y += rand(-70, 70); this.float(h.x, h.y - 40, 'HIC ! Raté', '#ffc777'); }
             this.burst(h.x, h.y, 10, [0xfff0c8], [80, 200], 0.35, [2, 2], 30);
             if (this.baby && dist(h.x, h.y, this.baby.x, this.baby.y) < 180) { this.baby.alert += 30; this.float(this.baby.x, this.baby.y - 70, 'Le bébé bouge…', '#9be7ff'); }
             if (m.inv <= 0 && m.dead <= 0 && dist(m.x, m.y, h.x, h.y) < 46) { this.say(p, pick(LINES.hit)); this.loseLife('SPLAT !'); }
@@ -352,6 +472,8 @@ export class World {
     this.updMos(dt);
     for (const p of this.people) this.updPerson(p, dt);
     this.updProj(dt); this.updTorch(dt); this.updBaby(dt);
+    // Contagion lente entre voisins proches (même lit, même pièce)
+    for (const p of this.people) if (p.dz && p.dzInc <= 0) for (const q of this.near(p, 290)) if (!q.dz && Math.random() < dt * 0.03) this.infect(q, p.dz, 'CONTAGION');
     if (this.light > 0) this.light -= dt;
     if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 1; }
     this.shake *= Math.pow(0.02, dt);
@@ -370,12 +492,14 @@ export class World {
 
     if (this.endT > 0) { this.endT -= dt; if (this.endT <= 0) { this.over = true; this.result = this.pending; } return; }
     if (this.L.done && !this.pending && this.L.done(this)) {
-      this.pending = 'win'; this.winT = this.t; this.endT = 1.8; this.onSfx('win'); this.float(300, 480, 'NUIT RÉUSSIE !', '#7dffa8', true);
+      this.pending = 'win'; this.winT = this.t; this.endT = 1.8; this.onSfx('win'); this.float(300, 480, this.L.epidemic ? 'IMMEUBLE CONTAMINÉ !' : 'NUIT RÉUSSIE !', '#7dffa8', true);
+      if (this.L.epidemic) { const b = Math.round(this.dur - this.t) * 60; this.score += b; this.float(300, 530, 'Bonus vitesse +' + b, '#ffe36e'); }
     } else if (!this.pending && this.t >= this.dur) { this.pending = 'timeout'; this.over = true; this.result = 'timeout'; }
   }
 
   /** Étoiles obtenues (niveaux de campagne). */
   starConds(): boolean[] {
+    if (this.L.starFns) return this.L.starFns.map(f => f(this));
     const won = this.result === 'win';
     return [won, won && this.livesLost === 0, won && !!this.L.star3?.(this)];
   }

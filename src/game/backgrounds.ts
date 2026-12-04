@@ -87,12 +87,44 @@ function sceneParents(p: Painter) {
   p.circle(320, 800, 10, 0xff8a5c); p.circle(345, 815, 8, 0x7dd3fc); p.box(300, 830, 22, 22, 4, 0xfde047);
 }
 
-const SCENES = { room: sceneRoom, teen: sceneTeen, tent: sceneTent, parents: sceneParents };
+/** Immeuble en coupe : 4 étages, 2 appartements par étage. */
+function sceneBuilding(p: Painter) {
+  p.rect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0, 0x161a33);
+  const bw = B.x1 - B.x0;
+  for (let i = 0; i < 40; i++) p.rect(B.x0 + (i * 131) % bw, B.y0 + (i * 53) % 140, 3, 3, 0xfff6c8, 0.6);
+  // toit
+  p.shape(14, 96, 586, 170, (x, y) => y >= 170 - (Math.min(x - 14, 586 - x)) * 0.35, 0x5a2e2e);
+  p.rect(440, 100, 36, 50, 0x6d3b3b); p.rect(436, 96, 44, 8, 0x3b1f1f);
+  p.rect(20, 166, 560, B.y1 - 166, 0x6b4a3a);
+  const walls = [0x3b3256, 0x2f4458, 0x46364a, 0x34483c, 0x4a3f30, 0x2f3a5c, 0x523447, 0x3a4a4a];
+  for (let f = 0; f < 4; f++) {
+    const top = 172 + f * 190;
+    for (let k = 0; k < 2; k++) {
+      const x = k ? 303 : 26, w = 271, c = walls[f * 2 + k];
+      p.rect(x, top, w, 180, c);
+      p.rect(x, top, w, 3, 0x000000, 0.3);
+      for (let yy = top + 24; yy < top + 170; yy += 30) p.rect(x, yy, w, 3, 0xffffff, 0.03);
+      p.rect(x, top + 170, w, 10, 0x2a1d17);
+      const wx = k ? x + 200 : x + 18;
+      p.box(wx, top + 14, 52, 30, 4, 0x23305c); p.rect(wx + 4, top + 18, 44, 22, 0x31447a);
+    }
+    p.rect(20, top + 180, 560, 10, 0x8a6a55); p.rect(20, top + 186, 560, 4, 0x000000, 0.3);
+    p.rect(297, top, 6, 180, 0x8a6a55);
+  }
+  for (let y = 172; y < B.y1; y += 18) { p.rect(14, y, 6, 9, 0x8a4b3b); p.rect(580, y + 9, 6, 9, 0x8a4b3b); }
+}
+
+const SCENES = { room: sceneRoom, teen: sceneTeen, tent: sceneTent, parents: sceneParents, building: sceneBuilding };
 
 /** Meubles des dormeurs (fixes) : lit, canapé, duvet, oreiller. */
 function furniture(p: Painter, w: World) {
   for (const q of w.people) {
     const d = q.dir, hx = q.x - 88 * d;
+    if (w.L.scene === 'building') {
+      if (q.furn === 'couch') { p.box(q.x - 120, q.y - 54, 240, 108, 20, 0x6b4f8a); p.rrect(q.x - 104, q.y - 38, 208, 76, 12, 0x8565a8); p.box(hx - 26, q.y - 30, 52, 60, 12, 0xe9c46a); }
+      else { p.box(q.x - 118, q.y - 56, 236, 112, 10, 0x5b3a29); p.rrect(q.x - 110, q.y - 48, 220, 96, 8, 0xe8e2d6); p.box(hx - 28, q.y - 38, 56, 76, 12, 0xfbf7ef); }
+      continue;
+    }
     if (q.furn === 'bed') {
       p.box(q.x - 128, q.y - 64, 256, 128, 12, 0x5b3a29); p.rrect(q.x - 120, q.y - 56, 240, 112, 10, 0xe8e2d6);
       p.box(hx - 32, q.y - 44, 62, 88, 14, 0xfbf7ef);

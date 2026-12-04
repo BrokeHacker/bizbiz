@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
-import { ALL_LEVELS, LEVELS } from '../data/levels';
+import { resolveLevel, mulberry, type LvData } from '../data/levels';
 import { World } from '../game/world';
 import { Renderer, BTN, HOME, MUTE } from '../game/render';
 import { sfx } from '../audio';
 import { music } from '../music';
-import { save, persist } from '../save';
+import { save, persist, discover } from '../save';
 import { dist } from '../util';
 import { onResize } from '../view';
 
@@ -16,9 +16,17 @@ export class GameScene extends Phaser.Scene {
 
   constructor() { super('Game'); }
 
-  create(data: { id: string }) {
-    const L = ALL_LEVELS.find(l => l.id === data.id) || LEVELS[0];
+  private lv!: LvData;
+
+  create(data: LvData) {
+    this.lv = data;
+    const L = resolveLevel(data);
+    // Souche du jour : tout le hasard de la partie suit la graine commune.
+    const rnd = Math.random;
+    if (L.daily) Math.random = mulberry(L.seed! ^ 0x5eed);
+    this.events.once('shutdown', () => { Math.random = rnd; });
     this.world = new World(L);
+    this.world.onDiscover = id => discover(id);
     this.world.onSfx = n => sfx.play(n);
     this.rend = new Renderer(this, this.world);
     this.steer = null; this.ended = false;
@@ -62,15 +70,30 @@ export class GameScene extends Phaser.Scene {
       this.ended = true; sfx.buzz(0);
       const L = w.L, score = Math.floor(w.score);
       let stars: boolean[] = [], record = false;
+      const infected = w.people.filter(p => p.dz).length;
       if (L.infinite) { if (score > save.best) { save.best = score; record = true; persist(); } }
+      else if (L.epidemic) {
+        stars = w.starConds(); const n = stars.filter(Boolean).length;
+        if (L.daily) {
+          const dd = save.daily;
+          if (dd.n !== L.daily) { save.daily = { n: L.daily, best: 0, stars: 0, inf: 0 }; }
+          if (score > save.daily.best) { save.daily.best = score; record = true; }
+          save.daily.stars = Math.max(save.daily.stars, n); save.daily.inf = Math.max(save.daily.inf, infected);
+        } else {
+          if (score > save.epiBest) { save.epiBest = score; record = true; }
+          save.stars.epi = Math.max(save.stars.epi || 0, n);
+        }
+        persist();
+      }
       else {
         stars = w.starConds();
         const n = stars.filter(Boolean).length;
         if (n > (save.stars[L.id] || 0)) { save.stars[L.id] = n; persist(); }
       }
       this.time.delayedCall(450, () => this.scene.start('End', {
-        id: L.id, result: w.result, score, record, stars, t: w.t,
+        ...this.lv, result: w.result, score, record, stars, t: w.t,
         cracks: w.cracks, bites: w.bites, livesLost: w.livesLost,
+        infected, mutations: w.mutations, strain: (w.m.germ || { id: L.germ || '' }).id,
       }));
     }
   }

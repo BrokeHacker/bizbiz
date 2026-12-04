@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { W, T, C } from '../config';
-import { ALL_LEVELS, LEVELS, THROW } from '../data/levels';
+import { LEVELS, THROW, resolveLevel, type LvData } from '../data/levels';
+import { dzFromId, dzName, dzCss, dzDesc } from '../data/diseases';
 import { World } from '../game/world';
 import { responsiveMenu } from '../view';
 import { save } from '../save';
@@ -15,16 +16,24 @@ import { text, panel, button, starfield, fadeIn, keys, SECONDARY } from '../ui';
 export class BriefScene extends Phaser.Scene {
   constructor() { super('Brief'); }
 
-  create(data: { id: string }) {
-    const L = ALL_LEVELS.find(l => l.id === data.id) || LEVELS[0];
+  create(data: LvData) {
+    const L = resolveLevel(data);
     const idx = LEVELS.indexOf(L);
     responsiveMenu(this, data); fadeIn(this); starfield(this); music.play();
     panel(this, 40, 50, W - 80, 850, C.panel);
 
     this.add.image(W / 2, 112, L.icon).setScale(2.2);
-    text(this, W / 2, 168, idx >= 0 ? `NUIT ${idx + 1}` : 'MODE INFINI', 15, T.dim);
+    text(this, W / 2, 168, idx >= 0 ? `NUIT ${idx + 1}` : L.daily ? 'DÉFI QUOTIDIEN · MÊME PARTIE POUR TOUS' : L.epidemic ? 'MODE ÉPIDÉMIE' : 'MODE INFINI', 15, T.dim);
     text(this, W / 2, 202, L.name, 34, T.gold);
     let y = 240;
+    if (L.germ) {
+      const g = dzFromId(L.germ)!;
+      const from = data.chain?.length ? `Reçue de ${data.chain[data.chain.length - 1]} · génération ${data.gen}` : 'Ta souche de départ';
+      text(this, W / 2, y + 4, from, 14, T.dim);
+      this.add.image(W / 2 - 10 - text(this, W / 2 + 14, y + 34, dzName(g), 22, dzCss(g)).width / 2, y + 34, 'germ').setScale(0.8);
+      const ds = text(this, W / 2, y + 56, dzDesc(g), 14, T.ice, { wordWrap: { width: W - 170 } }).setOrigin(0.5, 0);
+      y += 70 + ds.height;
+    }
     const rule = text(this, W / 2, y, L.rule, 17, T.white, { wordWrap: { width: W - 150 }, lineSpacing: 5 }).setOrigin(0.5, 0);
     y += rule.height + 22;
 
@@ -35,7 +44,7 @@ export class BriefScene extends Phaser.Scene {
     p.rrect(70, y - 3, W - 140, bh + 6, 12, C.gold); p.rrect(73, y, W - 146, bh, 10, 0x2a2412);
     y += bh + 26;
 
-    if (L.throws.length) {
+    if (L.throws.length && !L.epidemic) {
       text(this, W / 2, y, `Ils peuvent te lancer (${L.ammo} chacun) :`, 15, T.dim); y += 40;
       const n = L.throws.length, step = Math.min(110, (W - 160) / n), x0 = W / 2 - (n - 1) * step / 2;
       L.throws.forEach((t, i) => {
@@ -48,7 +57,7 @@ export class BriefScene extends Phaser.Scene {
 
     if (L.stars) {
       L.stars.forEach((s, i) => {
-        const got = (save.stars[L.id] || 0) > i;
+        const got = (L.daily ? (save.daily.n === L.daily ? save.daily.stars : 0) : save.stars[L.id] || 0) > i;
         this.add.image(150, y + i * 34, got ? 'star' : 'star_off').setScale(0.6);
         text(this, 178, y + i * 34, s, 17, got ? T.white : T.dim).setOrigin(0, 0.5);
       });

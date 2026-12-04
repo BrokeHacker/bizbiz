@@ -7,6 +7,7 @@ import { MenuScene } from './scenes/MenuScene';
 import { BriefScene } from './scenes/BriefScene';
 import { GameScene } from './scenes/GameScene';
 import { EndScene } from './scenes/EndScene';
+import { DexScene } from './scenes/DexScene';
 
 class BootScene extends Phaser.Scene {
   constructor() { super('Boot'); }
@@ -28,7 +29,7 @@ async function start() {
     pixelArt: true,
     scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 3 },
-    scene: [BootScene, MenuScene, BriefScene, GameScene, EndScene],
+    scene: [BootScene, MenuScene, BriefScene, GameScene, EndScene, DexScene],
   });
   (window as any).__game = game; // pratique pour déboguer depuis la console
 }
