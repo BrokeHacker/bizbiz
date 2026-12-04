@@ -3,6 +3,7 @@ import { PX } from './config';
 import { save, persist } from './save';
 import { mosqBase, MOSQ_UP, MOSQ_DOWN, BLOOD, type Pal } from './pixel/sprites';
 import { give, type BId, today } from './boosters';
+import { starsTotal } from './data/campaign';
 
 /* ======================================================================
  * Cosmétiques : aucun avantage de jeu, uniquement du style.
@@ -12,7 +13,9 @@ import { give, type BId, today } from './boosters';
  * ==================================================================== */
 export type Kind = 'skin' | 'trail' | 'crack' | 'win';
 export type Rarity = 'base' | 'commun' | 'rare' | 'epique' | 'legendaire' | 'pass';
-export interface Item { id: string; kind: Kind; name: string; desc: string; rarity: Rarity; price: number }
+export interface Item { id: string; kind: Kind; name: string; desc: string; rarity: Rarity; price: number; quest?: Quest }
+/** Défi : l'objet ne s'achète pas, il se mérite. */
+export interface Quest { label: string; max: number; cur: () => number }
 
 export const RARITY: Record<Rarity, { label: string; color: number; css: string }> = {
   base: { label: 'De base', color: 0x6b6596, css: '#9a94c8' },
@@ -26,38 +29,66 @@ export const RARITY: Record<Rarity, { label: string; color: number; css: string 
 const it = (kind: Kind, id: string, name: string, rarity: Rarity, price: number, desc: string): Item => ({ id, kind, name, rarity, price, desc });
 export const ITEMS: Item[] = [
   it('skin', 'classique', 'Classique', 'base', 0, 'Le moustique de toujours.'),
-  it('skin', 'tigre', 'Moustique tigre', 'commun', 30, 'Rayé noir et blanc, comme les vrais.'),
-  it('skin', 'fluo', 'Fluo', 'commun', 30, 'Visible même dans le noir. Enfin presque.'),
-  it('skin', 'pirate', 'Pirate', 'rare', 80, 'Bandana et cache-œil. À l’abordage !'),
-  it('skin', 'pyjama', 'Pyjama', 'rare', 80, 'Bonnet de nuit et rayures : prêt à dormir… pas.'),
-  it('skin', 'robot', 'Robo-moustique', 'epique', 200, 'Carlingue en métal, œil laser, bourdonnement électronique.'),
-  it('skin', 'vampire', 'Vampire', 'epique', 200, 'Cape rouge et teint blafard. Il a soif.'),
-  it('skin', 'dore', 'Moustique d’or', 'legendaire', 500, 'Il scintille et sème des pièces à chaque piqûre.'),
-  it('skin', 'dragon', 'Moustique-Dragon', 'legendaire', 500, 'Crache des étincelles à chaque piqûre. Bourdonnement grave.'),
+  it('skin', 'tigre', 'Moustique tigre', 'commun', 120, 'Rayé noir et blanc, comme les vrais.'),
+  it('skin', 'fluo', 'Fluo', 'commun', 120, 'Visible même dans le noir. Enfin presque.'),
+  it('skin', 'pirate', 'Pirate', 'rare', 320, 'Bandana et cache-œil. À l’abordage !'),
+  it('skin', 'pyjama', 'Pyjama', 'rare', 320, 'Bonnet de nuit et rayures : prêt à dormir… pas.'),
+  it('skin', 'robot', 'Robo-moustique', 'epique', 800, 'Carlingue en métal, œil laser, bourdonnement électronique.'),
+  it('skin', 'vampire', 'Vampire', 'epique', 800, 'Cape rouge et teint blafard. Il a soif.'),
+  it('skin', 'dore', 'Moustique d’or', 'legendaire', 2000, 'Il scintille et sème des pièces à chaque piqûre.'),
+  it('skin', 'dragon', 'Moustique-Dragon', 'legendaire', 0, 'Crache des étincelles à chaque piqûre. Bourdonnement grave.'),
   it('skin', 'noel', 'Père Moustique', 'pass', 0, 'Bonnet rouge, barbe blanche. Bzz Pass saison 1.'),
   it('skin', 'renne', 'Moustique-Renne', 'pass', 0, 'Bois de renne et nez rouge lumineux. Dernier palier du Bzz Pass.'),
 
   it('trail', 'aucune', 'Aucune', 'base', 0, 'Vol discret.'),
-  it('trail', 'paillettes', 'Paillettes', 'commun', 40, 'Une pluie de paillettes derrière toi.'),
-  it('trail', 'notes', 'Notes de musique', 'rare', 60, 'Ton bourdonnement devient une mélodie.'),
-  it('trail', 'flammes', 'Flammes', 'epique', 90, 'Tu voles si vite que l’air prend feu.'),
-  it('trail', 'arcenciel', 'Arc-en-ciel', 'legendaire', 120, 'Un ruban arc-en-ciel qui ondule derrière toi.'),
+  it('trail', 'paillettes', 'Paillettes', 'commun', 150, 'Une pluie de paillettes derrière toi.'),
+  it('trail', 'notes', 'Notes de musique', 'rare', 280, 'Ton bourdonnement devient une mélodie.'),
+  it('trail', 'flammes', 'Flammes', 'epique', 600, 'Tu voles si vite que l’air prend feu.'),
+  it('trail', 'arcenciel', 'Arc-en-ciel', 'legendaire', 0, 'Un ruban arc-en-ciel qui ondule derrière toi.'),
   it('trail', 'flocons', 'Flocons', 'pass', 0, 'Il neige dans la chambre. Bzz Pass saison 1.'),
 
   it('crack', 'classique', 'Classique', 'base', 0, 'Le bon vieux craquage.'),
-  it('crack', 'confettis', 'Confettis', 'commun', 60, 'Chaque craquage, c’est la fête.'),
-  it('crack', 'eclair', 'Éclair', 'rare', 90, 'Un éclair frappe la victime.'),
-  it('crack', 'ko', 'K.O. !', 'epique', 120, 'Comme dans un jeu de combat.'),
-  it('crack', 'artifice', 'Feu d’artifice', 'legendaire', 150, 'Le grand final à chaque craquage.'),
+  it('crack', 'confettis', 'Confettis', 'commun', 180, 'Chaque craquage, c’est la fête.'),
+  it('crack', 'eclair', 'Éclair', 'rare', 350, 'Un éclair frappe la victime.'),
+  it('crack', 'ko', 'K.O. !', 'epique', 700, 'Comme dans un jeu de combat.'),
+  it('crack', 'artifice', 'Feu d’artifice', 'legendaire', 0, 'Le grand final à chaque craquage.'),
   it('crack', 'cadeaux', 'Pluie de cadeaux', 'pass', 0, 'Ho ho ho ! Bzz Pass saison 1.'),
 
   it('win', 'classique', 'Petit vol', 'base', 0, 'Un tour d’honneur tranquille.'),
-  it('win', 'danse', 'Danse', 'commun', 50, 'Il se déhanche sur l’écran de victoire.'),
-  it('win', 'rot', 'Le rot', 'commun', 50, 'Repas terminé : BURP !'),
-  it('win', 'ventre', 'Ventre plein', 'rare', 80, 'Il se tapote le ventre, gavé de sang.'),
-  it('win', 'looping', 'Looping', 'epique', 120, 'Triple looping de champion.'),
+  it('win', 'danse', 'Danse', 'commun', 150, 'Il se déhanche sur l’écran de victoire.'),
+  it('win', 'rot', 'Le rot', 'commun', 150, 'Repas terminé : BURP !'),
+  it('win', 'ventre', 'Ventre plein', 'rare', 300, 'Il se tapote le ventre, gavé de sang.'),
+  it('win', 'looping', 'Looping', 'legendaire', 0, 'Triple looping de champion.'),
   it('win', 'boule', 'Boule de neige', 'pass', 0, 'Il lance une boule de neige. Bzz Pass saison 1.'),
 ];
+// Défis : un objet légendaire par catégorie ne s'achète pas.
+const allStars = () => starsTotal(save.stars);
+const perfect = () => Object.entries(save.stars).filter(([id, n]) => id !== 'epi' && n >= 3).length;
+const quest = (kind: Kind, id: string, q: Quest) => { ITEMS.find(i => i.kind === kind && i.id === id)!.quest = q; };
+quest('skin', 'dragon', { label: '3 étoiles sur 40 missions', max: 40, cur: perfect });
+quest('trail', 'arcenciel', { label: '30 000 points en mode Infini', max: 30000, cur: () => save.best });
+quest('crack', 'artifice', { label: 'Faire craquer 500 dormeurs', max: 500, cur: () => save.stats?.cracks || 0 });
+quest('win', 'looping', { label: 'Gagner 100 parties', max: 100, cur: () => save.stats?.wins || 0 });
+/** Étoiles de campagne requises pour acheter chaque rareté. */
+export const NEED: Record<Rarity, number> = { base: 0, commun: 0, rare: 20, epique: 60, legendaire: 100, pass: 0 };
+export const starsHave = allStars;
+/** Raison pour laquelle on ne peut pas (encore) acheter l'objet, sinon null. */
+export function locked(i: Item): string | null {
+  if (i.quest) return `Défi : ${i.quest.label}`;
+  if (allStars() < NEED[i.rarity]) return `${NEED[i.rarity]} ★ requises (tu en as ${allStars()})`;
+  return null;
+}
+/** Défis réussis depuis la dernière vérification : l'objet est donné et équipé. */
+export function checkQuests(): Item[] {
+  const got: Item[] = [];
+  for (const i of ITEMS) if (i.quest && !owned(i) && i.quest.cur() >= i.quest.max) { grant(i); got.push(i); }
+  return got;
+}
+/** Statistiques cumulées, pour les défis. */
+export function addStats(won: boolean, cracks: number) {
+  const st = save.stats || { wins: 0, cracks: 0 };
+  st.cracks += cracks; if (won) st.wins++; save.stats = st; persist();
+}
 export const item = (id: string, kind?: Kind) => ITEMS.find(i => i.id === id && (!kind || i.kind === kind))!;
 export const key = (i: Item) => `${i.kind}:${i.id}`;
 export const owned = (i: Item) => i.rarity === 'base' || !!save.owned?.[key(i)];
@@ -65,7 +96,7 @@ export const equipped = (kind: Kind) => (save.equip?.[kind]) || (kind === 'trail
 export function equip(i: Item) { if (!owned(i)) return false; save.equip = { ...(save.equip || {}), [i.kind]: i.id }; persist(); return true; }
 export function grant(i: Item) { save.owned = { ...(save.owned || {}), [key(i)]: true }; persist(); }
 export function buy(i: Item, price = i.price) {
-  if (owned(i) || i.rarity === 'pass' || save.gems < price) return false;
+  if (owned(i) || i.rarity === 'pass' || locked(i) || save.gems < price) return false;
   save.gems -= price; grant(i); equip(i); return true;
 }
 
@@ -107,7 +138,7 @@ export function makeSkinTextures(scene: Phaser.Scene) {
  * Bzz Pass · saison 1 (Noël) : 30 paliers, piste gratuite + piste premium.
  * ==================================================================== */
 export const SEASON = { id: 1, name: 'Saison 1 · Noël', ends: new Date(2027, 0, 5).getTime(), price: '4,99 €' };
-export const XP_PER_TIER = 60;
+export const XP_PER_TIER = 100;
 export type Reward = { gems: number } | { boost: BId; n: number } | { item: string; kind: Kind };
 const g = (gems: number): Reward => ({ gems }), b = (boost: BId, n = 1): Reward => ({ boost, n }), c = (kind: Kind, item: string): Reward => ({ kind, item });
 /** [gratuit, premium] pour chaque palier (1 → 30). */
@@ -154,17 +185,19 @@ export function buyPremium() { const p = passState(); p.premium = true; persist(
 const rng = (seed: number) => () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 export interface Offer { items: Item[]; price: number; full: number; tag: string }
 export function dailyOffers(): { offers: Offer[]; weekend: Offer | null } {
-  const r = rng(today() * 7919 + 13), pool = ITEMS.filter(i => i.price > 0 && i.rarity !== 'pass');
+  const r = rng(today() * 7919 + 13), pool = ITEMS.filter(i => i.price > 0 && i.rarity !== 'pass' && !i.quest && NEED[i.rarity] <= allStars());
   const picks: Item[] = [], wanted: Kind[] = ['skin', 'trail', Math.floor(r() * 2) ? 'crack' : 'win'];
-  for (const k of wanted) { const c = pool.filter(i => i.kind === k && !picks.includes(i)); picks.push(c[Math.floor(r() * c.length)]); }
-  const disc = [0.7, 0.75, 0.75];
-  const offers = picks.map((i, n) => ({ items: [i], full: i.price, price: Math.round(i.price * disc[n]), tag: n === 0 ? '−30 %' : '−25 %' }));
+  for (const k of wanted) { const c = pool.filter(i => i.kind === k && !picks.includes(i)); if (c.length) picks.push(c[Math.floor(r() * c.length)]); }
+  const disc = [0.8, 0.85, 0.85];
+  const offers = picks.map((i, n) => ({ items: [i], full: i.price, price: Math.round(i.price * disc[n]), tag: n === 0 ? '−20 %' : '−15 %' }));
   const dow = new Date().getDay();
   let weekend: Offer | null = null;
   if (dow === 0 || dow === 6) {
     const sk = pool.filter(i => i.kind === 'skin' && i.rarity !== 'commun'), tr = pool.filter(i => i.kind === 'trail');
-    const a = sk[Math.floor(r() * sk.length)], bb = tr[Math.floor(r() * tr.length)], full = a.price + bb.price;
-    weekend = { items: [a, bb], full, price: Math.round(full * 0.6), tag: 'WEEK-END · −40 %' };
+    if (sk.length && tr.length) {
+      const a = sk[Math.floor(r() * sk.length)], bb = tr[Math.floor(r() * tr.length)], full = a.price + bb.price;
+      weekend = { items: [a, bb], full, price: Math.round(full * 0.7), tag: 'WEEK-END · −30 %' };
+    }
   }
   return { offers, weekend };
 }

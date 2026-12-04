@@ -9,7 +9,7 @@ import { music } from '../music';
 import { save, persist, discover } from '../save';
 import { dist } from '../util';
 import { onResize } from '../view';
-import { addXP, buzzMul } from '../cosmetics';
+import { addXP, buzzMul, addStats, checkQuests } from '../cosmetics';
 
 export class GameScene extends Phaser.Scene {
   private world!: World;
@@ -144,8 +144,10 @@ export class GameScene extends Phaser.Scene {
       }
       const won = w.result === 'win', nst = stars.filter(Boolean).length;
       const pass = addXP(won, nst, score, !!(L.infinite || L.epidemic));
+      addStats(won, w.cracks);
+      const unlockedNow = checkQuests().map(i => i.name);
       this.time.delayedCall(450, () => this.scene.start('End', {
-        passXP: pass.xp, passUp: pass.up,
+        passXP: pass.xp, passUp: pass.up, unlockedNow,
         ...this.lv, result: w.result, score, record, stars, t: w.t,
         cracks: w.cracks, bites: w.bites, livesLost: w.livesLost,
         infected, mutations: w.mutations, gemsWon, lifeLost, boost: undefined, strain: (w.m.germ || { id: L.germ || '' }).id,

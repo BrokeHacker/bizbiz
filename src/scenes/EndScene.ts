@@ -12,7 +12,7 @@ import { celebrate } from '../celebrate';
 import { passTier, passState, XP_PER_TIER, TIERS } from '../cosmetics';
 import { text, panel, button, starfield, fadeIn, keys, divider, SECONDARY } from '../ui';
 
-interface EndData extends LvData { infected: number; mutations: number; strain: string; result: string; score: number; gemsWon?: number; lifeLost?: boolean; record: boolean; stars: boolean[]; t: number; cracks: number; bites: number; livesLost: number; passXP?: number; passUp?: boolean }
+interface EndData extends LvData { infected: number; mutations: number; strain: string; result: string; score: number; gemsWon?: number; lifeLost?: boolean; record: boolean; stars: boolean[]; t: number; cracks: number; bites: number; livesLost: number; passXP?: number; passUp?: boolean; unlockedNow?: string[] }
 
 const TITLE: Record<string, [string, string]> = {
   win: ['NUIT RÉUSSIE !', T.green],
@@ -48,6 +48,11 @@ export class EndScene extends Phaser.Scene {
     const icon = won ? L.icon : d.result === 'baby' ? 'baby' : d.result === 'protect' ? 'shield' : d.result === 'spotted' ? 'flashlight' : 'splat';
     if (won) celebrate(this, W / 2, 160, 3.4);
     else { const ic = this.add.image(W / 2, 150, icon).setScale(0.5); this.tweens.add({ targets: ic, scale: 2.2, duration: 320, ease: 'Back.out' }); }
+    if (d.unlockedNow?.length) {
+      // Défi réussi : bandeau par-dessus tout, quelques secondes.
+      const b = text(this, W / 2, 40, `DÉFI RÉUSSI ! ${d.unlockedNow.join(', ')} débloqué`, 18, '#1a1530', { fontFamily: NUM, backgroundColor: '#7dffa8', padding: { x: 12, y: 6 }, stroke: undefined, strokeThickness: 0, wordWrap: { width: W - 80 } }).setDepth(20).setScale(0);
+      this.tweens.add({ targets: b, scale: 1, duration: 300, delay: 900, ease: 'Back.out' });
+    }
     if (d.passXP) {
       // Bzz Pass : XP gagnée et progression vers le palier suivant.
       const tier = passTier(), max = tier >= TIERS.length, into = max ? XP_PER_TIER : passState().xp - tier * XP_PER_TIER;

@@ -33,6 +33,7 @@ export interface SaveData {
   /** Cosmétiques : possédés (« kind:id »), équipés, progression du Bzz Pass. */
   owned?: Record<string, boolean>;
   equip?: Partial<Record<'skin' | 'trail' | 'crack' | 'win', string>>;
+  stats?: { wins: number; cracks: number };
   pass?: { season: number; xp: number; premium: boolean; got: Record<string, boolean> };
 }
 
