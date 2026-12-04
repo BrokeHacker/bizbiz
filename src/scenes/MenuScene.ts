@@ -13,6 +13,7 @@ import { music } from '../music';
 import { wallet, openShop, hearts } from './ShopScene';
 import { wheelReady, today } from '../boosters';
 import { mosKey, claimable, TIERS } from '../cosmetics';
+import { avatarOf, account } from '../net/account';
 
 /** Jour où la roue s'est déjà ouverte toute seule (évite de la rouvrir à chaque retour au menu). */
 let wheelAuto = -1;
@@ -61,6 +62,13 @@ export class MenuScene extends Phaser.Scene {
     const dexBtn = this.add.image(mv0.x0 + 36, mv0.y0 + 36, 'dex').setScale(1.1).setInteractive({ useHandCursor: true });
     text(this, mv0.x0 + 64, mv0.y0 + 36, `${found}/${DEX.length}`, 16, T.green).setOrigin(0, 0.5);
     dexBtn.on('pointerup', () => { sfx.unlock(); sfx.play('click'); this.scene.start('Dex'); });
+
+    // Profil (avatar rond) : point rose si le joueur n'a pas encore de compte
+    const px = mv0.x0 + 150, py = mv0.y0 + 36, pg = this.add.graphics(), pp = new Painter(pg);
+    pp.circle(px, py, 28, C.ink); pp.circle(px, py, 25, C.gold); pp.circle(px, py, 22, C.panel2);
+    this.add.image(px, py, mosKey('a', 2, avatarOf())).setScale(0.85);
+    if (!account.me) { pp.circle(px + 20, py - 20, 8, C.ink); pp.circle(px + 20, py - 20, 6, C.pink); }
+    this.add.zone(px, py, 56, 56).setInteractive({ useHandCursor: true }).on('pointerup', () => { sfx.unlock(); sfx.play('click'); this.scene.start('Profile'); });
 
     readIncoming();
     if (save.received) this.received(); else if (!sfx.ctx) this.startVeil(); else this.autoWheel();

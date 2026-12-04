@@ -37,16 +37,24 @@ export interface SaveData {
   /** Coffres déjà récupérés (id du niveau). */
   chests?: Record<string, boolean>;
   pass?: { season: number; xp: number; premium: boolean; got: Record<string, boolean> };
+  /** Compte : avatar choisi (id de skin), choix fait à l'écran de connexion, date de dernière modification. */
+  avatar?: string;
+  auth?: 'guest' | 'account';
+  at?: number;
 }
 
 const KEY = 'bizzbizz_save_v1';
 
+function base(): SaveData {
+  return { best: 0, stars: {}, done: {}, sbits: {}, muted: false, dex: {}, daily: { n: 0, best: 0, stars: 0, inf: 0 }, epiBest: 0, pseudo: '', received: null, gems: 20, inv: {}, gift: {}, bought: {}, wheel: 0, lives: 5, livesAt: Date.now() };
+}
+
 function load(): SaveData {
-  const base: SaveData = { best: 0, stars: {}, done: {}, sbits: {}, muted: false, dex: {}, daily: { n: 0, best: 0, stars: 0, inf: 0 }, epiBest: 0, pseudo: '', received: null, gems: 20, inv: {}, gift: {}, bought: {}, wheel: 0, lives: 5, livesAt: Date.now() };
+  const b = base();
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      const d = { ...base, ...JSON.parse(raw) } as SaveData;
+      const d = { ...b, ...JSON.parse(raw) } as SaveData;
       // Ancienne sauvegarde : la 1re étoile valait « mission réussie ». On la convertit en niveau terminé.
       if (!JSON.parse(raw).done) {
         d.done = {};
@@ -56,16 +64,30 @@ function load(): SaveData {
       return d;
     }
   } catch { /* stockage indisponible : on joue sans sauvegarde */ }
-  return base;
+  return b;
 }
 
 export const save: SaveData = load();
 
-export function persist() {
+/** Appelé après chaque sauvegarde (synchro cloud). */
+const listeners: (() => void)[] = [];
+export const onPersist = (f: () => void) => { listeners.push(f); };
+
+export function persist(quiet = false) {
+  if (!quiet) save.at = Date.now();
   const raw = JSON.stringify(save);
   try { localStorage.setItem(KEY, raw); } catch { /* ignore */ }
   // Dans l'app (iOS/Android), copie aussi dans le stockage natif : le système peut vider celui du navigateur.
   if (Capacitor.isNativePlatform()) Preferences.set({ key: KEY, value: raw }).catch(() => {});
+  if (!quiet) listeners.forEach(f => f());
+}
+
+/** Remplace toute la sauvegarde (ex. : on récupère celle du cloud). Garde les réglages de l'appareil. */
+export function replaceSave(raw: string, keep: Partial<SaveData> = {}) {
+  const d = { ...base(), ...JSON.parse(raw), ...keep } as SaveData;
+  for (const k of Object.keys(save)) delete (save as unknown as Record<string, unknown>)[k];
+  Object.assign(save, d);
+  persist(true);
 }
 
 /** Au lancement de l'app : récupère la sauvegarde native si elle existe. */

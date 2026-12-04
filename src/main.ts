@@ -17,6 +17,9 @@ import { GameScene } from './scenes/GameScene';
 import { EndScene } from './scenes/EndScene';
 import { DexScene } from './scenes/DexScene';
 import { LandingScene } from './scenes/LandingScene';
+import { AuthScene } from './scenes/AuthScene';
+import { ProfileScene } from './scenes/ProfileScene';
+import { initAccount } from './net/account';
 import './data/campaign';
 import { ChaptersScene, MapScene } from './scenes/MapScene';
 
@@ -31,6 +34,8 @@ class BootScene extends Phaser.Scene {
 
 async function start() {
   await restoreNative();
+  // Reprend la session du joueur (sans bloquer plus d'1,5 s si le réseau traîne).
+  await Promise.race([initAccount(), new Promise(r => setTimeout(r, 1500))]);
   // La police pixel doit être prête avant que Phaser ne dessine du texte.
   try { await Promise.all([document.fonts.load('400 20px "Pixelify Sans"'), document.fonts.load('700 20px "Pixelify Sans"'), document.fonts.load('400 20px "Lilita One"'), document.fonts.load('800 20px "Nunito"'), document.fonts.load('900 20px "Nunito"')]); } catch { /* police de secours */ }
   const game = new Phaser.Game({
@@ -41,7 +46,7 @@ async function start() {
     pixelArt: true,
     scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 3 },
-    scene: [BootScene, LandingScene, MenuScene, BriefScene, GameScene, EndScene, DexScene, ChaptersScene, MapScene, ShopScene, ContinueScene, WheelScene, LivesScene, PassScene],
+    scene: [BootScene, LandingScene, MenuScene, BriefScene, GameScene, EndScene, DexScene, ChaptersScene, MapScene, ShopScene, ContinueScene, WheelScene, LivesScene, PassScene, AuthScene, ProfileScene],
   });
   (window as any).__game = game; (window as any).__save = save; // pratique pour déboguer depuis la console
 }
