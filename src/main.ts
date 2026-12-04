@@ -8,6 +8,7 @@ import { BriefScene } from './scenes/BriefScene';
 import { GameScene } from './scenes/GameScene';
 import { EndScene } from './scenes/EndScene';
 import { DexScene } from './scenes/DexScene';
+import { LandingScene } from './scenes/LandingScene';
 import './data/campaign';
 import { ChaptersScene, MapScene } from './scenes/MapScene';
 
@@ -16,7 +17,7 @@ class BootScene extends Phaser.Scene {
   create() {
     makeTextures(this);
     document.getElementById('loading')?.remove();
-    this.scene.start('Menu');
+    this.scene.start('Landing');
   }
 }
 
@@ -31,7 +32,7 @@ async function start() {
     pixelArt: true,
     scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 3 },
-    scene: [BootScene, MenuScene, BriefScene, GameScene, EndScene, DexScene, ChaptersScene, MapScene],
+    scene: [BootScene, LandingScene, MenuScene, BriefScene, GameScene, EndScene, DexScene, ChaptersScene, MapScene],
   });
   (window as any).__game = game; // pratique pour déboguer depuis la console
 }
