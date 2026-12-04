@@ -25,7 +25,6 @@ export class ChaptersScene extends Phaser.Scene {
       const now = Date.now(); taps = now - last < 600 ? taps + 1 : 1; last = now;
       if (taps >= 5) { save.all = !save.all; persist(); this.scene.restart(); }
     });
-    if (save.all) text(this, W / 2, 52, 'MODE TEST · tout est ouvert', 14, '#7dffa8');
     this.add.image(W / 2 - 46, 132, 'star').setScale(0.8);
     text(this, W / 2 + 10, 132, `${total} / ${MAX}`, 20, T.white);
 
