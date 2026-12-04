@@ -8,7 +8,7 @@ import { sfx } from '../audio';
 import { music } from '../music';
 import { save, persist, discover } from '../save';
 import { dist } from '../util';
-import { onResize } from '../view';
+import { onResize, view } from '../view';
 import { addXP, buzzMul, addStats, checkQuests } from '../cosmetics';
 import { hasChest, chestTier, rollLoot, applyLoot, lootLabel, type Loot } from '../loot';
 
@@ -55,35 +55,55 @@ export class GameScene extends Phaser.Scene {
     const aim = this.aim = (p: Phaser.Input.Pointer) => { const c = this.cameras.main, q = c.getWorldPoint(p.x, p.y); this.world.setTarget(q.x, q.y - (p.wasTouch ? 56 : 0) / c.zoom); };
     const hit = (p: Phaser.Input.Pointer, b: { x: number; y: number; r: number }, pad = 10) => dist(p.x, p.y, b.x, b.y) < b.r + pad;
 
-    // Sur téléphone, le navigateur rejoue chaque toucher en faux événement souris
-    // (à l'endroit tapé). Sans filtre, toucher PIQUER envoyait le moustique en bas à droite.
-    // Dès qu'un vrai toucher a eu lieu, on ignore donc la souris.
-    let touchSeen = false;
+    // Sur téléphone, le navigateur rejoue chaque toucher en faux événement souris (à l'endroit tapé) :
+    // sur un appareil tactile, on ignore donc complètement la souris.
+    const touchDev = view(this).touch || navigator.maxTouchPoints > 0;
+    let touchSeen = touchDev;
     const isMouse = (p: Phaser.Input.Pointer) => !p.wasTouch && !(p.event as PointerEvent | undefined)?.pointerType?.match(/touch|pen/);
-    const overHud = (p: Phaser.Input.Pointer) => hit(p, BTN, 24) || hit(p, HOME, 10) || hit(p, MUTE, 10) || BOOST_BTN.some(b => hit(p, b, 8));
+    // Zone de PIQUER, large : un pouce qui tape à côté du bouton pique quand même, et ne déplace JAMAIS le moustique.
+    const inBiteZone = (p: Phaser.Input.Pointer) => { const v = view(this); return hit(p, BTN, 50) || (p.x > v.VW - 200 && p.y > v.VH - 290); };
+    const inBoostZone = (p: Phaser.Input.Pointer) => BOOST_BTN.some(b => hit(p, b, 22));
+    const overHud = (p: Phaser.Input.Pointer) => inBiteZone(p) || hit(p, HOME, 10) || hit(p, MUTE, 10) || inBoostZone(p);
     const boost = (id: BId) => {
       if (this.world.over || this.world.pending) return;
       if (count(id) <= 0) { DENY[id] = Date.now(); sfx.play('miss'); return; } // pas de boutique en plein niveau
       if (this.world.useBooster(id)) use(id);
     };
+    const release = (p?: Phaser.Input.Pointer) => { if (!p || this.steer === p.id) this.steer = null; };
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      if (!isMouse(p)) touchSeen = true; else if (touchSeen) return;
+      const mouse = isMouse(p);
+      if (!mouse) touchSeen = true; else if (touchSeen) return;
       sfx.unlock();
-      const bb = BOOST_BTN.find(b => hit(p, b, 6)); if (bb) { boost(bb.id); return; }
-      if (!isMouse(p) && hit(p, BTN)) { this.world.tryBite(); return; }
-      if (hit(p, HOME, 6)) { sfx.play('click'); this.quit(); return; }
-      if (hit(p, MUTE, 6)) { sfx.toggleMute(); return; }
-      // Souris : le moustique suit déjà le curseur, donc n'importe quel clic pique.
-      if (isMouse(p)) { if (!overHud(p)) aim(p); this.world.tryBite(); return; }
+      // Un doigt qui sert à un bouton ne pilote jamais le moustique (même s'il réutilise l'identifiant d'un ancien doigt).
+      if (!mouse && this.steer === p.id) this.steer = null;
+      const bb = BOOST_BTN.find(b => hit(p, b, 14)); if (bb) { boost(bb.id); return; }
+      if (!mouse && inBiteZone(p)) { this.world.tryBite(); return; }
+      if (hit(p, HOME, 8)) { sfx.play('click'); this.quit(); return; }
+      if (hit(p, MUTE, 8)) { sfx.toggleMute(); return; }
+      if (!mouse && overHud(p)) return;
+      // Bord de l'écran : souvent la paume ou le pouce qui tient le téléphone. Pas de pilotage depuis là.
+      if (!mouse) { const v = view(this); if (p.x < 14 || p.x > v.VW - 14) return; }
+      // Souris (ordinateur) : le moustique suit déjà le curseur, donc n'importe quel clic pique.
+      if (mouse) { if (!overHud(p)) aim(p); this.world.tryBite(); return; }
       this.steer = p.id; aim(p);
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-      if (this.steer === p.id) { if (!isMouse(p) || !touchSeen) aim(p); return; }
-      // Souris sans clic : le moustique suit le curseur, sauf au-dessus des boutons du HUD.
-      if (isMouse(p) && !touchSeen && this.steer === null && !overHud(p)) aim(p);
+      const mouse = isMouse(p);
+      if (this.steer === p.id && !mouse) {
+        if (!p.isDown) { this.steer = null; return; } // doigt levé sans « pointerup » (appel, notification…)
+        if (!overHud(p)) aim(p); // glisser sur PIQUER ne tire pas le moustique dans le coin
+        return;
+      }
+      // Souris sans clic (ordinateur seulement) : le moustique suit le curseur, sauf au-dessus des boutons.
+      if (mouse && !touchSeen && !overHud(p)) aim(p);
     });
-    this.input.on('pointerup', (p: Phaser.Input.Pointer) => { if (this.steer === p.id) this.steer = null; });
+    this.input.on('pointerup', release);
+    this.input.on('pointerupoutside', release);
+    this.input.on('gameout', () => release());
+    const cancel = () => release();
+    this.game.canvas.addEventListener('touchcancel', cancel);
+    this.events.once('shutdown', () => this.game.canvas.removeEventListener('touchcancel', cancel));
     this.input.mouse?.disableContextMenu();
     this.input.keyboard?.on('keydown-SPACE', () => this.world.tryBite());
     this.input.keyboard?.on('keydown-ESC', () => this.quit());
