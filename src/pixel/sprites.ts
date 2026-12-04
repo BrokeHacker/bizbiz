@@ -5,14 +5,14 @@ import { PX } from '../config';
  * Sprites pixel art définis en texte : 1 caractère = 1 pixel, '.' = transparent.
  * Générés en textures au démarrage (aucun fichier image à charger).
  */
-type Pal = Record<string, string>;
+export type Pal = Record<string, string>;
 
 const SPR: Record<string, { pal: Pal; rows: string[] }> = {};
 const def = (key: string, pal: Pal, rows: string[]) => { SPR[key] = { pal, rows }; };
 
 /* ---------- Moustique (vue de dessus, tête à droite) ---------- */
-const mosqBase: Pal = { w: '#e8f4ff', W: '#a9c8e8', b: '#4a3426', B: '#2e2018', h: '#3a2a20', E: '#c0102a', p: '#1b120d', l: '#241812' };
-const MOSQ_UP = [
+export const mosqBase: Pal = { w: '#e8f4ff', W: '#a9c8e8', b: '#4a3426', B: '#2e2018', h: '#3a2a20', E: '#c0102a', p: '#1b120d', l: '#241812' };
+export const MOSQ_UP = [
   '..ww...........',
   '.wWWw..........',
   '..wWWw.........',
@@ -25,7 +25,7 @@ const MOSQ_UP = [
   '.wWWw..........',
   '..ww...........',
 ];
-const MOSQ_DOWN = [
+export const MOSQ_DOWN = [
   '...............',
   '...............',
   '...www.........',
@@ -38,7 +38,7 @@ const MOSQ_DOWN = [
   '...............',
   '...............',
 ];
-const BLOOD = ['#4a3426', '#7a1a20', '#d0142f'];
+export const BLOOD = ['#4a3426', '#7a1a20', '#d0142f'];
 BLOOD.forEach((r, i) => {
   def(`mosq_a${i}`, { ...mosqBase, R: r }, MOSQ_UP);
   def(`mosq_b${i}`, { ...mosqBase, R: r }, MOSQ_DOWN);

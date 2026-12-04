@@ -30,6 +30,10 @@ export interface SaveData {
   /** Vies (méta) et instant de référence de la recharge. */
   lives: number;
   livesAt: number;
+  /** Cosmétiques : possédés (« kind:id »), équipés, progression du Bzz Pass. */
+  owned?: Record<string, boolean>;
+  equip?: Partial<Record<'skin' | 'trail' | 'crack' | 'win', string>>;
+  pass?: { season: number; xp: number; premium: boolean; got: Record<string, boolean> };
 }
 
 const KEY = 'bizzbizz_save_v1';

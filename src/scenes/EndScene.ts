@@ -8,9 +8,11 @@ import { strainLink, ensurePseudo, shareText } from '../share';
 import { responsiveMenu } from '../view';
 import { save } from '../save';
 import { music } from '../music';
+import { celebrate } from '../celebrate';
+import { passTier, passState, XP_PER_TIER, TIERS } from '../cosmetics';
 import { text, panel, button, starfield, fadeIn, keys, divider, SECONDARY } from '../ui';
 
-interface EndData extends LvData { infected: number; mutations: number; strain: string; result: string; score: number; gemsWon?: number; lifeLost?: boolean; record: boolean; stars: boolean[]; t: number; cracks: number; bites: number; livesLost: number }
+interface EndData extends LvData { infected: number; mutations: number; strain: string; result: string; score: number; gemsWon?: number; lifeLost?: boolean; record: boolean; stars: boolean[]; t: number; cracks: number; bites: number; livesLost: number; passXP?: number; passUp?: boolean }
 
 const TITLE: Record<string, [string, string]> = {
   win: ['NUIT RÉUSSIE !', T.green],
@@ -44,8 +46,20 @@ export class EndScene extends Phaser.Scene {
 
     /* 1. Verdict */
     const icon = won ? L.icon : d.result === 'baby' ? 'baby' : d.result === 'protect' ? 'shield' : d.result === 'spotted' ? 'flashlight' : 'splat';
-    const ic = this.add.image(W / 2, 150, icon).setScale(0.5);
-    this.tweens.add({ targets: ic, scale: 2.2, duration: 320, ease: 'Back.out' });
+    if (won) celebrate(this, W / 2, 160, 3.4);
+    else { const ic = this.add.image(W / 2, 150, icon).setScale(0.5); this.tweens.add({ targets: ic, scale: 2.2, duration: 320, ease: 'Back.out' }); }
+    if (d.passXP) {
+      // Bzz Pass : XP gagnée et progression vers le palier suivant.
+      const tier = passTier(), max = tier >= TIERS.length, into = max ? XP_PER_TIER : passState().xp - tier * XP_PER_TIER;
+      const bx = W - 186, by = 92, g = this.add.graphics();
+      g.fillStyle(0x1a1530, 0.85).fillRoundedRect(bx, by, 132, 52, 10).lineStyle(2, 0xff5d73, 1).strokeRoundedRect(bx, by, 132, 52, 10);
+      g.fillStyle(0x2a2346, 1).fillRect(bx + 10, by + 36, 112, 8);
+      const bar = this.add.graphics(); const k0 = Math.max(0, (into - d.passXP) / XP_PER_TIER);
+      const o = { k: d.passUp ? 0 : k0 };
+      this.tweens.add({ targets: o, k: into / XP_PER_TIER, duration: 700, delay: 400, onUpdate: () => bar.clear().fillStyle(0xff5d73, 1).fillRect(bx + 10, by + 36, 112 * Math.min(1, o.k), 8) });
+      text(this, bx + 66, by + 16, `PASS +${d.passXP} XP`, 15, '#ff8a9a', { fontFamily: NUM });
+      if (d.passUp) { const up = text(this, bx + 66, by + 70, `PALIER ${tier} !`, 16, T.gold, { fontFamily: NUM }); this.tweens.add({ targets: up, scale: 1.15, duration: 380, yoyo: true, repeat: 3 }); }
+    }
     const FAIL: Record<string, [string, string]> = { protect: ['RATÉ !', 'Il ne fallait pas le toucher.'], spotted: ['REPÉRÉ !', 'On t’a vu une fois de trop.'], ...(L.fail || {}) };
     if (L.clock) { TITLE.timeout = ['Temps écoulé…', T.gold]; SUB.timeout = 'La mission n’est pas remplie à temps.'; TITLE.win = ['MISSION RÉUSSIE !', T.green]; }
     else { TITLE.timeout = ['6 h 00… raté', T.gold]; SUB.timeout = "Le réveil sonne, l'objectif n'est pas atteint."; TITLE.win = ['NUIT RÉUSSIE !', T.green]; }

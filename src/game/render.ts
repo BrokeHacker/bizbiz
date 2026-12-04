@@ -1,3 +1,5 @@
+import { CosFx } from './cosfx';
+import { mosKey } from '../cosmetics';
 import Phaser from 'phaser';
 import { dzColor, dzName, dzCss } from '../data/diseases';
 import { W, H, C, T } from '../config';
@@ -30,6 +32,7 @@ const INK = 0x1a1530;
  * · surimpressions 6 · icônes 7 · moustique 8 · lancers 9 · textes 10 · HUD 20+.
  */
 export class Renderer {
+  private cos = new CosFx(); private seenCracks = 0; private seenBites = 0;
   private worldObjs: Phaser.GameObjects.GameObject[] = [];
   private hudObjs: Phaser.GameObjects.GameObject[] = [];
   private hudCam: Phaser.Cameras.Scene2D.Camera;
@@ -140,6 +143,14 @@ export class Renderer {
     for (const p of w.people) if (!p.out) this.drawOverPerson(p);
     this.drawBabyOver();
     for (const q of w.parts) { const r = Math.max(3, Math.round(q.r)); this.gOver.rect(q.x - r / 2, q.y - r / 2, r, r, q.c, q.life / q.max); }
+    {
+      const m = w.m, cs = this.cos;
+      cs.step(w.t, m.x, m.y, m.dead <= 0 && !m.bite);
+      if (w.cracks > this.seenCracks && w.lastCrack) { const q = w.lastCrack; cs.crack(q.x, q.y); }
+      if (w.bites > this.seenBites) cs.bite(m.x, m.y);
+      this.seenCracks = w.cracks; this.seenBites = w.bites;
+      cs.draw(this.gOver, this.fxTxt, w.t);
+    }
     this.drawMos();
     this.drawThrows();
     if (w.boost.trompe > 0 && w.m.dead <= 0) { const k = 0.5 + 0.5 * Math.sin(w.t * 18); this.gThrow.ring(w.m.x, w.m.y, 30 + k * 6, 3, 0xffb36e, 0.7); }
@@ -411,7 +422,8 @@ export class Renderer {
     M.circle(m.x, m.y, 30, 0xbee6ff, 0.08); M.circle(m.x, m.y, 20, 0xbee6ff, 0.1);
     if (m.germ) { const c = dzColor(m.germ), pu = 0.5 + 0.5 * Math.sin(this.w.t * 8); M.ring(m.x, m.y, 30, 3, c, 0.4 + 0.4 * pu, 6, -this.w.t * 30); this.mosImg.get('germ_w', m.x + 22, m.y - 22, 0.4).setTint(c); }
     const up = Math.sin(m.wing) > 0 ? 'a' : 'b', bl = m.blood > 66 ? 2 : m.blood > 33 ? 1 : 0;
-    this.mosImg.get(`mosq_${up}${bl}`, m.x, m.y, 1, Math.round(m.ang / (Math.PI / 8)) * (Math.PI / 8));
+    this.cos.aura(M, m.x, m.y, this.w.t);
+    this.mosImg.get(mosKey(up, bl), m.x, m.y, 1, Math.round(m.ang / (Math.PI / 8)) * (Math.PI / 8));
     if (m.bite) {
       const k = m.bite.t / 0.7;
       M.ring(m.x, m.y, 22, 5, 0xff4d6a, 1, 0, 0, Math.PI * 2 * k);

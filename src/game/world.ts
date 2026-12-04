@@ -54,6 +54,8 @@ export class World {
   parts: Particle[] = []; texts: FloatText[] = []; proj: Proj[] = [];
   clouds: { x: number; y: number; r: number; t: number; max: number }[] = [];
   floor: { x: number; y: number; type: string; rot: number; life: number }[] = [];
+  /** Dernier dormeur qui a craqué (effets cosmétiques). */
+  lastCrack: Person | null = null;
   bites = 0; cracks = 0; livesLost = 0; spotted = 0; babyMax = 0;
   buzzVol = 0; buzzFreq = 520;
   m = { x: 470, y: 700, vx: 0, vy: 0, tx: 470, ty: 700, lives: 3, blood: 70, bite: null as null | { p: Person; zone: string; t: number; x: number; y: number }, inv: 0, wing: 0, dead: 0, ang: 0, germ: null as Dz | null, blow: 0 };
@@ -432,7 +434,7 @@ export class World {
 
   /* ---------- Craquage / vies ---------- */
   crack(p: Person) {
-    p.state = 'rage'; p.st = 0; p.hand = null; p.throwing = null; p.lvl++; p.cracked++; this.cracks++;
+    p.state = 'rage'; p.st = 0; p.hand = null; p.throwing = null; p.lvl++; p.cracked++; this.cracks++; this.lastCrack = p;
     this.say(p, pick(this.L.noLight ? LINES.rageWhisper : p.leaves ? LINES.leave : LINES.rage), 2.6);
     if (p.protect === 'crack' && !this.pending) { this.pending = 'protect'; this.endT = 1.6; this.shake = 18; }
     const pts = 1000 * this.combo; this.score += pts; this.float(p.x, p.y - 95, 'CRAQUAGE ! +' + pts, '#ff5d73', true);

@@ -7,6 +7,8 @@ import '@fontsource/nunito/800.css';
 import '@fontsource/nunito/900.css';
 import { W, H } from './config';
 import { makeTextures } from './pixel/sprites';
+import { makeSkinTextures } from './cosmetics';
+import { PassScene } from './scenes/PassScene';
 import { makeBoosterTextures } from './boosters';
 import { ShopScene, ContinueScene, WheelScene, LivesScene } from './scenes/ShopScene';
 import { MenuScene } from './scenes/MenuScene';
@@ -21,7 +23,7 @@ import { ChaptersScene, MapScene } from './scenes/MapScene';
 class BootScene extends Phaser.Scene {
   constructor() { super('Boot'); }
   create() {
-    makeTextures(this); makeBoosterTextures(this);
+    makeTextures(this); makeBoosterTextures(this); makeSkinTextures(this);
     document.getElementById('loading')?.remove();
     this.scene.start('Landing');
   }
@@ -39,7 +41,7 @@ async function start() {
     pixelArt: true,
     scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 3 },
-    scene: [BootScene, LandingScene, MenuScene, BriefScene, GameScene, EndScene, DexScene, ChaptersScene, MapScene, ShopScene, ContinueScene, WheelScene, LivesScene],
+    scene: [BootScene, LandingScene, MenuScene, BriefScene, GameScene, EndScene, DexScene, ChaptersScene, MapScene, ShopScene, ContinueScene, WheelScene, LivesScene, PassScene],
   });
   (window as any).__game = game; (window as any).__save = save; // pratique pour déboguer depuis la console
 }

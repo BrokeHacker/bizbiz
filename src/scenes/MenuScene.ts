@@ -12,6 +12,7 @@ import { text, starfield, fadeIn, logo, button, panel, SECONDARY } from '../ui';
 import { music } from '../music';
 import { wallet, openShop, hearts } from './ShopScene';
 import { wheelReady, today } from '../boosters';
+import { mosKey, claimable, TIERS } from '../cosmetics';
 
 /** Jour où la roue s'est déjà ouverte toute seule (évite de la rouvrir à chaque retour au menu). */
 let wheelAuto = -1;
@@ -20,13 +21,14 @@ export class MenuScene extends Phaser.Scene {
   constructor() { super('Menu'); }
 
   create() {
+    this.events.off('shopClosed');
     sfx.buzz(0);
     responsiveMenu(this); fadeIn(this); starfield(this); music.play();
 
-    const mos = this.add.image(W / 2, 120, 'mosq_a2').setScale(4);
+    const mos = this.add.image(W / 2, 120, mosKey('a', 2)).setScale(4);
     this.tweens.add({ targets: mos, y: 104, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     let f = 0;
-    this.time.addEvent({ delay: 70, loop: true, callback: () => { f++; mos.setTexture(f % 2 ? 'mosq_b2' : 'mosq_a2'); mos.x = W / 2 + Math.sin(f * 0.3) * 18; } });
+    this.time.addEvent({ delay: 70, loop: true, callback: () => { f++; mos.setTexture(mosKey(f % 2 ? 'b' : 'a', 2)); mos.x = W / 2 + Math.sin(f * 0.3) * 18; } });
 
     logo(this, W / 2, 208);
     text(this, W / 2, 266, 'Tu es un moustique. Ils veulent dormir.', 19, T.dim);
@@ -42,12 +44,17 @@ export class MenuScene extends Phaser.Scene {
       played ? ['Ton score', save.daily.best.toLocaleString('fr-FR')] : ['', 'NOUVEAU'], !played);
 
     // Boutique et roue du jour
-    button(this, W / 2 - 128, 790, 'Boutique', () => openShop(this, 'gems'), { w: 230, h: 54, size: 19, ...SECONDARY, icon: 'globule', iconScale: 0.9 });
+    button(this, W / 2 - 128, 760, 'Boutique', () => openShop(this, 'gems'), { w: 230, h: 54, size: 19, ...SECONDARY, icon: 'globule', iconScale: 0.9 });
     const ready = wheelReady();
-    const wb = button(this, W / 2 + 128, 790, ready ? 'Roue du jour !' : 'Roue du jour', () => { this.scene.launch('Wheel', { from: 'Menu' }); this.scene.pause(); }, ready ? { w: 230, h: 54, size: 19, fill: 0xff5d73, shadow: 0xa8304a, color: '#fdf6e3' } : { w: 230, h: 54, size: 19, ...SECONDARY });
+    const wb = button(this, W / 2 + 128, 760, ready ? 'Roue du jour !' : 'Roue du jour', () => { this.scene.launch('Wheel', { from: 'Menu' }); this.scene.pause(); }, ready ? { w: 230, h: 54, size: 19, fill: 0xff5d73, shadow: 0xa8304a, color: '#fdf6e3' } : { w: 230, h: 54, size: 19, ...SECONDARY });
     if (ready) this.tweens.add({ targets: wb, scale: 1.06, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    this.events.on('shopClosed', () => { if (ready && !wheelReady()) this.scene.restart(); });
-    text(this, W / 2, 896, view(this).touch ? 'Glisse pour voler · PIQUER pour piquer' : 'La souris guide le moustique · Clic (ou Espace) pour piquer', 15, T.dim);
+    // Style (cosmétiques) et Bzz Pass
+    button(this, W / 2 - 128, 830, 'Style', () => openShop(this, 'style'), { w: 230, h: 54, size: 19, ...SECONDARY });
+    const toClaim = TIERS.some((_, i) => claimable(i, false) || claimable(i, true));
+    const pb = button(this, W / 2 + 128, 830, toClaim ? 'Bzz Pass !' : 'Bzz Pass', () => { this.scene.launch('Pass', { from: 'Menu' }); this.scene.pause(); }, { w: 230, h: 54, size: 19, fill: 0xffd166, shadow: 0xb08a2a });
+    if (toClaim) this.tweens.add({ targets: pb, scale: 1.06, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    this.events.on('shopClosed', () => this.scene.restart());
+    text(this, W / 2, 900, view(this).touch ? 'Glisse pour voler · PIQUER pour piquer' : 'La souris guide le moustique · Clic (ou Espace) pour piquer', 15, T.dim);
 
     // Maladex (en haut à gauche)
     const mv0 = view(this), found = DEX.filter(dz => save.dex[dz.id]).length;
