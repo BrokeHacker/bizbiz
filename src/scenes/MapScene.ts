@@ -3,7 +3,7 @@ import { W, T, C, NUM } from '../config';
 import { CHAPTERS, chapterLevels, chapterOpen, levelOpen, starsTotal, CAMPAIGN, partStars, partOpen, partLevels, prevPart, PART_NEED, PART_SIZE } from '../data/campaign';
 import type { Level } from '../data/levels';
 import { responsiveMenu } from '../view';
-import { save } from '../save';
+import { save, persist } from '../save';
 import { sfx } from '../audio';
 import { music } from '../music';
 import { Painter } from '../pixel/painter';
@@ -18,7 +18,14 @@ export class ChaptersScene extends Phaser.Scene {
   create() {
     responsiveMenu(this); fadeIn(this); starfield(this); music.play();
     const total = starsTotal(save.stars);
-    text(this, W / 2, 86, 'CAMPAGNE', 38, T.gold);
+    // Mode test caché : 5 tapes rapides sur le titre ouvrent (ou referment) tous les niveaux.
+    const ttl = text(this, W / 2, 86, 'CAMPAGNE', 38, T.gold).setInteractive();
+    let taps = 0, last = 0;
+    ttl.on('pointerdown', () => {
+      const now = Date.now(); taps = now - last < 600 ? taps + 1 : 1; last = now;
+      if (taps >= 5) { save.all = !save.all; persist(); this.scene.restart(); }
+    });
+    if (save.all) text(this, W / 2, 52, 'MODE TEST · tout est ouvert', 14, '#7dffa8');
     this.add.image(W / 2 - 46, 132, 'star').setScale(0.8);
     text(this, W / 2 + 10, 132, `${total} / ${MAX}`, 20, T.white);
 

@@ -335,12 +335,14 @@ export const partStars = (ch: number, part: number, stars: Record<string, number
 /** Partie précédant (ch, part) : celle dont il faut 13 ★. */
 export const prevPart = (ch: number, part: number): [number, number] | null => part === 2 ? [ch, 1] : ch > 1 ? [ch - 1, 2] : null;
 export const partOpen = (ch: number, part: number, stars: Record<string, number> = SAVE.stars) => {
+  if (SAVE.all) return true;
   const pp = prevPart(ch, part);
   return !pp || partStars(pp[0], pp[1], stars) >= PART_NEED;
 };
 export const chapterOpen = (ch: number, stars: Record<string, number>) => partOpen(ch, 1, stars);
 /** Dans une partie ouverte, un niveau s'ouvre quand le précédent est réussi. */
 export const levelOpen = (L: Level, stars: Record<string, number>) => {
+  if (SAVE.all) return true;
   const part = partOf(L);
   if (!partOpen(L.ch!, part, stars)) return false;
   if (L.num === 1 || L.num === PART_SIZE + 1) return true;

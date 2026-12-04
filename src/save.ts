@@ -20,6 +20,8 @@ export interface SaveData {
   received: Strain | null;
   /** Monnaie premium (Bzz) et stock de bonus. */
   gems: number;
+  /** Mode test : tous les niveaux ouverts (5 tapes sur « CAMPAGNE »). */
+  all?: boolean;
   inv: Record<string, number>;
   /** Bonus débloqués (et déjà offerts), packs achetés, dernier jour de roue. */
   gift: Record<string, boolean>;
