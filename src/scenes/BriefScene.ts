@@ -13,6 +13,9 @@ import { wallet, openShop, hearts, openLives } from './ShopScene';
 import { lives } from '../lives';
 import { sfx } from '../audio';
 import { C as CC } from '../config';
+import { drawChest, TIERS_INFO } from '../chestArt';
+import { chestTier } from '../loot';
+import { equipped } from '../cosmetics';
 
 /**
  * Briefing d'une nuit : de haut en bas, ce qu'il faut savoir dans l'ordre où on en a besoin.
@@ -28,6 +31,12 @@ export class BriefScene extends Phaser.Scene {
     panel(this, 40, 50, W - 80, 850, C.panel);
 
     this.add.image(W / 2, 112, L.icon).setScale(2.2);
+    if (L.ch) {
+      // Coffre du niveau : à trouver, ou déjà récupéré.
+      const got = !!save.chests?.[L.id], tier = chestTier(L), g = this.add.graphics();
+      drawChest(g, W - 104, 100, 0.9, equipped('chest'), tier, got ? 1 : 0, 0, got ? 0.5 : 1);
+      text(this, W - 104, 132, got ? 'Récupéré' : TIERS_INFO[tier].name.replace('Coffre ', ''), 13, got ? T.dim : TIERS_INFO[tier].css);
+    }
     text(this, W / 2, 168, L.ch ? `CHAPITRE ${L.ch} · NIVEAU ${L.num}` : idx >= 0 ? `NUIT ${idx + 1}` : L.daily ? 'DÉFI QUOTIDIEN · MÊME PARTIE POUR TOUS' : L.epidemic ? 'MODE ÉPIDÉMIE' : 'MODE INFINI', 15, T.dim);
     text(this, W / 2, 202, L.name, 34, T.gold);
     let y = 240;
@@ -60,11 +69,13 @@ export class BriefScene extends Phaser.Scene {
       y += 72;
     }
 
+    let starsEnd = y;
     if (L.stars) {
-      L.stars.forEach((s, i) => {
+      const sp = y > 560 ? 30 : 34; starsEnd = y + (L.stars.length - 1) * sp + 14;
+      L.stars.forEach((s, i0) => { const i = i0; const yy = y + i * sp;
         const bits = !L.daily && save.sbits[L.id], got = bits ? !!(bits & (1 << i)) : (L.daily ? (save.daily.n === L.daily ? save.daily.stars : 0) : save.stars[L.id] || 0) > i;
-        this.add.image(150, y + i * 34, got ? 'star' : 'star_off').setScale(0.6);
-        text(this, 178, y + i * 34, s, 17, got ? T.white : T.dim).setOrigin(0, 0.5);
+        this.add.image(150, yy, got ? 'star' : 'star_off').setScale(0.6);
+        text(this, 178, yy, s, 17, got ? T.white : T.dim).setOrigin(0, 0.5);
       });
     } else if (save.best) {
       text(this, W / 2, y, 'Record : ' + save.best.toLocaleString('fr-FR'), 18, T.gold);
@@ -76,10 +87,12 @@ export class BriefScene extends Phaser.Scene {
     if (camp) {
       const pre = PRE.filter(b => isUnlocked(b.id));
       if (pre.length) {
-        text(this, W / 2, 652, 'Bonus de départ', 15, T.dim);
+        // Page chargée (boss…) : pas de titre, les pastilles « + » parlent d'elles-mêmes.
+        if (starsEnd < 636) text(this, W / 2, 652, 'Bonus de départ', 15, T.dim);
+        const by = starsEnd < 636 ? 700 : Math.min(712, starsEnd + 46);
         const n = pre.length, x0 = W / 2 - (n - 1) * 46;
         pre.forEach((b, i) => {
-          const x = x0 + i * 92, y = 700;
+          const x = x0 + i * 92, y = by;
           const g = this.add.graphics(); const p = new Painter(g);
           const ic = this.add.image(x, y, 'b_' + b.id);
           const badge = text(this, x + 25, y - 25, '', 18, '#1a1530', { stroke: undefined, strokeThickness: 0, fontStyle: 'bold' });

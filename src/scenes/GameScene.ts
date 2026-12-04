@@ -10,6 +10,7 @@ import { save, persist, discover } from '../save';
 import { dist } from '../util';
 import { onResize } from '../view';
 import { addXP, buzzMul, addStats, checkQuests } from '../cosmetics';
+import { hasChest, chestTier, rollLoot, applyLoot, type Loot } from '../loot';
 
 export class GameScene extends Phaser.Scene {
   private world!: World;
@@ -32,6 +33,7 @@ export class GameScene extends Phaser.Scene {
     this.world = new World(L);
     this.world.onDiscover = id => discover(id);
     this.world.onSfx = n => sfx.play(n);
+    if (hasChest(L)) this.world.placeChest(chestTier(L));
     // Bonus de départ choisis au briefing : consommés maintenant.
     const pre = (data.boost || []).filter(id => use(id as BId));
     this.world.applyPre(pre);
@@ -145,9 +147,15 @@ export class GameScene extends Phaser.Scene {
       const won = w.result === 'win', nst = stars.filter(Boolean).length;
       const pass = addXP(won, nst, score, !!(L.infinite || L.epidemic));
       addStats(won, w.cracks);
+      // Coffre : gagné seulement si la mission est réussie.
+      let chest: { tier: string; loot: Loot[] } | null = null, chestLost = false;
+      if (w.chest && w.chest.open > 0) {
+        if (won) { const loot = rollLoot(w.chest.tier as never); if (applyLoot(L.id, loot)) pass.up = true; chest = { tier: w.chest.tier, loot }; }
+        else chestLost = true;
+      }
       const unlockedNow = checkQuests().map(i => i.name);
       this.time.delayedCall(450, () => this.scene.start('End', {
-        passXP: pass.xp, passUp: pass.up, unlockedNow,
+        passXP: pass.xp, passUp: pass.up, unlockedNow, chest, chestLost,
         ...this.lv, result: w.result, score, record, stars, t: w.t,
         cracks: w.cracks, bites: w.bites, livesLost: w.livesLost,
         infected, mutations: w.mutations, gemsWon, lifeLost, boost: undefined, strain: (w.m.germ || { id: L.germ || '' }).id,

@@ -1,12 +1,14 @@
 import Phaser from 'phaser';
 import { FONT } from './config';
 import { mosKey, equipped, type Item } from './cosmetics';
+import { drawChest } from './chestArt';
 
 const RB = [0xff5d73, 0xffa94d, 0xffe066, 0x7dffa8, 0x4fc3f7, 0xb36bff];
 
 /** Petite vignette d'un cosmétique, centrée en (x, y), taille ~80 px. Renvoie les objets créés. */
 export function preview(scene: Phaser.Scene, i: Item, x: number, y: number, s = 1): Phaser.GameObjects.GameObject[] {
   const out: Phaser.GameObjects.GameObject[] = [];
+  if (i.kind === 'chest') { const g = scene.add.graphics(); drawChest(g, x, y + 4 * s, 1.5 * s, i.id, 'or', 0, 0.6); return [g]; }
   if (i.kind === 'skin') { out.push(scene.add.image(x, y, mosKey('a', 2, i.id)).setScale(2.6 * s)); return out; }
   const g = scene.add.graphics(); out.push(g);
   const note = (nx: number, ny: number, c: number) => g.fillStyle(c, 1).fillCircle(nx, ny, 5 * s).fillRect(nx + 3 * s, ny - 16 * s, 3 * s, 16 * s).fillRect(nx + 3 * s, ny - 16 * s, 8 * s, 3 * s);

@@ -1,5 +1,6 @@
 import { CosFx } from './cosfx';
-import { mosKey } from '../cosmetics';
+import { mosKey, equipped } from '../cosmetics';
+import { drawChest, type Tier } from '../chestArt';
 import Phaser from 'phaser';
 import { dzColor, dzName, dzCss } from '../data/diseases';
 import { W, H, C, T } from '../config';
@@ -118,6 +119,8 @@ export class Renderer {
 
     for (const f of w.floor) this.item(this.floorImg, f.type, f.x, f.y, f.rot, 30, Math.min(1, f.life / 3) * 0.9);
     this.drawBaby();
+    const ch = w.chest, chSkin = equipped('chest');
+    if (ch) drawChest(this.gPeople.g, ch.x, ch.y, 1.6, chSkin, ch.tier as Tier, ch.open, w.t);
     for (const p of w.people) if (!p.out) this.drawPerson(p);
 
     const lit = w.light > 0 ? Math.min(1, w.light / 0.4) * (w.light > 2.9 ? (Math.random() < 0.5 ? 0.6 : 1) : 1) : 0;
@@ -150,6 +153,13 @@ export class Renderer {
       if (w.bites > this.seenBites) cs.bite(m.x, m.y);
       this.seenCracks = w.cracks; this.seenBites = w.bites;
       cs.draw(this.gOver, this.fxTxt, w.t);
+    }
+    if (ch && ch.open <= 0) {
+      // Scintillement visible même dans le noir, et anneau d'ouverture.
+      const k = (w.t % 1.6) / 1.6, a = Math.sin(k * Math.PI);
+      this.gOver.rect(ch.x + 16 - 1, ch.y - 30 - 6 * a, 3, 12 * a, 0xfff6c8, a); this.gOver.rect(ch.x + 16 - 6 * a, ch.y - 25, 12 * a, 3, 0xfff6c8, a);
+      if (ch.opening) this.gMos.ring(ch.x, ch.y - 4, 44, 6, 0xffd166, 1, 0, 0, Math.PI * 2 * Math.min(1, ch.t / 1.1));
+      else if (dist(w.m.x, w.m.y, ch.x, ch.y) < 90) this.fxTxt.get('PIQUE POUR OUVRIR', ch.x, ch.y + 44, 14, '#ffd166');
     }
     this.drawMos();
     this.drawThrows();
@@ -541,6 +551,19 @@ export class Renderer {
     });
   }
 
+  /** Flèche dorée vers le coffre quand il est hors de l'écran. */
+  private drawChestArrow() {
+    const w = this.w, c = w.chest; if (!c || c.open > 0) return;
+    const v = this.v, cam = this.scene.cameras.main, wv = cam.worldView, z = cam.zoom, top = 150, bot = v.VH - 140;
+    const sx = (c.x - wv.x) * z, sy = (c.y - wv.y) * z;
+    if (sx > 0 && sx < v.VW && sy > top - 40 && sy < bot + 40) return;
+    const bob = Math.sin(w.t * 6) * 5;
+    let ax = clamp(sx, 40, v.VW - 40), ay = clamp(sy, top + 20, bot - 20);
+    const ang = Math.atan2(sy - ay, sx - ax); ax -= Math.cos(ang) * bob; ay -= Math.sin(ang) * bob;
+    this.arrow(ax, ay, ang, 0xffd166);
+    this.hudTxt.get('COFFRE', clamp(ax - Math.cos(ang) * 64, 50, v.VW - 50), clamp(ay - Math.sin(ang) * 64, top + 10, bot), 15, '#ffd166');
+  }
+
   /* ================= HUD ================= */
   private drawHUD() {
     const w = this.w, m = w.m, L = w.L, P = this.gHud, I = this.hudImg, X = this.hudTxt, VW = this.v.VW, cx = VW / 2;
@@ -570,6 +593,7 @@ export class Renderer {
     P.box(MUTE.x - 20, MUTE.y - 18, 40, 36, 6, C.panel2, INK, 0.9); I.get(sfx.muted ? 'speaker_off' : 'speaker', MUTE.x, MUTE.y, 1);
 
     if (w.plan) this.drawDoorArrows();
+    this.drawChestArrow();
 
     // Bonus en partie : icône, stock (ou + pour en acheter), minuteur de l'effet en cours
     for (const B of BOOST_BTN) {

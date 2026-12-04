@@ -9,10 +9,16 @@ import { responsiveMenu } from '../view';
 import { save } from '../save';
 import { music } from '../music';
 import { celebrate } from '../celebrate';
+import { drawChest, TIERS_INFO, type Tier } from '../chestArt';
+import { lootLabel, type Loot } from '../loot';
+import { equipped } from '../cosmetics';
+import { preview } from '../stylePreview';
+import { sfx } from '../audio';
+import { view } from '../view';
 import { passTier, passState, XP_PER_TIER, TIERS } from '../cosmetics';
 import { text, panel, button, starfield, fadeIn, keys, divider, SECONDARY } from '../ui';
 
-interface EndData extends LvData { infected: number; mutations: number; strain: string; result: string; score: number; gemsWon?: number; lifeLost?: boolean; record: boolean; stars: boolean[]; t: number; cracks: number; bites: number; livesLost: number; passXP?: number; passUp?: boolean; unlockedNow?: string[] }
+interface EndData extends LvData { infected: number; mutations: number; strain: string; result: string; score: number; gemsWon?: number; lifeLost?: boolean; record: boolean; stars: boolean[]; t: number; cracks: number; bites: number; livesLost: number; passXP?: number; passUp?: boolean; unlockedNow?: string[]; chest?: { tier: string; loot: Loot[] } | null; chestLost?: boolean }
 
 const TITLE: Record<string, [string, string]> = {
   win: ['NUIT RÉUSSIE !', T.green],
@@ -125,6 +131,9 @@ export class EndScene extends Phaser.Scene {
     if (epi) text(this, W / 2, 688, d.record ? (L.daily ? 'Meilleur score du jour !' : 'Nouveau record Épidémie !') : L.daily ? `Ton meilleur aujourd'hui : ${save.daily.best.toLocaleString('fr-FR')}` : `Record : ${save.epiBest.toLocaleString('fr-FR')}`, 15, d.record ? T.green : T.dim);
     else if (!L.infinite) text(this, W / 2, 688, `${d.cracks} craquage${d.cracks > 1 ? 's' : ''} · ${d.bites} piqûre${d.bites > 1 ? 's' : ''} · ${d.livesLost} vie${d.livesLost > 1 ? 's' : ''} perdue${d.livesLost > 1 ? 's' : ''}`, 15, T.dim);
 
+    if (d.chestLost) text(this, W / 2, 712, 'Coffre perdu… Réussis la mission pour le garder !', 15, T.rose);
+    if (d.chest) this.time.delayedCall(1100, () => this.reveal(d.chest!.tier as Tier, d.chest!.loot));
+
     /* Partage : résultat + lien qui transmet la souche */
     const share = () => {
       const me = ensurePseudo();
@@ -161,5 +170,47 @@ export class EndScene extends Phaser.Scene {
       button(this, W / 2 + 104, 834, L.ch ? 'Carte' : 'Menu', menu, { w: 192, h: 48, size: 18, ...SECONDARY });
       keys(this, replay, menu);
     }
+  }
+
+  /** Ouverture du coffre à la Clash Royale : il tremble, s'ouvre, puis le butin sort objet par objet. */
+  private reveal(tier: Tier, loot: Loot[]) {
+    const v = view(this), c = this.add.container(0, 0).setDepth(40);
+    const bg = this.add.graphics().fillStyle(0x05040c, 0.92).fillRect(v.x0, v.y0, v.VW, v.VH); c.add(bg);
+    c.add(this.add.zone(v.x0, v.y0, v.VW, v.VH).setOrigin(0).setInteractive());
+    const info = TIERS_INFO[tier];
+    c.add(text(this, W / 2, 200, info.name.toUpperCase(), 34, info.css));
+    const hint = text(this, W / 2, 246, 'Touche le coffre !', 17, T.dim); c.add(hint);
+    const g = this.add.graphics(); c.add(g);
+    const st = { open: 0, shake: 0, t: 0, s: 3.2, opened: false };
+    const skin = equipped('chest');
+    const ev = this.time.addEvent({ delay: 16, loop: true, callback: () => {
+      st.t += 0.016; const dx = st.shake ? Math.sin(st.t * 60) * st.shake : 0;
+      g.clear(); drawChest(g, W / 2 + dx, 420, st.s, skin, tier, st.open, st.t);
+    } });
+    const open = () => {
+      if (st.opened) return; st.opened = true; hint.setVisible(false); sfx.play('click');
+      this.tweens.add({ targets: st, shake: 8, s: 3.6, duration: 600, ease: 'Sine.in', onComplete: () => {
+        st.shake = 0; sfx.play('power');
+        this.tweens.add({ targets: st, open: 1, s: 3, duration: 280, ease: 'Back.out' });
+        const fl = this.add.graphics().fillStyle(0xffffff, 1).fillRect(v.x0, v.y0, v.VW, v.VH); c.add(fl);
+        this.tweens.add({ targets: fl, alpha: 0, duration: 400, onComplete: () => fl.destroy() });
+        loot.forEach((l, i) => this.time.delayedCall(350 + i * 380, () => {
+          const y = 548 + i * 50, row = this.add.container(W / 2, y).setScale(0); c.add(row);
+          const ix = -150;
+          if (l.k === 'gems') row.add(this.add.image(ix, 0, 'globule').setScale(1.2));
+          else if (l.k === 'boost') row.add(this.add.image(ix, 0, 'b_' + l.id).setScale(0.6));
+          else if (l.k === 'life') row.add(this.add.image(ix, 0, 'heart').setScale(0.9));
+          else if (l.k === 'xp') { const b = this.add.graphics().fillStyle(0xff5d73, 1).fillRoundedRect(ix - 20, -14, 40, 28, 8); row.add([b, text(this, ix, 0, 'XP', 15, '#1a1530', { stroke: undefined, strokeThickness: 0 })]); }
+          else for (const o of preview(this, l.item, 0, 0, 0.45)) { (o as unknown as Phaser.GameObjects.Components.Transform).x += ix; row.add(o); }
+          row.add(text(this, ix + 36, 0, lootLabel(l) + (l.k === 'item' ? ' !' : ''), 22, l.k === 'item' ? '#9dffbf' : l.k === 'gems' ? T.gold : T.white, { fontFamily: '"Lilita One", sans-serif' }).setOrigin(0, 0.5));
+          sfx.play('coin');
+          this.tweens.add({ targets: row, scale: 1, duration: 260, ease: 'Back.out' });
+        }));
+        this.time.delayedCall(450 + loot.length * 380, () => c.add(button(this, W / 2, Math.max(760, 590 + loot.length * 50), 'Super !', () => { ev.remove(); c.destroy(); }, { w: 220, h: 56, size: 22 })));
+      } });
+    };
+    const z = this.add.zone(W / 2, 420, 260, 220).setInteractive({ useHandCursor: true }); c.add(z);
+    z.on('pointerup', open);
+    this.time.delayedCall(2500, open); // s'ouvre tout seul si on ne touche pas
   }
 }

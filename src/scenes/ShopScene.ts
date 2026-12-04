@@ -156,8 +156,8 @@ export class ShopScene extends Phaser.Scene {
   /** Onglet STYLE : sous-catégories, grille de cartes, détail de l'objet choisi. */
   private renderStyle(add: <O extends Phaser.GameObjects.GameObject>(o: O) => O) {
     for (const i of checkQuests()) this.toast('Défi réussi : ' + i.name + ' !');
-    const cats: [Kind, string][] = [['skin', 'Moustiques'], ['trail', 'Traînées'], ['crack', 'Craquages'], ['win', 'Victoires']];
-    cats.forEach(([k, label], i) => add(button(this, W / 2 - 177 + i * 118, 246, label, () => { this.kind = k; this.sel = null; this.render(); }, { w: 112, h: 36, size: 14, ...(this.kind === k ? { fill: C.gold } : SECONDARY) })));
+    const cats: [Kind, string][] = [['skin', 'Moustiques'], ['trail', 'Traînées'], ['crack', 'Craquages'], ['win', 'Victoires'], ['chest', 'Coffres']];
+    cats.forEach(([k, label], i) => add(button(this, W / 2 + (i - 2) * 94, 246, label, () => { this.kind = k; this.sel = null; this.render(); }, { w: 90, h: 36, size: 13, ...(this.kind === k ? { fill: C.gold } : SECONDARY) })));
     const list = ITEMS.filter(i => i.kind === this.kind), eq = equipped(this.kind);
     if (!this.sel || this.sel.kind !== this.kind) this.sel = list.find(i => i.id === eq) || list[0];
     const cw = 146, ch = 112, x0 = W / 2 - cw - 8;
@@ -211,7 +211,7 @@ export class ShopScene extends Phaser.Scene {
       o.items.forEach((it, n) => { for (const ob of preview(this, it, 116 + n * 76, y + (o.items.length > 1 ? 4 : 0), o.items.length > 1 ? 0.7 : 0.8)) add(ob); });
       const tx = 104 + o.items.length * 76 - 20;
       add(text(this, tx, y - 20, o.items.map(i => i.name).join(' + '), 17, T.white, { wordWrap: { width: 240 } }).setOrigin(0, 0.5));
-      add(text(this, tx, y + 6, o.items.length > 1 ? 'Lot · 2 objets' : RARITY[o.items[0].rarity].label + ' · ' + ({ skin: 'Moustique', trail: 'Traînée', crack: 'Craquage', win: 'Victoire' } as const)[o.items[0].kind], 13, o.items.length > 1 ? T.gold : R.css, { fontFamily: NUM }).setOrigin(0, 0.5));
+      add(text(this, tx, y + 6, o.items.length > 1 ? 'Lot · 2 objets' : RARITY[o.items[0].rarity].label + ' · ' + ({ skin: 'Moustique', trail: 'Traînée', crack: 'Craquage', win: 'Victoire', chest: 'Coffre' } as const)[o.items[0].kind], 13, o.items.length > 1 ? T.gold : R.css, { fontFamily: NUM }).setOrigin(0, 0.5));
       const full = add(text(this, tx, y + 28, `${o.full} Bzz`, 15, '#8a84b0', { fontFamily: NUM }).setOrigin(0, 0.5));
       const st = add(this.add.graphics()); st.fillStyle(0xff5d73, 1).fillRect(full.x - 2, full.y - 1, full.width + 4, 2);
       add(text(this, W - 70, y - h / 2 - 2, o.tag, 14, '#1a1530', { fontFamily: NUM, backgroundColor: '#ffd166', padding: { x: 7, y: 3 }, stroke: undefined, strokeThickness: 0, fontStyle: 'normal' }).setOrigin(1, 0.5));

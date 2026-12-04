@@ -11,7 +11,7 @@ import { starsTotal } from './data/campaign';
  *   crack : effet quand un dormeur craque      win : célébration de victoire
  * Raretés à la Supercell ; les objets « pass » ne s'obtiennent que par le Bzz Pass.
  * ==================================================================== */
-export type Kind = 'skin' | 'trail' | 'crack' | 'win';
+export type Kind = 'skin' | 'trail' | 'crack' | 'win' | 'chest';
 export type Rarity = 'base' | 'commun' | 'rare' | 'epique' | 'legendaire' | 'pass';
 export interface Item { id: string; kind: Kind; name: string; desc: string; rarity: Rarity; price: number; quest?: Quest }
 /** Défi : l'objet ne s'achète pas, il se mérite. */
@@ -60,6 +60,13 @@ export const ITEMS: Item[] = [
   it('win', 'ventre', 'Ventre plein', 'rare', 300, 'Il se tapote le ventre, gavé de sang.'),
   it('win', 'looping', 'Looping', 'legendaire', 0, 'Triple looping de champion.'),
   it('win', 'boule', 'Boule de neige', 'pass', 0, 'Il lance une boule de neige. Bzz Pass saison 1.'),
+
+  it('chest', 'classique', 'Coffre en bois', 'base', 0, 'Le coffre au trésor de base.'),
+  it('chest', 'tirelire', 'Tirelire', 'commun', 150, 'Un cochon rose qui crache des pièces.'),
+  it('chest', 'pizza', 'Boîte à pizza', 'commun', 150, 'Le trésor est encore chaud.'),
+  it('chest', 'pirate', 'Coffre pirate', 'rare', 350, 'Tête de mort et bois sombre. Arrr !'),
+  it('chest', 'cristal', 'Coffre de cristal', 'epique', 750, 'Transparent et scintillant.'),
+  it('chest', 'cadeau', 'Paquet cadeau', 'pass', 0, 'Ruban doré et gros nœud. Bzz Pass saison 1.'),
 ];
 // Défis : un objet légendaire par catégorie ne s'achète pas.
 const allStars = () => starsTotal(save.stars);
@@ -86,7 +93,7 @@ export function checkQuests(): Item[] {
 }
 /** Statistiques cumulées, pour les défis. */
 export function addStats(won: boolean, cracks: number) {
-  const st = save.stats || { wins: 0, cracks: 0 };
+  const st = save.stats || { wins: 0, cracks: 0, chests: 0 };
   st.cracks += cracks; if (won) st.wins++; save.stats = st; persist();
 }
 export const item = (id: string, kind?: Kind) => ITEMS.find(i => i.id === id && (!kind || i.kind === kind))!;
@@ -147,7 +154,7 @@ export const TIERS: [Reward | null, Reward][] = [
   [null, g(15)], [b('vie'), b('turbo', 2)], [null, g(15)], [g(5), b('panse', 2)], [b('trompe'), c('crack', 'cadeaux')],
   [null, g(20)], [g(5), b('berceuse', 2)], [null, g(20)], [b('panne'), b('vie', 2)], [g(8), c('skin', 'noel')],
   [null, g(25)], [b('turbo'), b('trompe', 3)], [null, g(25)], [g(8), b('panne', 3)], [b('berceuse'), c('win', 'boule')],
-  [null, g(30)], [g(10), b('vie', 3)], [null, g(30)], [b('panse'), b('berceuse', 3)], [g(10), g(40)],
+  [null, g(30)], [g(10), b('vie', 3)], [null, g(30)], [b('panse'), b('berceuse', 3)], [g(10), c('chest', 'cadeau')],
   [null, b('turbo', 3)], [b('vie'), g(40)], [null, b('panse', 3)], [g(15), g(50)], [g(20), c('skin', 'renne')],
 ];
 export const passState = () => {
@@ -186,7 +193,7 @@ const rng = (seed: number) => () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
 export interface Offer { items: Item[]; price: number; full: number; tag: string }
 export function dailyOffers(): { offers: Offer[]; weekend: Offer | null } {
   const r = rng(today() * 7919 + 13), pool = ITEMS.filter(i => i.price > 0 && i.rarity !== 'pass' && !i.quest && NEED[i.rarity] <= allStars());
-  const picks: Item[] = [], wanted: Kind[] = ['skin', 'trail', Math.floor(r() * 2) ? 'crack' : 'win'];
+  const picks: Item[] = [], wanted: Kind[] = ['skin', 'trail', (['crack', 'win', 'chest'] as Kind[])[Math.floor(r() * 3)]];
   for (const k of wanted) { const c = pool.filter(i => i.kind === k && !picks.includes(i)); if (c.length) picks.push(c[Math.floor(r() * c.length)]); }
   const disc = [0.8, 0.85, 0.85];
   const offers = picks.map((i, n) => ({ items: [i], full: i.price, price: Math.round(i.price * disc[n]), tag: n === 0 ? '−20 %' : '−15 %' }));

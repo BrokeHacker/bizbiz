@@ -54,6 +54,8 @@ export class World {
   parts: Particle[] = []; texts: FloatText[] = []; proj: Proj[] = [];
   clouds: { x: number; y: number; r: number; t: number; max: number }[] = [];
   floor: { x: number; y: number; type: string; rot: number; life: number }[] = [];
+  /** Coffre caché (campagne) : on le « pique » pour l'ouvrir. Contenu gagné si la mission réussit. */
+  chest: { x: number; y: number; room: number; tier: string; t: number; opening: boolean; open: number } | null = null;
   /** Dernier dormeur qui a craqué (effets cosmétiques). */
   lastCrack: Person | null = null;
   bites = 0; cracks = 0; livesLost = 0; spotted = 0; babyMax = 0;
@@ -115,8 +117,31 @@ export class World {
   bounds = { x0: 0, y0: 0, x1: W, y1: H };
   setTarget(x: number, y: number) { const b = this.bounds; this.m.tx = clamp(x, b.x0 + 12, b.x1 - 12); this.m.ty = clamp(y, b.y0 + 100, b.y1 - 12); }
 
+  /** Place le coffre loin des dormeurs (dans la dernière pièce si le niveau en a plusieurs). */
+  placeChest(tier: string) {
+    const pl = this.plan, room = pl ? pl.rooms.length - 1 : 0, r = pl ? pl.rooms[room] : { x0: 0, y0: 0, x1: W, y1: H };
+    const cands = [[90, 850], [W - 90, 850], [90, 560], [W - 90, 560], [W / 2, 880], [W / 2, 330]].map(([x, y]) => ({ x: r.x0 + x, y: r.y0 + y }));
+    const far = (c: { x: number; y: number }) => Math.min(...this.people.map(p => dist(c.x, c.y, p.x, p.y)), 1e9);
+    let seed = [...this.L.id].reduce((a, ch) => a * 17 + ch.charCodeAt(0), 3);
+    const ok = cands.filter(c => far(c) > 190);
+    const c = ok.length ? ok[(seed >>> 0) % ok.length] : cands.sort((a, b) => far(b) - far(a))[0];
+    this.chest = { x: c.x, y: c.y, room, tier, t: 0, opening: false, open: 0 };
+  }
+  /** Ouvrir le coffre fait un peu de bruit : les dormeurs de la pièce s'agitent. */
+  private openChest() {
+    const c = this.chest!; c.open = 0.01; c.opening = false;
+    this.shake = Math.max(this.shake, 6); this.onSfx('power');
+    this.burst(c.x, c.y - 10, 26, [0xffd166, 0xfff6c8, 0xffffff], [120, 320], 0.8, [3, 6]);
+    this.float(c.x, c.y - 60, 'COFFRE OUVERT !', '#ffd166', true);
+    this.float(c.x, c.y - 30, 'Gagne la mission pour le garder', '#fff6c8');
+    for (const p of this.people) if (!p.out && p.state === 'sleep' && (!this.plan || p.room === c.room)) { p.alert += 18 * p.alertMul; if (p.alert > 30) this.say(p, 'Hein ? CRIIIC ?', 1.2); }
+  }
+
   tryBite() {
     const m = this.m; if (m.bite || m.dead > 0 || this.over) return;
+    const c = this.chest;
+    if (c && c.open <= 0 && !c.opening && dist(m.x, m.y, c.x, c.y - 6) < 60) { c.opening = true; c.t = 0; this.onSfx('click'); return; }
+    if (c?.opening) return;
     if (this.baby) { const bh = this.babyHead(); if (dist(m.x, m.y, bh.x, bh.y) < 45) { this.float(m.x, m.y - 24, 'Pas le bébé, malheureux !', '#9be7ff'); return; } }
     const s = this.findBiteSpot();
     if (s) m.bite = { p: s.p, zone: s.zone, t: 0, x: m.x, y: m.y };
@@ -726,6 +751,14 @@ export class World {
     this.updDoors();
     for (const k of ['panne', 'trompe', 'berceuse'] as const) if (this.boost[k] > 0) this.boost[k] = Math.max(0, this.boost[k] - dt);
     this.updMos(dt);
+    if (this.chest) {
+      const c = this.chest, m = this.m;
+      if (c.opening) {
+        if (m.dead > 0 || m.inv > 0 || dist(m.x, m.y, c.x, c.y - 6) > 80) { c.opening = false; this.float(c.x, c.y - 40, 'Ouverture ratée !', '#ffb3c0'); }
+        else { c.t += dt; m.vx *= 0.5; m.vy *= 0.5; if (c.t >= 1.1) this.openChest(); }
+      }
+      if (c.open > 0) c.open = Math.min(1, c.open + dt * 3);
+    }
     for (const p of this.people) this.updPerson(p, dt);
     this.updProj(dt); this.updTorch(dt); this.updBaby(dt); this.updEnv(dt);
     // Contagion lente entre voisins proches (même lit, même pièce)

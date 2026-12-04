@@ -1,0 +1,92 @@
+import Phaser from 'phaser';
+
+/* ======================================================================
+ * Coffres : un dessin par skin, et une couleur d'accent par rang
+ * (bois, argent, or, magique). Dessin vectoriel « pixel » sur un Graphics.
+ * ==================================================================== */
+export type Tier = 'bois' | 'argent' | 'or' | 'magique';
+export const TIERS_INFO: Record<Tier, { name: string; acc: number; css: string }> = {
+  bois: { name: 'Coffre en bois', acc: 0x8a8f9a, css: '#c9c4bb' },
+  argent: { name: 'Coffre d’argent', acc: 0xdfe6ee, css: '#e8f1ff' },
+  or: { name: 'Coffre d’or', acc: 0xffd166, css: '#ffd166' },
+  magique: { name: 'Coffre magique', acc: 0xb36bff, css: '#d0a6ff' },
+};
+const INK = 0x1a1530;
+
+/**
+ * Dessine un coffre centré sur (x, y). `open` : 0 fermé → 1 ouvert. `t` : temps (animations).
+ * Taille de base ~48×40 à s = 1.
+ */
+export function drawChest(g: Phaser.GameObjects.Graphics, x: number, y: number, s: number, skin: string, tier: Tier, open = 0, t = 0, alpha = 1) {
+  const acc = TIERS_INFO[tier].acc;
+  const R = (dx: number, dy: number, w: number, h: number, c: number, a = 1) => g.fillStyle(c, a * alpha).fillRect(Math.round(x + dx * s), Math.round(y + dy * s), Math.ceil(w * s), Math.ceil(h * s));
+  const E = (dx: number, dy: number, rx: number, ry: number, c: number, a = 1) => g.fillStyle(c, a * alpha).fillEllipse(x + dx * s, y + dy * s, rx * 2 * s, ry * 2 * s);
+  // ombre au sol
+  E(0, 15, 26, 6, 0x000000, 0.35);
+  if (tier === 'magique') { const pu = 0.5 + 0.5 * Math.sin(t * 4); E(0, 0, 34 + pu * 4, 30 + pu * 4, acc, 0.18); }
+  else if (tier === 'or') E(0, 0, 32, 26, acc, 0.1 + 0.06 * Math.sin(t * 3));
+  // lueur intérieure quand c'est ouvert
+  // lueur qui sort du coffre ouvert : faisceaux en éventail + rebord lumineux
+  const glow = () => {
+    if (open <= 0) return;
+    for (let i = -2; i <= 2; i++) { const a = -Math.PI / 2 + i * 0.32, L = (26 + (i % 2 ? 6 : 12)) * open; g.lineStyle(5 * s, 0xfff6c8, 0.22 * open * alpha).lineBetween(x, y - 6 * s, x + Math.cos(a) * L * s, y - 6 * s + Math.sin(a) * L * s); }
+    R(-19, -6, 38, 3, 0xfff6c8, 0.9 * open);
+  };
+  switch (skin) {
+    case 'tirelire': {
+      E(0, 2, 24, 16, INK); E(0, 2, 22, 14, 0xff9ad5); E(-4, -2, 14, 7, 0xffc2e6, 0.8);
+      R(-16, 12, 6, 6, INK); R(10, 12, 6, 6, INK); R(-15, 12, 4, 5, 0xd86aa8); R(11, 12, 4, 5, 0xd86aa8);
+      E(22, 3, 6, 6, INK); E(22, 3, 5, 5, 0xffb3dc); R(20, 1, 2, 3, INK); R(23, 1, 2, 3, INK);
+      R(12, -12, 6, 6, INK); R(13, -11, 4, 4, 0xd86aa8); R(14, -2, 3, 3, INK);
+      R(-21, 4, 42, 3, acc); // collier = rang
+      R(-6, -12, 12, 3, INK); if (open > 0) { R(-5, -12, 10, 2, 0xfff6c8, open); for (let i = 0; i < 3; i++) E(-6 + i * 6, -16 - open * (8 + i * 5), 3, 3, 0xffd166, open); }
+      break;
+    }
+    case 'pizza': {
+      R(-25, -4, 50, 20, INK); R(-23, -2, 46, 16, 0xc99a55); R(-23, 6, 46, 2, 0xa77b3e);
+      if (open > 0) { R(-25, -4 - 22 * open, 50, 6 + 2 * open, INK); R(-23, -2 - 22 * open, 46, 4 + 2 * open, 0xe8c98a); E(0, -1, 19, 6, 0xffc04d); E(0, -1, 16, 5, 0xe0532f); for (const [a, b] of [[-8, -2], [5, 0], [0, -4], [10, -3], [-4, 2]]) E(a, b, 2.5, 1.5, 0x8a1c2c); }
+      else { R(-25, -10, 50, 8, INK); R(-23, -8, 46, 6, 0xe8c98a); E(0, 4, 7, 5, acc); R(-3, 2, 6, 2, INK); }
+      break;
+    }
+    case 'pirate': {
+      R(-23, -6, 46, 22, INK); R(-21, -4, 42, 18, 0x5b3a29); R(-21, 4, 42, 1, 0x3e2619);
+      R(-17, -4, 4, 18, acc); R(13, -4, 4, 18, acc);
+      E(0, 5, 6, 5, 0xf2f2f2); R(-3, 4, 2, 2, INK); R(1, 4, 2, 2, INK); R(-3, 9, 6, 2, 0xf2f2f2);
+      if (open > 0) { glow(); E(0, -6 - 14 * open, 23, 5 + 3 * (1 - open), INK); E(0, -6 - 14 * open, 21, 3 + 3 * (1 - open), 0x3e2619); }
+      else { E(0, -6, 23, 10, INK); E(0, -6, 21, 8, 0x6e4632); R(-21, -6, 42, 2, INK); R(-17, -15, 4, 10, acc); R(13, -15, 4, 10, acc); }
+      break;
+    }
+    case 'cristal': {
+      R(-23, -6, 46, 22, INK); R(-21, -4, 42, 18, 0x7fe6ff, 0.85); R(-21, -4, 10, 18, 0xbff4ff, 0.8); R(5, -4, 6, 18, 0x4fc3f7, 0.7);
+      R(-21, 12, 42, 2, acc);
+      const tw = (k: number) => 0.5 + 0.5 * Math.sin(t * 5 + k);
+      R(-14, 0, 2, 2, 0xffffff, tw(0)); R(8, 6, 2, 2, 0xffffff, tw(2)); R(15, -2, 2, 2, 0xffffff, tw(4));
+      if (open > 0) { glow(); R(-23, -10 - 20 * open, 46, 6, INK); R(-21, -9 - 20 * open, 42, 4, 0xbff4ff, 0.9); }
+      else { R(-23, -14, 46, 9, INK); R(-21, -12, 42, 6, 0xbff4ff, 0.9); R(-21, -7, 42, 1, acc); }
+      break;
+    }
+    case 'cadeau': {
+      R(-21, -4, 42, 20, INK); R(-19, -2, 38, 16, 0xd63031); R(-3, -2, 6, 16, 0xffe066); R(-19, 4, 38, 3, acc, 0.6);
+      const ly = -4 - 26 * open;
+      R(-23, ly - 8, 46, 9, INK); R(-21, ly - 6, 42, 6, 0xe84a4b); R(-3, ly - 6, 6, 6, 0xffe066);
+      E(-7, ly - 11, 6, 4, 0xffe066); E(7, ly - 11, 6, 4, 0xffe066); E(0, ly - 10, 3, 3, 0xd9a400);
+      if (open > 0) glow();
+      break;
+    }
+    default: { // coffre classique en bois
+      if (open > 0) { const hh = 16 * open; R(-23, -6 - hh, 46, hh + 2, INK); R(-21, -4 - hh, 42, hh - 1, 0x5a3a1c); R(-17, -4 - hh, 4, hh - 1, acc); R(13, -4 - hh, 4, hh - 1, acc); }
+      R(-23, -6, 46, 22, INK); R(-21, -4, 42, 18, 0x8a5a2b); R(-21, 3, 42, 1, 0x6b4220); R(-21, 9, 42, 1, 0x6b4220);
+      R(-17, -4, 4, 18, acc); R(13, -4, 4, 18, acc);
+      if (open > 0) glow();
+      else {
+        R(-23, -16, 46, 11, INK); R(-21, -14, 42, 8, 0xa06a35); R(-21, -8, 42, 2, 0x6b4220); R(-17, -14, 4, 8, acc); R(13, -14, 4, 8, acc);
+        R(-4, -8, 8, 9, INK); R(-3, -7, 6, 7, 0xffd166); R(-1, -5, 2, 3, INK);
+      }
+    }
+  }
+  if (tier === 'magique' || tier === 'or') for (let i = 0; i < 3; i++) {
+    const k = (t * 0.7 + i / 3) % 1, a = Math.sin(k * Math.PI);
+    const sx = (-18 + i * 18) + Math.sin(t + i) * 4, sy = -14 - k * 22;
+    R(sx - 1, sy - 3, 2, 6, tier === 'or' ? 0xfff6c8 : 0xe9d5ff, a); R(sx - 3, sy - 1, 6, 2, tier === 'or' ? 0xfff6c8 : 0xe9d5ff, a);
+  }
+}
