@@ -1,0 +1,356 @@
+import Phaser from 'phaser';
+import { W, H, C, T } from '../config';
+import { Painter } from '../pixel/painter';
+import { THROW } from '../data/levels';
+import { clamp, dist, rand } from '../util';
+import { sfx } from '../audio';
+import { ImgPool, TxtPool } from './pools';
+import { bakeBackground } from './backgrounds';
+import type { World, Person } from './world';
+
+/** Zones tactiles du HUD (partagées avec la scène pour l'entrée). */
+export const BTN = { x: 512, y: 868, r: 62 };
+export const HOME = { x: W - 82, y: 118, r: 22 };
+export const MUTE = { x: W - 34, y: 118, r: 22 };
+
+const INK = 0x1a1530;
+
+/**
+ * Dessine l'état d'un World. Deux caméras : le monde (qui tremble) et le HUD (fixe).
+ * Couches (profondeur) : décor 0 · objets au sol 1 · dormeurs 2 · obscurité 3 · debout 4 · lampe 5
+ * · surimpressions 6 · icônes 7 · moustique 8 · lancers 9 · textes 10 · HUD 20+.
+ */
+export class Renderer {
+  private worldObjs: Phaser.GameObjects.GameObject[] = [];
+  private hudObjs: Phaser.GameObjects.GameObject[] = [];
+  private hudCam: Phaser.Cameras.Scene2D.Camera;
+
+  private gPeople: Painter; private gDark: Phaser.GameObjects.Graphics; private gStand: Painter;
+  private gTorch: Phaser.GameObjects.Graphics; private gOver: Painter; private gMos: Painter; private gThrow: Painter;
+  private gHud: Painter;
+  private floorImg: ImgPool; private overImg: ImgPool; private mosImg: ImgPool; private throwImg: ImgPool; private hudImg: ImgPool;
+  private overTxt: TxtPool; private fxTxt: TxtPool; private hudTxt: TxtPool;
+
+  constructor(private scene: Phaser.Scene, private w: World) {
+    const addW = (o: Phaser.GameObjects.GameObject) => { this.worldObjs.push(o); this.hudCam?.ignore(o); };
+    const addH = (o: Phaser.GameObjects.GameObject) => { this.hudObjs.push(o); scene.cameras.main.ignore(o); };
+    this.hudCam = scene.cameras.add(0, 0, W, H);
+
+    const bg = bakeBackground(scene, w).setDepth(0); addW(bg);
+    const gfx = (depth: number, add: typeof addW) => { const g = scene.add.graphics().setDepth(depth); add(g); return g; };
+    this.floorImg = new ImgPool(scene, 1, addW);
+    this.gPeople = new Painter(gfx(2, addW));
+    this.gDark = gfx(3, addW);
+    this.gStand = new Painter(gfx(4, addW));
+    this.gTorch = gfx(5, addW);
+    this.gOver = new Painter(gfx(6, addW));
+    this.overImg = new ImgPool(scene, 7, addW);
+    this.overTxt = new TxtPool(scene, 7.5, addW);
+    this.gMos = new Painter(gfx(8, addW));
+    this.mosImg = new ImgPool(scene, 8.5, addW);
+    this.gThrow = new Painter(gfx(9, addW));
+    this.throwImg = new ImgPool(scene, 9.5, addW);
+    this.fxTxt = new TxtPool(scene, 10, addW);
+    this.gHud = new Painter(gfx(20, addH));
+    this.hudImg = new ImgPool(scene, 21, addH);
+    this.hudTxt = new TxtPool(scene, 22, addH);
+  }
+
+  destroy() { this.scene.cameras.remove(this.hudCam); }
+
+  /* ================= Frame ================= */
+  draw() {
+    const w = this.w, cam = this.scene.cameras.main;
+    const s = w.shake > 0.5 ? w.shake : 0;
+    cam.setScroll(s ? Math.round(rand(-s, s)) : 0, s ? Math.round(rand(-s, s)) : 0);
+
+    for (const p of [this.floorImg, this.overImg, this.mosImg, this.throwImg, this.hudImg]) p.begin();
+    for (const p of [this.overTxt, this.fxTxt, this.hudTxt]) p.begin();
+    for (const g of [this.gPeople, this.gStand, this.gOver, this.gMos, this.gThrow, this.gHud]) g.clear();
+    this.gDark.clear(); this.gTorch.clear();
+
+    for (const f of w.floor) this.item(this.floorImg, f.type, f.x, f.y, f.rot, 30, Math.min(1, f.life / 3) * 0.9);
+    this.drawBaby();
+    for (const p of w.people) this.drawPerson(p);
+
+    const lit = w.light > 0 ? Math.min(1, w.light / 0.4) * (w.light > 2.9 ? (Math.random() < 0.5 ? 0.6 : 1) : 1) : 0;
+    this.gDark.fillStyle(C.night, 0.62 * (1 - lit)).fillRect(-40, -40, W + 80, H + 80);
+    if (lit > 0) this.gDark.fillStyle(0xffe696, 0.12 * lit).fillRect(-40, -40, W + 80, H + 80);
+
+    for (const p of w.people) if (p.pose !== 'lying') this.drawStanding(p);
+    this.drawTorch();
+    for (const p of w.people) this.drawOverPerson(p);
+    this.drawBabyOver();
+    for (const q of w.parts) { const r = Math.max(3, Math.round(q.r)); this.gOver.rect(q.x - r / 2, q.y - r / 2, r, r, q.c, q.life / q.max); }
+    this.drawMos();
+    this.drawThrows();
+    for (const t of w.texts) this.fxTxt.get(t.t, clamp(t.x, 90, W - 90), t.y, t.big ? 26 : 17, t.c, { alpha: Math.min(1, t.life / t.max * 2) });
+    if (lit > 0) {
+      this.fxTxt.get('LUMIÈRE ! Cache-toi !', 316, 160, 20, T.lamp);
+      this.overImg.get('bulb', 170, 160, 1);
+    }
+    this.drawHUD();
+
+    for (const p of [this.floorImg, this.overImg, this.mosImg, this.throwImg, this.hudImg]) p.end();
+    for (const p of [this.overTxt, this.fxTxt, this.hudTxt]) p.end();
+  }
+
+  /* ================= Objets ================= */
+  private item(pool: ImgPool, type: string, x: number, y: number, rot: number, size: number, alpha = 1) {
+    const tex = this.scene.textures.get(type).getSourceImage() as HTMLCanvasElement;
+    const k = size / Math.max(tex.width, tex.height);
+    return pool.get(type, x, y, k, rot, alpha);
+  }
+
+  /* ================= Dormeurs allongés ================= */
+  private drawPerson(p: Person) {
+    const P = this.gPeople, w = this.w, d = p.dir, g = w.geo(p);
+    if (p.pose !== 'lying') {
+      const hx0 = p.x - 88 * d, a1 = p.x + 5 * d, a2 = p.x + 118 * d;
+      P.box(Math.min(a1, a2), p.y - 40, Math.abs(a2 - a1), 80, 24, p.blanket);
+      for (const o of [-14, 6, 24]) P.line(a1 + 10 * d, p.y + o, a2 - 10 * d, p.y + o - 6, 3, 0x000000, 0.18);
+      P.circle(hx0, p.y, 22, 0x000000, 0.25);
+      return;
+    }
+    const ex0 = clamp(p.exposedT / 0.3, 0, 1), pj = p.pj || 0xe7e2f5;
+    if (ex0 > 0) {
+      const t1 = g.hx + 18 * d, t2 = p.x + 84 * d;
+      P.box(Math.min(t1, t2), p.y - 40, Math.abs(t2 - t1), 80, 18, pj);
+      const b1 = p.x - 48 * d, b2 = p.x + 60 * d;
+      P.rrect(Math.min(b1, b2), p.y - 22, Math.abs(b2 - b1), 28, 12, p.skin);
+      P.rect(p.x + 8 * d - 2, p.y - 10, 3, 3, 0x000000, 0.35);
+    }
+    const bx1 = g.hx + 22 * d + ex0 * 136 * d, bx2 = p.x + 116 * d, bl = Math.min(bx1, bx2), bw = Math.abs(bx2 - bx1);
+    const br = p.state === 'sleep' ? Math.round(Math.sin(w.t * 2 + p.x)) * 3 : 0;
+    P.box(bl, p.y - 46 - br, bw, 92 + br * 2, p.furn === 'bag' ? 36 : 14, p.blanket);
+    if (ex0 > 0) { P.line(bx1, p.y - 42, bx1 + 9 * d, p.y, 3, 0x000000, 0.22); P.line(bx1 + 9 * d, p.y, bx1, p.y + 42, 3, 0x000000, 0.22); }
+    P.rect(d > 0 ? bl + 6 : bl + bw - 18, p.y - 40, 12, 80, 0xffffff, 0.16);
+    P.rect(bl + 6, p.y + 30 - br, bw - 12, 6, 0x000000, 0.15);
+
+    const wig = p.itch > 0 ? Math.sin(w.t * 32) * 5 : 0;
+    P.line(g.ax1!, g.ay1! + wig, g.ax2!, g.ay2! - wig, 15, p.skin);
+    P.circle(g.ax2! + 4 * d, g.ay2! - wig, 9, p.skin);
+    if (p.itch > 0) for (let i = 0; i < 3; i++) P.rect(g.ax1! + (14 + i * 20) * d - 3, g.ay1! + wig * 0.5 - 5, 6, 6, 0xe0525f);
+
+    const rage = p.state === 'rage';
+    P.circle(g.e1x, g.e1y, 7, p.skin); P.circle(g.e2x, g.e2y, 7, p.skin);
+    P.circle(g.hx - 8 * d, g.hy, 26, p.hair);
+    P.circle(g.hx + 3 * d, g.hy, 22, rage ? 0xe8726a : p.skin);
+    const ex = g.hx;
+    if (p.state === 'sleep') {
+      for (const s of [-8, 8]) { P.rect(ex - 1, g.hy + s - 4, 3, 9, 0x3a2a25); P.rect(ex + 2 * d - 1, g.hy + s - 4, 3, 3, 0x3a2a25); P.rect(ex + 2 * d - 1, g.hy + s + 3, 3, 3, 0x3a2a25); }
+      P.rect(g.hx + 14 * d - 2, g.hy - 2, 5, 5, 0x9a5a50);
+    } else {
+      const m = w.m;
+      for (const s of [-8, 8]) {
+        P.circle(ex, g.hy + s, 6, 0xffffff);
+        const a = Math.atan2(m.y - (g.hy + s), m.x - ex);
+        P.rect(ex + Math.cos(a) * 2.5 - 2, g.hy + s + Math.sin(a) * 2.5 - 2, 5, 5, 0x111111);
+      }
+      if (rage || p.hand) for (const s of [-8, 8]) P.line(ex - 8 * d, g.hy + s - 6 * Math.sign(s), ex - 6 * d, g.hy + s + 5 * Math.sign(s), 3, 0x2a1a16);
+      P.ellipse(g.hx + 14 * d, g.hy, rage ? 6 : 3, rage ? 8 : 5, 0x5a2020);
+    }
+    if (p.headset > 0) {
+      const tilt = p.headset === 1 ? 8 : 0, cx = g.hx - 4 * d + tilt * d, cy = g.hy;
+      P.shape(cx - 31, cy - 31, cx + 31, cy + 31, (x, y) => { const r = Math.hypot(x - cx, y - cy); return r >= 24 && r <= 30 && (x - cx) * d <= 0; }, 0x222034);
+      for (const [ex2, ey2] of [[g.e1x, g.e1y - 2], [g.e2x, g.e2y + 2]]) { P.circle(ex2 + tilt * d, ey2, 11, 0xe53950); P.circle(ex2 + tilt * d, ey2, 5, 0x222034); }
+    }
+  }
+
+  /* ================= Dormeurs debout (vue de dessus) ================= */
+  private drawStanding(p: Person) {
+    const S = this.gStand, f = p.face || 0, rage = p.state === 'rage', cf = Math.cos(f), sf = Math.sin(f);
+    let k = 1;
+    if (p.pose === 'rising') k = 0.75 + 0.25 * Math.min(1, p.poseT / 0.45);
+    if (p.pose === 'lowering') k = 1 - 0.25 * Math.min(1, p.poseT / 0.45);
+    const L = (lx: number, ly: number): [number, number] => [p.sx + (lx * cf - ly * sf) * k, p.sy + (lx * sf + ly * cf) * k];
+    const sw = Math.sin(p.walk) * 9;
+    S.ellipse(p.sx + 5, p.sy + 8, 44 * k, 34 * k, 0x000000, 0.3);
+    for (const s of [1, -1]) { const [x, y] = L(sw * s + 2, 12 * s); S.ellipse(x, y, 11 * k, 7 * k, p.skin, 1, f); }
+    S.ellipse(p.sx, p.sy, 21 * k, 40 * k, INK, 1, f);
+    S.ellipse(p.sx, p.sy, 19 * k, 38 * k, p.pj || 0xe7e2f5, 1, f);
+    for (const s of [1, -1]) {
+      let hx = 36 - sw * s * 0.6, hy = 30 * s;
+      if (p.throwing && s === 1) { const kk = p.throwing.t / p.throwing.wind; hx = -14 - 12 * kk; hy = 34; }
+      if (p.hand && s === 1) { hx = 48; hy = 18; }
+      const [x0, y0] = L(0, 30 * s), [x1, y1] = L(hx, hy);
+      S.line(x0, y0, x1, y1, 11 * k, p.skin); S.circle(x1, y1, 7.5 * k, p.skin);
+    }
+    const [e1x, e1y] = L(0, 20), [e2x, e2y] = L(0, -20), [hx, hy] = L(-3, 0), [fx, fy] = L(9, 0);
+    S.circle(e1x, e1y, 7 * k, p.skin); S.circle(e2x, e2y, 7 * k, p.skin);
+    S.circle(hx, hy, 21 * k, p.hair);
+    S.ellipse(fx, fy, 10 * k, 15 * k, rage ? 0xe8726a : p.skin, 1, f);
+    if (p.headset > 0) for (const [x, y] of [[e1x, e1y], [e2x, e2y]]) S.circle(x, y, 9, 0xe53950);
+    this.overTxt.get(p.name, p.sx, p.sy - 50, 14, '#e8e4ff');
+  }
+
+  /* ================= Surimpressions par dormeur ================= */
+  private drawOverPerson(p: Person) {
+    const O = this.gOver, w = this.w, g = w.geo(p), d = p.dir;
+    if (p.state === 'sleep') { const z = (p.zt % 2.4) / 2.4; this.overTxt.get('z', g.hx - 20 * d + z * 18, g.hy - 34 - z * 40, 16 + Math.round(z * 10), T.ice, { alpha: 1 - z }); }
+    if (p.headset > 0 && p.state === 'sleep') { const z = ((p.zt + 1.2) % 1.8) / 1.8; this.overTxt.get('♪', g.hx + 30 * d + z * 10, g.hy + 30 - z * 30, 16, T.sky, { alpha: 1 - z }); }
+
+    if (p.pose === 'lying' && p.exposedT > 0) {
+      const z = g.zones.find(z => z.name === 'ventre');
+      if (z) {
+        const pu = 0.5 + 0.5 * Math.sin(w.t * 12), x1 = Math.min(z.x1!, z.x2!) - 6, x2 = Math.max(z.x1!, z.x2!) + 6, y1 = z.y1! - z.w!, y2 = z.y1! + z.w!;
+        const a = 0.5 + 0.5 * pu, ph = w.t * 40;
+        O.dashed(x1, y1, x2, y1, 3, 0xff788c, a, 8, ph); O.dashed(x1, y2, x2, y2, 3, 0xff788c, a, 8, ph);
+        O.dashed(x1, y1, x1, y2, 3, 0xff788c, a, 8, ph); O.dashed(x2, y1, x2, y2, 3, 0xff788c, a, 8, ph);
+        this.overTxt.get("Ventre à l'air !", p.x, p.y - 8, 15, '#ffb3c0');
+      }
+    }
+
+    const h = p.hand;
+    if (h) {
+      if (h.phase === 'wind') {
+        const k = h.t / h.wind;
+        O.circle(h.x, h.y, 46, 0xff3c50, 0.08 + 0.22 * k);
+        O.ring(h.x, h.y, 46, 3, 0xff5a6e, 0.4 + 0.6 * k, 9, w.t * 30);
+        O.ring(h.x, h.y, 46 * (1 - k) + 6, 2, 0xffc8c8, 0.7);
+        this.overImg.get('hand', h.x, h.y - 30 * (1 - k), 0.8 + 0.4 * k, 0, 0.35 + 0.4 * k);
+      } else {
+        const a = 1 - h.t / 0.35;
+        this.overImg.get('hand', h.x, h.y, 1.3, 0, a);
+        for (let i = 0; i < 8; i++) { const an = i * 0.785; O.line(h.x + Math.cos(an) * 50, h.y + Math.sin(an) * 50, h.x + Math.cos(an) * 66, h.y + Math.sin(an) * 66, 3, 0xfff3c4, a); }
+      }
+    }
+
+    // Jauges : énervement (couleur) + vigilance (jaune, seuil de réveil à 62 %)
+    const bx = p.x - 62, by = p.barBelow ? p.y + 60 : p.y - 92;
+    O.rect(bx - 3, by - 3, 130, 21, INK, 0.8);
+    const a = p.annoy / 100;
+    O.rect(bx, by, 124 * a, 9, Phaser.Display.Color.HSLToColor((110 - 110 * a) / 360, 0.8, 0.55).color);
+    O.rect(bx, by + 12, 124 * (p.alert / 100), 3, C.gold);
+    O.rect(bx + 124 * 0.62, by + 10, 3, 6, 0xffffff, 0.6);
+    const face = p.state === 'rage' ? 'face_rage' : p.state === 'awake' ? 'face_angry' : p.annoy > 50 ? 'face_uneasy' : 'face_sleep';
+    this.overImg.get(face, bx - 18, by + 7, 1);
+    const labY = p.barBelow ? by + 30 : by - 14;
+    this.overTxt.get(p.name + (p.cracked ? ' ✓' : ''), bx + 62, labY, 15, '#e8e4ff');
+    if (p.state === 'awake' && p.slaps > 0) { this.overImg.get('hand', bx + 140, by + 7, 0.45).setTint(0xff8a9a); this.overTxt.get('×' + p.slaps, bx + 152, by + 7, 17, T.rose, { ox: 0 }); }
+    if (w.L.throws.length && p.state !== 'rage' && p.nextType) {
+      const al = p.ammo > 0 ? 1 : 0.35;
+      this.item(this.overImg, p.nextType, bx - 6, labY, 0, 20, al);
+      this.overTxt.get('×' + p.ammo, bx + 8, labY, 14, '#e8e4ff', { ox: 0, alpha: al });
+    }
+    if (p.headsetBack && p.hsMax && p.headset === 0 && p.state === 'sleep') {
+      this.overImg.get('headset', bx + 142, by + 7, 0.7);
+      this.overTxt.get(Math.ceil(p.hsOffT) + 's', bx + 158, by + 7, 17, p.hsOffT < 4 ? T.rose : T.sky, { ox: 0 });
+    }
+    if (p.bubT > 0 && p.bubble) {
+      const rageB = p.state === 'rage';
+      const t = this.overTxt.get(p.bubble, 0, 0, 16, rageB ? '#ffffff' : '#1a1530', { stroke: false, alpha: Math.min(1, p.bubT * 3), ox: 0 });
+      const bw = t.width + 20, x = clamp(g.hx - bw / 2 + 20 * d, 6, W - bw - 6), y = g.hy < 300 ? g.hy + 40 : g.hy - 82;
+      t.setPosition(Math.round(x + 10), Math.round(y + 15));
+      O.box(x, y, bw, 30, 9, rageB ? C.pink : 0xfffdf5, INK, Math.min(1, p.bubT * 3));
+    }
+  }
+
+  /* ================= Bébé ================= */
+  private drawBaby() {
+    const b = this.w.baby; if (!b) return;
+    const P = this.gPeople, h = this.w.babyHead();
+    P.box(b.x - 72, b.y - 48, 144, 96, 22, 0xd8c39a); P.rrect(b.x - 62, b.y - 38, 124, 76, 16, 0xfdf6e3);
+    for (let i = -60; i <= 60; i += 15) { P.rect(b.x + i, b.y - 46, 3, 8, 0x785a32, 0.5); P.rect(b.x + i, b.y + 38, 3, 8, 0x785a32, 0.5); }
+    P.rrect(b.x - 28, b.y - 30, 84, 60, 14, 0x9ad0f5);
+    P.circle(h.x, h.y, 16, 0xf6d3bb);
+    if (b.cry || b.alert > 70) {
+      P.rect(h.x - 2, h.y - 7, 5, 5, 0x111111); P.rect(h.x - 2, h.y + 3, 5, 5, 0x111111);
+      P.ellipse(h.x + 8, h.y, b.cry ? 5 : 3, b.cry ? 6 : 3, 0x7a2a2a);
+    } else {
+      for (const s of [-5, 5]) P.rect(h.x - 1, h.y + s - 3, 3, 6, 0x5a3a30);
+      P.circle(h.x + 9, h.y, 4, 0xff9ab0);
+    }
+  }
+  private drawBabyOver() {
+    const b = this.w.baby; if (!b) return;
+    const O = this.gOver, h = this.w.babyHead();
+    if (!b.cry && b.alert < 50) { const z = (b.z % 2.4) / 2.4; this.overTxt.get('z', h.x - 14 + z * 14, h.y - 26 - z * 34, 13 + Math.round(z * 8), T.ice, { alpha: 1 - z }); }
+    if (!b.cry && dist(this.w.m.x, this.w.m.y, h.x, h.y) < 140) O.ring(h.x, h.y, 140, 3, C.sky, 0.3, 10, this.w.t * 20);
+    const bx = b.x - 60, by = b.y - 78, a = b.alert / 100;
+    O.rect(bx - 3, by - 3, 126, 16, INK, 0.8);
+    O.rect(bx, by, 120 * a, 10, a > 0.5 ? C.pink : 0x7dd3fc);
+    this.overImg.get('baby', bx - 18, by + 5, 0.9);
+    this.overTxt.get('Sommeil du bébé', b.x, by - 14, 14, T.ice);
+  }
+
+  /* ================= Lampe torche ================= */
+  private drawTorch() {
+    const t = this.w.torch; if (!t || t.on <= 0) return;
+    const p = this.w.people[t.owner], g = this.w.geo(p), G = this.gTorch, A = 0.36;
+    // Faisceau en bandes (dégradé "pixel") : plusieurs secteurs superposés
+    for (const [R, al] of [[430, 0.1], [330, 0.1], [230, 0.12], [130, 0.15]] as const) {
+      G.fillStyle(0xffeca0, al); G.slice(g.hx, g.hy, R, t.ang - A, t.ang + A, false); G.fillPath();
+    }
+    G.fillStyle(0xfff6c8, 1).fillRect(Math.round(g.hx + Math.cos(t.ang) * 20) - 6, Math.round(g.hy + Math.sin(t.ang) * 20) - 6, 12, 12);
+  }
+
+  /* ================= Moustique ================= */
+  private drawMos() {
+    const m = this.w.m, M = this.gMos;
+    if (m.dead > 0) { this.mosImg.get('splat', m.x, m.y, 1.4); return; }
+    if (m.inv > 0 && Math.floor(m.inv * 12) % 2 === 0) return;
+    M.circle(m.x, m.y, 30, 0xbee6ff, 0.08); M.circle(m.x, m.y, 20, 0xbee6ff, 0.1);
+    const up = Math.sin(m.wing) > 0 ? 'a' : 'b', bl = m.blood > 66 ? 2 : m.blood > 33 ? 1 : 0;
+    this.mosImg.get(`mosq_${up}${bl}`, m.x, m.y, 1, Math.round(m.ang / (Math.PI / 8)) * (Math.PI / 8));
+    if (m.bite) {
+      const k = m.bite.t / 0.7;
+      M.ring(m.x, m.y, 22, 5, 0xff4d6a, 1, 0, 0, Math.PI * 2 * k);
+    }
+  }
+
+  /* ================= Lancers, nuages ================= */
+  private drawThrows() {
+    const w = this.w, G = this.gThrow;
+    for (const c of w.clouds) {
+      const grow = Math.min(1, (c.max - c.t) * 4), a = Math.min(1, c.t / 0.6), R = c.r * grow;
+      G.circle(c.x, c.y, R, 0x96e6a0, 0.18 * a); G.circle(c.x, c.y, R * 0.7, 0xbeffbe, 0.2 * a); G.circle(c.x, c.y, R * 0.4, 0xbeffbe, 0.2 * a);
+      G.ring(c.x, c.y, R, 3, 0xa0ffaa, 0.5 * a, 6, w.t * 20);
+    }
+    for (const p of w.people) {
+      const th = p.throwing; if (!th) continue;
+      const g = w.geo(p), TD = THROW[th.type], k = th.t / th.wind, ang = Math.atan2(th.ay - g.hy, th.ax - g.hx);
+      G.dashed(g.hx, g.hy, g.hx + Math.cos(ang) * 900, g.hy + Math.sin(ang) * 900, 3 + Math.round(3 * k), 0xff5064, 0.3 + 0.6 * k, 12, -w.t * 60);
+      if (TD.cloud) G.ring(th.ax, th.ay, TD.cloud, 3, 0xa0ffaa, 0.3 + 0.5 * k);
+      else G.ring(th.ax, th.ay, TD.r + 4, 3, 0xff5064, 0.4 + 0.6 * k);
+      this.item(this.throwImg, th.type, g.hx - Math.cos(ang) * 12 * k, g.hy - Math.sin(ang) * 12 * k - 18, -0.6 * k * p.dir, 34);
+    }
+    for (const q of w.proj) {
+      this.item(this.throwImg, q.type, q.x - q.vx * 0.03, q.y - q.vy * 0.03, q.rot - 0.4, 34, 0.25);
+      this.item(this.throwImg, q.type, q.x, q.y, q.rot, 38);
+    }
+  }
+
+  /* ================= HUD ================= */
+  private drawHUD() {
+    const w = this.w, m = w.m, L = w.L, P = this.gHud, I = this.hudImg, X = this.hudTxt;
+    P.rect(0, 0, W, 90, 0x0c0a1c, 0.94); P.rect(0, 90, W, 3, C.border); P.rect(0, 93, W, 48, 0x0c0a1c, 0.55);
+    for (let i = 0; i < 3; i++) I.get(i < m.lives ? 'life' : 'life_off', 30 + i * 44, 27, 1);
+    I.get('drop', 22, 63, 1);
+    P.rect(39, 51, 156, 22, INK); P.rect(42, 54, 150, 16, 0x2a2244);
+    P.rect(42, 54, 150 * (m.blood / 100), 16, m.blood < 25 ? 0xff3355 : C.blood);
+    if (m.blood < 25 && Math.floor(w.t * 4) % 2) X.get("Pique quelqu'un !", 204, 62, 14, T.rose, { ox: 0 });
+    if (L.infinite) {
+      const sec = Math.floor(w.t), mm = Math.floor(sec / 60), ss = sec % 60;
+      X.get(mm + ':' + (ss < 10 ? '0' : '') + ss, 318, 32, 32, T.gold);
+      I.get('infinity', 262, 32, 1);
+      X.get('Difficulté x' + w.nightFactor().toFixed(1), 300, 68, 14, T.dim);
+    } else {
+      const mins = Math.floor(Math.min(1, w.t / w.dur) * 360), hh = Math.floor(mins / 60), mm = mins % 60;
+      X.get('0' + hh + ':' + (mm < 10 ? '0' : '') + mm, 300, 32, 34, T.gold);
+      X.get(L.name, 300, 68, 14, T.dim);
+    }
+    X.get(Math.floor(w.score).toLocaleString('fr-FR'), W - 16, 30, 28, T.white, { ox: 1 });
+    if (w.combo > 1) X.get('COMBO x' + w.combo, W - 16, 64, 16, '#ff8a5c', { ox: 1 });
+    X.get(L.objText(w), 14, 118, 16, T.gold, { ox: 0 });
+    P.box(HOME.x - 20, HOME.y - 18, 40, 36, 6, C.panel2, INK, 0.9); I.get('home', HOME.x, HOME.y, 1);
+    P.box(MUTE.x - 20, MUTE.y - 18, 40, 36, 6, C.panel2, INK, 0.9); I.get(sfx.muted ? 'speaker_off' : 'speaker', MUTE.x, MUTE.y, 1);
+
+    const can = !m.bite && !!w.findBiteSpot(), r = BTN.r + (can ? Math.round(Math.sin(w.t * 10) * 1.5) * 3 : 0);
+    P.circle(BTN.x, BTN.y + 6, r, INK, 0.6);
+    P.circle(BTN.x, BTN.y, r + 3, can ? 0xffb3c0 : 0x4a4070);
+    P.circle(BTN.x, BTN.y, r - 3, can ? C.blood : 0x3c2850, can ? 1 : 0.85);
+    I.get('drop', BTN.x, BTN.y - 14, 2);
+    X.get('PIQUER', BTN.x, BTN.y + 26, 17, T.white);
+  }
+}

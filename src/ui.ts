@@ -1,0 +1,58 @@
+import Phaser from 'phaser';
+import { FONT, C, T } from './config';
+import { Painter } from './pixel/painter';
+import { sfx } from './audio';
+import { noLig } from './util';
+
+export function text(scene: Phaser.Scene, x: number, y: number, s: string, size = 18, color = T.white, opts: Partial<Phaser.Types.GameObjects.Text.TextStyle> = {}) {
+  return scene.add.text(x, y, noLig(s), {
+    fontFamily: FONT, fontSize: `${size}px`, color, stroke: '#1a1530', strokeThickness: Math.max(3, Math.round(size / 5)),
+    align: 'center', ...opts,
+  }).setOrigin(0.5);
+}
+
+/** Panneau pixel (fond + contour), dessiné dans un Graphics dédié. */
+export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: number, fill = C.panel, border = C.border) {
+  const g = scene.add.graphics(); const p = new Painter(g);
+  p.rrect(x - 6, y - 6, w + 12, h + 12, 21, C.ink);
+  p.rrect(x - 3, y - 3, w + 6, h + 6, 18, border);
+  p.rrect(x, y, w, h, 15, fill);
+  return g;
+}
+
+export interface ButtonOpts { w?: number; h?: number; size?: number; fill?: number; color?: string; shadow?: number; icon?: string; iconScale?: number }
+
+/** Bouton pixel avec effet d'appui. */
+export function button(scene: Phaser.Scene, x: number, y: number, label: string, onClick: () => void, o: ButtonOpts = {}) {
+  const w = o.w ?? 300, h = o.h ?? 60, fill = o.fill ?? C.gold, shadow = o.shadow ?? 0xc99a2e;
+  const c = scene.add.container(x, y);
+  const g = scene.add.graphics(); const p = new Painter(g);
+  const draw = (pressed: boolean) => {
+    g.clear(); const dy = pressed ? 6 : 0;
+    p.rrect(-w / 2 - 3, -h / 2 - 3 + dy, w + 6, h + 6 + (pressed ? 0 : 6), 15, C.ink);
+    if (!pressed) p.rrect(-w / 2, -h / 2 + 6, w, h, 12, shadow);
+    p.rrect(-w / 2, -h / 2 + dy, w, h, 12, fill);
+    t.y = dy; if (icon) icon.y = dy;
+  };
+  const t = text(scene, 0, 0, label, o.size ?? 22, o.color ?? '#1a1530', { stroke: undefined, strokeThickness: 0, fontStyle: 'bold' });
+  let icon: Phaser.GameObjects.Image | null = null;
+  if (o.icon) { icon = scene.add.image(0, 0, o.icon).setScale(o.iconScale ?? 1); icon.x = -t.width / 2 - icon.displayWidth / 2 - 6; t.x = icon.displayWidth / 2 + 3; }
+  c.add([g, t]); if (icon) c.add(icon);
+  draw(false);
+  c.setSize(w, h + 6).setInteractive({ useHandCursor: true });
+  c.on('pointerdown', () => { draw(true); });
+  c.on('pointerout', () => draw(false));
+  c.on('pointerup', () => { draw(false); sfx.unlock(); sfx.play('click'); onClick(); });
+  return c;
+}
+
+/** Fond étoilé commun aux écrans de menu. */
+export function starfield(scene: Phaser.Scene) {
+  const g = scene.add.graphics(); const p = new Painter(g);
+  p.rect(0, 0, 600, 960, 0x0b0d1a);
+  for (let i = 0; i < 70; i++) {
+    const x = (i * 137) % 600, y = (i * 211) % 960, c = i % 5 === 0 ? 0xffd166 : 0x3a3466;
+    p.rect(x, y, 3, 3, c);
+  }
+  return g;
+}

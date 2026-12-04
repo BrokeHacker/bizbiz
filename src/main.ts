@@ -1,0 +1,36 @@
+import Phaser from 'phaser';
+import '@fontsource/pixelify-sans/400.css';
+import '@fontsource/pixelify-sans/700.css';
+import { W, H } from './config';
+import { makeTextures } from './pixel/sprites';
+import { MenuScene } from './scenes/MenuScene';
+import { BriefScene } from './scenes/BriefScene';
+import { GameScene } from './scenes/GameScene';
+import { EndScene } from './scenes/EndScene';
+
+class BootScene extends Phaser.Scene {
+  constructor() { super('Boot'); }
+  create() {
+    makeTextures(this);
+    document.getElementById('loading')?.remove();
+    this.scene.start('Menu');
+  }
+}
+
+async function start() {
+  // La police pixel doit être prête avant que Phaser ne dessine du texte.
+  try { await Promise.all([document.fonts.load('400 20px "Pixelify Sans"'), document.fonts.load('700 20px "Pixelify Sans"')]); } catch { /* police de secours */ }
+  const game = new Phaser.Game({
+    type: Phaser.AUTO,
+    parent: 'game',
+    width: W, height: H,
+    backgroundColor: '#0b0d1a',
+    pixelArt: true,
+    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+    input: { activePointers: 3 },
+    scene: [BootScene, MenuScene, BriefScene, GameScene, EndScene],
+  });
+  (window as any).__game = game; // pratique pour déboguer depuis la console
+}
+
+start();

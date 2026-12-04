@@ -1,0 +1,61 @@
+import Phaser from 'phaser';
+import { W, C, T } from '../config';
+import { LEVELS, INFINITE, unlocked, type Level } from '../data/levels';
+import { save } from '../save';
+import { sfx } from '../audio';
+import { Painter } from '../pixel/painter';
+import { text, starfield } from '../ui';
+
+export class MenuScene extends Phaser.Scene {
+  constructor() { super('Menu'); }
+
+  create() {
+    sfx.buzz(0);
+    starfield(this);
+
+    const mos = this.add.image(W / 2, 120, 'mosq_a2').setScale(4);
+    this.tweens.add({ targets: mos, y: 104, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    let f = 0;
+    this.time.addEvent({ delay: 70, loop: true, callback: () => { f++; mos.setTexture(f % 2 ? 'mosq_b2' : 'mosq_a2'); mos.x = W / 2 + Math.sin(f * 0.3) * 18; } });
+
+    text(this, W / 2, 210, 'BIZZBIZZ', 72, T.gold, { fontStyle: 'bold' });
+    text(this, W / 2, 266, 'Tu es un moustique. Ils veulent dormir.', 19, T.dim);
+
+    LEVELS.forEach((L, i) => {
+      const ok = unlocked(i, save.stars);
+      this.card(330 + i * 122, L, `Nuit ${i + 1} · ${L.name}`, ok ? L.pitch : 'Réussis la nuit précédente', ok, ok ? save.stars[L.id] || 0 : -1);
+    });
+    this.card(330 + 3 * 122 + 14, INFINITE, INFINITE.name, INFINITE.pitch, true, -1, true);
+
+    text(this, W / 2, 870, 'Glisse pour voler · PIQUER (ou Espace) pour piquer', 15, T.dim);
+    text(this, W / 2, 896, 'Fais craquer les dormeurs, évite les claques.', 15, T.dim);
+
+    const mute = this.add.image(W - 36, 36, sfx.muted ? 'speaker_off' : 'speaker').setScale(1.2).setInteractive({ useHandCursor: true });
+    mute.on('pointerup', () => { sfx.unlock(); sfx.toggleMute(); mute.setTexture(sfx.muted ? 'speaker_off' : 'speaker'); });
+  }
+
+  private card(y: number, L: Level, title: string, sub: string, ok: boolean, stars: number, inf = false) {
+    const x = 40, w = W - 80, h = 104;
+    const g = this.add.graphics(); const p = new Painter(g);
+    const draw = (hover: boolean) => {
+      g.clear();
+      p.rrect(x - 3, y - 3, w + 6, h + 12, 15, C.ink);
+      p.rrect(x, y, w, h + 6, 12, inf ? 0x5a4a1a : 0x0e0c20);
+      p.rrect(x, y, w, h, 12, !ok ? 0x141226 : hover ? (inf ? 0x3b3216 : C.panel2) : (inf ? 0x2a2412 : C.panel));
+      p.rrect(x + 3, y + 3, w - 6, 3, 2, 0xffffff, ok ? 0.08 : 0.03);
+    };
+    draw(false);
+    this.add.image(x + 52, y + h / 2, ok ? L.icon : 'lock').setScale(ok ? 1.6 : 1.4).setAlpha(ok ? 1 : 0.7);
+    text(this, x + 100, y + 34, title, 22, ok ? T.white : '#6b6596', { align: 'left' }).setOrigin(0, 0.5);
+    text(this, x + 100, y + 68, sub, 15, ok ? T.dim : '#55507a', { align: 'left', wordWrap: { width: w - 220 } }).setOrigin(0, 0.5);
+    if (stars >= 0) for (let i = 0; i < 3; i++) this.add.image(x + w - 92 + i * 32, y + h / 2, i < stars ? 'star' : 'star_off').setScale(0.9);
+    if (inf && save.best) {
+      text(this, x + w - 20, y + 34, 'Record', 14, T.dim).setOrigin(1, 0.5);
+      text(this, x + w - 20, y + 62, save.best.toLocaleString('fr-FR'), 22, T.gold).setOrigin(1, 0.5);
+    }
+    if (!ok) return;
+    const zone = this.add.zone(x, y, w, h).setOrigin(0).setInteractive({ useHandCursor: true });
+    zone.on('pointerover', () => draw(true)); zone.on('pointerout', () => draw(false));
+    zone.on('pointerup', () => { sfx.unlock(); sfx.play('click'); this.scene.start('Brief', { id: L.id }); });
+  }
+}

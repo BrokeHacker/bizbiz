@@ -1,0 +1,380 @@
+import { W, H } from '../config';
+import { THROW, LINES, type Level, type PersonDef } from '../data/levels';
+import { rand, clamp, dist, pick, segDist, angDiff } from '../util';
+
+/**
+ * Simulation pure du jeu : aucune dépendance au rendu.
+ * La scène appelle update(dt), lit l'état et dessine. Les sons passent par `onSfx`.
+ */
+
+export type Pose = 'lying' | 'rising' | 'standing' | 'returning' | 'lowering';
+export type PState = 'sleep' | 'awake' | 'rage';
+
+export interface Zone { c?: boolean; x?: number; y?: number; r?: number; x1?: number; y1?: number; x2?: number; y2?: number; w?: number; name: string }
+export interface Geo { standing?: boolean; hx: number; hy: number; e1x: number; e1y: number; e2x: number; e2y: number; ax1?: number; ay1?: number; ax2?: number; ay2?: number; zones: Zone[] }
+
+export interface Person extends PersonDef {
+  annoy: number; alert: number; state: PState; st: number; itch: number;
+  hand: { x: number; y: number; t: number; wind: number; phase: 'wind' | 'slap' } | null;
+  lvl: number; bubble: string; bubT: number; zt: number;
+  slaps: number; pause: number; wantThrow: boolean; cracked: number;
+  headset: number; hsMax: number; headsetBack: number; hsOffT: number; hsHint: number; alertMul: number;
+  ammo: number; nextType: string | null;
+  throwing: { t: number; type: string; wind: number; ax: number; ay: number } | null;
+  pose: Pose; poseT: number; sx: number; sy: number; upT: number; face: number; walk: number; exposedT: number;
+}
+
+export interface FloatText { x: number; y: number; t: string; c: string; big: boolean; life: number; max: number; id: number }
+export interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; c: number; r: number }
+export interface Proj { x: number; y: number; vx: number; vy: number; type: string; rot: number; spin: number; trav: number; range: number; owner: Person; done?: boolean; drop?: boolean }
+
+const ZONES: Record<string, { pts: number; an: number; al: number; bl: number; label?: string }> = {
+  visage: { pts: 200, an: 18, al: 55, bl: 25 },
+  bras: { pts: 120, an: 12, al: 35, bl: 32 },
+  ventre: { pts: 280, an: 22, al: 40, bl: 40, label: 'VENTRE ! ' },
+  'crâne': { pts: 220, an: 16, al: 50, bl: 28, label: 'CRÂNE ! ' },
+};
+
+let textId = 0;
+
+export class World {
+  L: Level; t = 0; dur: number; score = 0; combo = 1; comboT = 0; light = 0; shake = 0;
+  over = false; result: string | null = null; endT = 0; pending: string | null = null; winT = -1;
+  parts: Particle[] = []; texts: FloatText[] = []; proj: Proj[] = [];
+  clouds: { x: number; y: number; r: number; t: number; max: number }[] = [];
+  floor: { x: number; y: number; type: string; rot: number; life: number }[] = [];
+  bites = 0; cracks = 0; livesLost = 0; spotted = 0; babyMax = 0;
+  buzzVol = 0; buzzFreq = 520;
+  m = { x: 470, y: 700, vx: 0, vy: 0, tx: 470, ty: 700, lives: 3, blood: 70, bite: null as null | { p: Person; zone: string; t: number; x: number; y: number }, inv: 0, wing: 0, dead: 0, ang: 0 };
+  people: Person[];
+  torch: { owner: number; cd: number; on: number; ang: number; base: number; spotCd: number } | null;
+  baby: { x: number; y: number; alert: number; cry: boolean; z: number } | null;
+  onSfx: (name: string) => void = () => {};
+
+  constructor(L: Level) {
+    this.L = L; this.dur = L.dur;
+    this.people = L.people.map(d => ({
+      pose: 'lying', poseT: 0, sx: 0, sy: 0, upT: 0, face: 0, walk: 0, exposedT: 0,
+      ammo: L.ammo || 0, throwing: null, nextType: L.throws.length ? pick(L.throws) : null, wantThrow: false,
+      annoy: 0, alert: 0, state: 'sleep', st: 0, itch: 0, hand: null, lvl: 1, bubble: '', bubT: 0, zt: Math.random() * 3,
+      slaps: 0, pause: 0.25, cracked: 0, headsetBack: 0, hsOffT: 0, alertMul: 1, hsHint: 0,
+      ...d, headset: d.headset || 0, hsMax: d.headset || 0,
+    } as Person));
+    this.torch = L.torch !== undefined ? { owner: L.torch, cd: rand(5, 7), on: 0, ang: 0, base: 0, spotCd: 0 } : null;
+    this.baby = L.baby ? { x: L.baby.x, y: L.baby.y, alert: 0, cry: false, z: 0 } : null;
+  }
+
+  /* ---------- Entrées ---------- */
+  setTarget(x: number, y: number) { this.m.tx = clamp(x, 12, W - 12); this.m.ty = clamp(y, 100, H - 12); }
+
+  tryBite() {
+    const m = this.m; if (m.bite || m.dead > 0 || this.over) return;
+    if (this.baby) { const bh = this.babyHead(); if (dist(m.x, m.y, bh.x, bh.y) < 45) { this.float(m.x, m.y - 24, 'Pas le bébé, malheureux !', '#9be7ff'); return; } }
+    const s = this.findBiteSpot();
+    if (s) m.bite = { p: s.p, zone: s.zone, t: 0, x: m.x, y: m.y };
+    else { this.float(m.x, m.y - 24, 'Rien à piquer ici', '#9ab3c9'); this.onSfx('miss'); }
+  }
+
+  /* ---------- Géométrie ---------- */
+  babyHead() { const b = this.baby!; return { x: b.x - 40, y: b.y }; }
+
+  geo(p: Person): Geo {
+    const d = p.dir;
+    if (p.pose !== 'lying') {
+      const sx = p.sx, sy = p.sy, f = p.face || 0, cf = Math.cos(f), sf = Math.sin(f), px = -sf, py = cf;
+      const g: Geo = { standing: true, hx: sx, hy: sy, e1x: sx + px * 20, e1y: sy + py * 20, e2x: sx - px * 20, e2y: sy - py * 20, zones: [{ c: true, x: sx, y: sy, r: 22, name: 'crâne' }] };
+      for (const s of [1, -1]) { const shx = sx + px * 30 * s, shy = sy + py * 30 * s; g.zones.push({ x1: shx, y1: shy, x2: shx + cf * 36, y2: shy + sf * 36, w: 17, name: 'bras' }); }
+      return g;
+    }
+    const hx = p.x - 88 * d, hy = p.y;
+    const g: Geo = { hx, hy, e1x: hx, e1y: hy - 25, e2x: hx, e2y: hy + 25, ax1: p.x - 30 * d, ay1: p.y + 28, ax2: p.x + 40 * d, ay2: p.y + 30, zones: [] };
+    g.zones = [{ c: true, x: hx, y: hy, r: 30, name: 'visage' }, { x1: g.ax1, y1: g.ay1, x2: g.ax2, y2: g.ay2, w: 19, name: 'bras' }];
+    if (p.exposedT > 0) g.zones.push({ x1: p.x - 50 * d, y1: p.y - 8, x2: p.x + 62 * d, y2: p.y - 8, w: 24, name: 'ventre' });
+    return g;
+  }
+
+  bodyPos(p: Person) { return p.pose === 'lying' ? { x: p.x, y: p.y } : { x: p.sx, y: p.sy }; }
+  upSpot(p: Person) { const s = p.upSide || (p.y < 480 ? -1 : 1); return { x: clamp(p.x + 30 * p.dir, 50, W - 50), y: clamp(p.y + 92 * s, 180, H - 40) }; }
+
+  findBiteSpot() {
+    const m = this.m; if (m.dead > 0) return null;
+    for (const p of this.people) {
+      if (p.state === 'rage') continue;
+      for (const z of this.geo(p).zones) {
+        if (z.c ? dist(m.x, m.y, z.x!, z.y!) < z.r! : segDist(m.x, m.y, z.x1!, z.y1!, z.x2!, z.y2!) < z.w!) return { p, zone: z.name };
+      }
+    }
+    return null;
+  }
+
+  nightFactor() { return this.L.infinite ? 1 + Math.min(this.t / 150, 3) * 0.6 : 1 + this.t / this.dur * 0.6; }
+
+  /* ---------- Utilitaires ---------- */
+  say(p: Person, t: string, d = 1.7) { p.bubble = t; p.bubT = d; }
+  float(x: number, y: number, t: string, c: string, big = false) { this.texts.push({ x, y, t, c, big, life: big ? 1.6 : 1.1, max: big ? 1.6 : 1.1, id: ++textId }); }
+  burst(x: number, y: number, n: number, c: number[], spd: [number, number], life: number, r: [number, number], ring = 0) {
+    for (let i = 0; i < n; i++) { const a = rand(0, 6.28), s = rand(spd[0], spd[1]); this.parts.push({ x: x + Math.cos(a) * ring, y: y + Math.sin(a) * ring, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life, max: life, c: c[i % c.length], r: rand(r[0], r[1]) }); }
+  }
+
+  rollSlaps(p: Person, aOverride?: number) {
+    const a = aOverride !== undefined ? aOverride : p.annoy / 100;
+    if (Math.random() < 0.3 * (1 - a)) return 0;
+    const pr = 0.15 + 0.7 * a; let n = 1;
+    for (let i = 0; i < 5; i++) if (Math.random() < pr) n++;
+    return Math.min(7, n + Math.floor((p.lvl - 1) / 2));
+  }
+  resetAtk(p: Person, a: number, b: number) { p.st = 0; p.pause = rand(a, b); p.wantThrow = Math.random() < 0.3; }
+  canThrow(p: Person) { return this.L.throws.length > 0 && p.ammo > 0; }
+
+  /* ---------- Piqûres ---------- */
+  finishBite(b: NonNullable<World['m']['bite']>) {
+    const p = b.p, m = this.m, Z = ZONES[b.zone] || ZONES.bras;
+    m.blood = Math.min(100, m.blood + Z.bl);
+    const pts = Z.pts * this.combo; this.score += pts; this.bites++;
+    const hs = p.headset > 0;
+    p.annoy = Math.min(100, p.annoy + Z.an * (hs ? 0.4 : 1)); p.alert += Z.al * p.alertMul; p.itch = hs ? 2 : 7;
+    this.onSfx('bite');
+    this.float(b.x, b.y - 24, (Z.label || '') + '+' + pts, '#ff8a9a', b.zone === 'ventre');
+    if (hs) {
+      p.headset--;
+      this.float(p.x, p.y - 70, p.headset > 0 ? 'Le casque glisse…' : 'CASQUE TOMBÉ !', '#9be7ff', p.headset === 0);
+      if (p.headset === 0) p.hsOffT = p.headsetBack;
+    }
+    if (p.state === 'awake' && Math.random() < 0.3 + 0.6 * p.annoy / 100) { p.slaps = Math.min(7, p.slaps + 1); this.float(p.x + 70, p.y - 60, '+1 claque', '#ff8a9a'); }
+    this.burst(b.x, b.y, 7, [0xd0142f], [30, 90], 0.6, [2, 3]);
+  }
+
+  /* ---------- Lancers ---------- */
+  startThrow(p: Person) {
+    const T = THROW[p.nextType!];
+    p.throwing = { t: 0, type: p.nextType!, wind: T.wind * Math.max(0.7, 1 - (p.lvl - 1) * 0.06), ax: this.m.x, ay: this.m.y };
+    if (p.pose === 'lying') p.exposedT = p.throwing.wind + 3.5;
+    this.say(p, pick(LINES.throw), 1.2);
+  }
+  updThrow(p: Person, dt: number) {
+    const th = p.throwing!, m = this.m; th.t += dt;
+    const f = Math.min(1, dt * 3.2); th.ax += (m.x - th.ax) * f; th.ay += (m.y - th.ay) * f;
+    if (th.t < th.wind) return;
+    const g = this.geo(p), T = THROW[th.type];
+    const tx = th.ax + m.vx * 0.15, ty = th.ay + m.vy * 0.15;
+    let dx = tx - g.hx, dy = ty - g.hy; const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+    this.proj.push({ x: g.hx + dx * 20, y: g.hy + dy * 20, vx: dx * T.speed, vy: dy * T.speed, type: th.type, rot: 0, spin: rand(8, 14) * (Math.random() < 0.5 ? -1 : 1), trav: 0, range: T.cloud ? len : len + 220, owner: p });
+    this.onSfx('throw'); p.ammo--; p.slaps--; p.throwing = null; p.nextType = pick(this.L.throws); this.resetAtk(p, 0.7, 1.4);
+  }
+  updProj(dt: number) {
+    const m = this.m;
+    for (const q of this.proj) {
+      const T = THROW[q.type];
+      q.x += q.vx * dt; q.y += q.vy * dt; q.rot += q.spin * dt; q.trav += Math.hypot(q.vx, q.vy) * dt;
+      if (m.dead <= 0 && m.inv <= 0 && dist(q.x, q.y, m.x, m.y) < T.r) { this.say(q.owner, pick(LINES.hit)); this.loseLife(T.hit); q.done = true; q.drop = !T.cloud; }
+      else if (q.trav >= q.range) { q.done = true; if (T.cloud) { this.clouds.push({ x: q.x, y: q.y, r: T.cloud, t: T.cloudT!, max: T.cloudT! }); this.onSfx('spray'); } else q.drop = true; }
+      else if (q.x < -60 || q.x > W + 60 || q.y < 40 || q.y > H + 60) q.done = true;
+      if (q.done && q.drop) {
+        this.floor.push({ x: clamp(q.x, 20, W - 20), y: clamp(q.y, 160, H - 20), type: q.type, rot: q.rot, life: 30 });
+        this.onSfx('thud');
+        if (this.baby && !this.baby.cry && dist(q.x, q.y, this.baby.x, this.baby.y) < 190) { this.baby.alert += 25; this.float(this.baby.x, this.baby.y - 70, 'Le bébé bouge…', '#9be7ff'); }
+      }
+    }
+    this.proj = this.proj.filter(q => !q.done);
+    for (const c of this.clouds) {
+      c.t -= dt; const grow = Math.min(1, (c.max - c.t) * 4);
+      if (m.dead <= 0 && m.inv <= 0 && dist(m.x, m.y, c.x, c.y) < c.r * grow) this.loseLife('ASPHYXIÉ !');
+    }
+    this.clouds = this.clouds.filter(c => c.t > 0);
+    for (const f of this.floor) f.life -= dt;
+    this.floor = this.floor.filter(f => f.life > 0);
+  }
+
+  /* ---------- Se lever / marcher ---------- */
+  getUp(p: Person) {
+    p.pose = 'rising'; p.poseT = 0; const s = this.upSpot(p); p.sx = s.x; p.sy = s.y; p.upT = 0; p.exposedT = 0;
+    this.say(p, pick(LINES.getUp), 1.4); this.onSfx('wake');
+  }
+  updPose(p: Person, dt: number) {
+    const m = this.m;
+    if (p.pose === 'rising') { p.poseT += dt; p.face = Math.atan2(m.y - p.sy, m.x - p.sx); if (p.poseT >= 0.45) { p.pose = 'standing'; p.upT = 0; } return; }
+    if (p.pose === 'lowering') { p.poseT += dt; if (p.poseT >= 0.45) { p.pose = 'lying'; p.exposedT = 0; } return; }
+    if (p.pose !== 'standing' && p.pose !== 'returning') return;
+    p.upT += dt;
+    let gx: number, gy: number, spd = 105 + p.lvl * 12;
+    if (p.pose === 'returning') { const s = this.upSpot(p); gx = s.x; gy = s.y; spd = 160; }
+    else {
+      if (p.state !== 'rage') p.face = Math.atan2(m.y - p.sy, m.x - p.sx);
+      if (p.upT > 9 && p.state !== 'rage') { p.pose = 'returning'; this.say(p, 'Bon, je retourne me coucher.'); return; }
+      if (p.state === 'rage' || p.hand || p.throwing || m.dead > 0) return;
+      const d = dist(m.x, m.y, p.sx, p.sy); if (d < 115) return;
+      gx = m.x + (p.sx - m.x) / d * 105; gy = m.y + (p.sy - m.y) / d * 105;
+    }
+    const dx = gx - p.sx, dy = gy - p.sy, L = Math.hypot(dx, dy);
+    if (L > 3) {
+      const st = Math.min(L, spd * dt); p.sx += dx / L * st; p.sy += dy / L * st; p.walk += dt * 11;
+      if (p.pose === 'returning') p.face = Math.atan2(dy, dx);
+      if (this.baby && !this.baby.cry && dist(p.sx, p.sy, this.baby.x, this.baby.y) < 160) {
+        this.baby.alert += 14 * dt;
+        if (Math.random() < dt * 0.8) this.float(this.baby.x, this.baby.y - 70, 'Chut, les pas…', '#9be7ff');
+      }
+    }
+    p.sx = clamp(p.sx, 40, W - 40); p.sy = clamp(p.sy, 175, H - 30);
+    if (p.pose === 'returning' && L < 6) { p.pose = 'lowering'; p.poseT = 0; }
+  }
+
+  /* ---------- Craquage / vies ---------- */
+  crack(p: Person) {
+    p.state = 'rage'; p.st = 0; p.hand = null; p.throwing = null; p.lvl++; p.cracked++; this.cracks++;
+    this.say(p, pick(this.L.noLight ? LINES.rageWhisper : LINES.rage), 2.6);
+    const pts = 1000 * this.combo; this.score += pts; this.float(p.x, p.y - 95, 'CRAQUAGE ! +' + pts, '#ff5d73', true);
+    if (p.hsMax && p.headsetBack) { p.headset = p.hsMax; this.float(p.x, p.y + 80, 'Il remet son casque !', '#9be7ff'); }
+    this.combo = Math.min(this.combo + 1, 5); this.comboT = 14; this.shake = 12; this.onSfx('rage');
+    if (!this.L.noLight) this.light = 3.2;
+    if (this.baby) { this.baby.alert += 22; this.float(this.baby.x, this.baby.y - 70, 'Chuuut !', '#9be7ff'); }
+    if (this.m.bite && this.m.bite.p === p) this.m.bite = null;
+  }
+  loseLife(txt: string) {
+    const m = this.m; m.lives--; this.livesLost++; m.inv = 2; m.bite = null; this.shake = 16; this.onSfx('hit');
+    this.burst(m.x, m.y, 16, [0x3a2a20, 0xc0102a, 0x3a2a20], [60, 240], 0.7, [2, 4]);
+    this.float(m.x, m.y - 30, txt, '#ff5d73', true);
+    this.combo = 1; this.comboT = 0;
+    if (m.lives <= 0) { m.dead = 1; m.vx = 0; m.vy = 0; if (!this.pending) { this.pending = 'splat'; this.endT = 1.1; } }
+    else { m.vx = rand(-300, 300); m.vy = -260; }
+  }
+
+  /* ---------- Mises à jour ---------- */
+  updMos(dt: number) {
+    const m = this.m; m.wing += dt * 70; if (m.inv > 0) m.inv -= dt;
+    if (m.dead > 0) { m.vy += 900 * dt; m.y = Math.min(H - 24, m.y + m.vy * dt); return; }
+    if (m.bite) {
+      const b = m.bite; b.t += dt; const k = Math.min(1, dt * 20); m.x += (b.x - m.x) * k; m.y += (b.y - m.y) * k; m.vx = 0; m.vy = 0;
+      if (b.t >= 0.7) { this.finishBite(b); m.bite = null; }
+      return;
+    }
+    const ax = (m.tx - m.x) * 28 - m.vx * 7.5, ay = (m.ty - m.y) * 28 - m.vy * 7.5;
+    m.vx += ax * dt; m.vy += ay * dt;
+    const wt = this.t * 7; m.vx += Math.sin(wt * 1.3) * 380 * dt; m.vy += Math.cos(wt * 1.7) * 380 * dt;
+    const sp = Math.hypot(m.vx, m.vy), MAX = 470; if (sp > MAX) { m.vx *= MAX / sp; m.vy *= MAX / sp; }
+    m.x = clamp(m.x + m.vx * dt, 8, W - 8); m.y = clamp(m.y + m.vy * dt, 98, H - 8);
+    if (sp > 40) { let da = Math.atan2(m.vy, m.vx) - m.ang; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283; m.ang += da * Math.min(1, dt * 10); }
+    m.blood -= 2.3 * dt; if (m.blood <= 0) { m.blood = 55; this.loseLife('ÉPUISÉ !'); }
+  }
+
+  updPerson(p: Person, dt: number) {
+    const m = this.m, g = this.geo(p), lv = p.lvl, night = this.nightFactor();
+    p.bubT -= dt; p.zt += dt; if (p.hsHint > 0) p.hsHint -= dt; if (p.exposedT > 0) p.exposedT -= dt;
+    let stim = false;
+    this.updPose(p, dt);
+    if (p.state !== 'rage' && m.dead <= 0) {
+      const d = Math.min(dist(m.x, m.y, g.e1x, g.e1y), dist(m.x, m.y, g.e2x, g.e2y)), R = 85;
+      if (d < R) {
+        if (p.headset > 0) { if (p.hsHint <= 0) { this.float(g.hx, g.hy - 50, 'Il entend rien… (casque)', '#9be7ff'); p.hsHint = 2.5; } }
+        else { const k = 1 - d / R, wake = p.state === 'awake' ? 1.5 : 1; p.annoy += k * 22 * wake * dt; p.alert += k * (40 + lv * 8) * night * p.alertMul * dt; stim = true; this.score += k * 60 * dt * this.combo; }
+      }
+    }
+    if (p.itch > 0) { p.itch -= dt; p.annoy += 3.5 * dt; }
+    if (p.headsetBack && p.hsMax && p.headset === 0 && p.state === 'sleep') {
+      p.hsOffT -= dt;
+      if (p.hsOffT <= 0) { p.headset = p.hsMax; this.say(p, '*remet son casque*'); this.float(p.x, p.y - 70, 'Casque remis !', '#9be7ff'); }
+    }
+    if (this.light > 0 && p.state !== 'rage') { p.alert += 45 * dt; stim = true; }
+    if (!stim) { p.alert -= (p.state === 'sleep' ? 9 : 6) * dt; if (p.itch <= 0) p.annoy -= 1 * dt; }
+    p.alert = clamp(p.alert, 0, 100); p.annoy = clamp(p.annoy, 0, 100);
+    if (p.annoy >= 100 && p.state !== 'rage') { this.crack(p); return; }
+
+    if (p.state === 'sleep') {
+      if (p.alert >= 62) { p.state = 'awake'; p.slaps = this.rollSlaps(p); this.resetAtk(p, 0.2, 0.6); this.say(p, p.slaps ? pick(LINES.wake) : '…bof, flemme.'); this.onSfx('wake'); }
+      else if (p.alert > 30 && p.bubT <= 0 && Math.random() < dt * 0.6) this.say(p, pick(LINES.grumble));
+    } else if (p.state === 'awake') {
+      p.st += dt;
+      const busy = p.pose === 'rising' || p.pose === 'lowering' || p.pose === 'returning', standing = p.pose === 'standing';
+      if (p.throwing) this.updThrow(p, dt);
+      else if (!p.hand) {
+        if (!busy) {
+          const bp = this.bodyPos(p), reach = this.light > 0 ? 520 : (standing ? 200 : 285), d = dist(m.x, m.y, bp.x, bp.y), ready = m.dead <= 0 && p.st > p.pause;
+          if (p.slaps <= 0) {
+            if (standing) p.pose = 'returning';
+            else if (p.st > 0.8) { p.state = 'sleep'; p.alert = Math.min(p.alert, 42); this.say(p, pick(LINES.backToBed)); }
+          }
+          else if (ready && this.canThrow(p) && (d > reach || p.wantThrow)) { if (!standing && Math.random() < 0.35) this.getUp(p); else this.startThrow(p); }
+          else if (ready && d < reach) p.hand = { x: g.hx + (standing ? Math.cos(p.face) * 40 : 40 * p.dir), y: g.hy + (standing ? Math.sin(p.face) * 40 : 0), t: 0, wind: Math.max(0.42, 1.0 - lv * 0.1), phase: 'wind' };
+          else if (ready && !standing && d > reach && Math.random() < dt * 0.35) this.getUp(p);
+          else if (standing && p.alert < 30) p.pose = 'returning';
+          else if (!standing && p.alert < 40) { p.state = 'sleep'; this.say(p, '…zzz'); }
+        }
+      } else {
+        const h = p.hand; h.t += dt;
+        if (h.phase === 'wind') {
+          const f = Math.min(1, dt * (2.3 + lv * 0.5)); h.x += (m.x - h.x) * f; h.y += (m.y - h.y) * f;
+          if (h.t >= h.wind) {
+            h.phase = 'slap'; h.t = 0; this.onSfx('slap'); this.shake = Math.max(this.shake, 6);
+            this.burst(h.x, h.y, 10, [0xfff0c8], [80, 200], 0.35, [2, 2], 30);
+            if (this.baby && dist(h.x, h.y, this.baby.x, this.baby.y) < 180) { this.baby.alert += 30; this.float(this.baby.x, this.baby.y - 70, 'Le bébé bouge…', '#9be7ff'); }
+            if (m.inv <= 0 && m.dead <= 0 && dist(m.x, m.y, h.x, h.y) < 46) { this.say(p, pick(LINES.hit)); this.loseLife('SPLAT !'); }
+            else this.say(p, pick(LINES.miss), 1.2);
+          }
+        } else if (h.t > 0.35) { p.hand = null; p.slaps--; p.alert = Math.max(45, p.alert - 10); this.resetAtk(p, 0.15, 0.9); }
+      }
+    } else if (p.state === 'rage') {
+      p.st += dt; p.annoy = 100;
+      if (p.st > 2.6) { p.state = 'awake'; p.st = 0; p.alert = 55; p.annoy = 0; p.hand = null; p.slaps = Math.max(1, this.rollSlaps(p, 1)); this.resetAtk(p, 0.3, 0.3); p.ammo = Math.max(p.ammo, this.L.ammo || 0); }
+    }
+  }
+
+  updTorch(dt: number) {
+    const t = this.torch; if (!t) return;
+    const p = this.people[t.owner], g = this.geo(p), m = this.m;
+    if (t.spotCd > 0) t.spotCd -= dt;
+    if (p.state === 'rage') { t.on = 0; return; }
+    if (t.on > 0) {
+      t.on -= dt; const el = 4 - t.on; t.ang = t.base + Math.sin(el * 1.5 - 1.2) * 1.15;
+      const d = dist(m.x, m.y, g.hx, g.hy);
+      if (m.dead <= 0 && t.spotCd <= 0 && d < 430 && d > 25 && angDiff(Math.atan2(m.y - g.hy, m.x - g.hx), t.ang) < 0.36) {
+        this.spotted++; t.spotCd = 2.2; this.onSfx('spot'); this.float(m.x, m.y - 34, 'REPÉRÉ !', '#ffe08a', true);
+        for (const q of this.people) if (q.state !== 'rage') q.alert = Math.min(100, q.alert + (q === p ? 100 : 45));
+      }
+      if (t.on <= 0) t.cd = Math.max(4, rand(7, 11) - this.t / 40);
+    } else {
+      t.cd -= dt;
+      if (t.cd <= 0) { t.on = 4; t.base = Math.atan2(600 - g.hy, 300 - g.hx); t.ang = t.base; this.say(p, pick(LINES.torch), 1.4); }
+    }
+  }
+
+  updBaby(dt: number) {
+    const b = this.baby; if (!b || b.cry) return;
+    const m = this.m, h = this.babyHead(), d = dist(m.x, m.y, h.x, h.y);
+    if (m.dead <= 0 && d < 140) b.alert += (1 - d / 140) * 50 * dt; else b.alert -= 6 * dt;
+    b.alert = clamp(b.alert, 0, 100); b.z += dt; this.babyMax = Math.max(this.babyMax, b.alert);
+    if (b.alert >= 100 && !this.pending) { b.cry = true; this.onSfx('cry'); this.shake = 14; this.float(b.x, b.y - 80, 'OUINNNNN !!!', '#9be7ff', true); this.pending = 'baby'; this.endT = 1.4; }
+  }
+
+  update(dt: number) {
+    if (this.over) return;
+    this.t += dt;
+    this.updMos(dt);
+    for (const p of this.people) this.updPerson(p, dt);
+    this.updProj(dt); this.updTorch(dt); this.updBaby(dt);
+    if (this.light > 0) this.light -= dt;
+    if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 1; }
+    this.shake *= Math.pow(0.02, dt);
+    for (const q of this.parts) { q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.92; q.vy = q.vy * 0.92 + 300 * dt; }
+    this.parts = this.parts.filter(q => q.life > 0);
+    for (const t of this.texts) { t.life -= dt; t.y -= 28 * dt; }
+    this.texts = this.texts.filter(t => t.life > 0);
+
+    const m = this.m;
+    if (m.dead > 0 || m.bite) { this.buzzVol = m.bite ? 0.015 : 0; }
+    else {
+      let dmin = 999;
+      for (const p of this.people) { const g = this.geo(p); dmin = Math.min(dmin, dist(m.x, m.y, g.e1x, g.e1y), dist(m.x, m.y, g.e2x, g.e2y)); }
+      const k = clamp(1 - dmin / 240, 0, 1); this.buzzVol = 0.025 + 0.13 * k * k; this.buzzFreq = 520 + Math.hypot(m.vx, m.vy) * 0.3;
+    }
+
+    if (this.endT > 0) { this.endT -= dt; if (this.endT <= 0) { this.over = true; this.result = this.pending; } return; }
+    if (this.L.done && !this.pending && this.L.done(this)) {
+      this.pending = 'win'; this.winT = this.t; this.endT = 1.8; this.onSfx('win'); this.float(300, 480, 'NUIT RÉUSSIE !', '#7dffa8', true);
+    } else if (!this.pending && this.t >= this.dur) { this.pending = 'timeout'; this.over = true; this.result = 'timeout'; }
+  }
+
+  /** Étoiles obtenues (niveaux de campagne). */
+  starConds(): boolean[] {
+    const won = this.result === 'win';
+    return [won, won && this.livesLost === 0, won && !!this.L.star3?.(this)];
+  }
+}

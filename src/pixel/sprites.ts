@@ -1,0 +1,336 @@
+import Phaser from 'phaser';
+import { PX } from '../config';
+
+/**
+ * Sprites pixel art définis en texte : 1 caractère = 1 pixel, '.' = transparent.
+ * Générés en textures au démarrage (aucun fichier image à charger).
+ */
+type Pal = Record<string, string>;
+
+const SPR: Record<string, { pal: Pal; rows: string[] }> = {};
+const def = (key: string, pal: Pal, rows: string[]) => { SPR[key] = { pal, rows }; };
+
+/* ---------- Moustique (vue de dessus, tête à droite) ---------- */
+const mosqBase: Pal = { w: '#e8f4ff', W: '#a9c8e8', b: '#4a3426', B: '#2e2018', h: '#3a2a20', E: '#c0102a', p: '#1b120d', l: '#241812' };
+const MOSQ_UP = [
+  '..ww...........',
+  '.wWWw..........',
+  '..wWWw.........',
+  '....wW..l......',
+  'l.bbbBBBhh.....',
+  'bbRRRbBBhhEpppp',
+  'l.bbbBBBhh.....',
+  '....wW..l......',
+  '..wWWw.........',
+  '.wWWw..........',
+  '..ww...........',
+];
+const MOSQ_DOWN = [
+  '...............',
+  '...............',
+  '...www.........',
+  '..wWWWw.l......',
+  'l.bbbBBBhh.....',
+  'bbRRRbBBhhEpppp',
+  'l.bbbBBBhh.....',
+  '..wWWWw.l......',
+  '...www.........',
+  '...............',
+  '...............',
+];
+const BLOOD = ['#4a3426', '#7a1a20', '#d0142f'];
+BLOOD.forEach((r, i) => {
+  def(`mosq_a${i}`, { ...mosqBase, R: r }, MOSQ_UP);
+  def(`mosq_b${i}`, { ...mosqBase, R: r }, MOSQ_DOWN);
+});
+def('splat', { r: '#c0102a', d: '#5a0d16', k: '#2e2018' }, [
+  '..r....r.',
+  '.rrd..rr.',
+  '..rdkkdr.',
+  'r.dkkkkd.',
+  '.rdkkkkdr',
+  '..dkkkd..',
+  '.rr.dd.r.',
+  'r....r...',
+]);
+
+/* ---------- Objets lancés ---------- */
+def('slipper', { p: '#c2557a', P: '#ff8fb1', w: '#ffe4ec' }, [
+  '............',
+  '...pppp.....',
+  '..pPPPPp....',
+  '.pPPPPPPp...',
+  '.pPPwwPPp...',
+  '.pPPwwPPPp..',
+  '..pPPPPPPPp.',
+  '...pPPPPPPPp',
+  '....pPPPPPPp',
+  '.....pppppp.',
+]);
+def('phone', { k: '#222034', S: '#4fa8e0', s: '#c8f0ff', d: '#5b5f73' }, [
+  'kkkkkk',
+  'kSSSSk',
+  'kSssSk',
+  'kSssSk',
+  'kSSSSk',
+  'kSssSk',
+  'kSSSSk',
+  'kSSSSk',
+  'kkddkk',
+  'kkkkkk',
+]);
+def('sock', { g: '#e0e0e0', G: '#ff5d73' }, [
+  'gggg....',
+  'GGGG....',
+  'gggg....',
+  'GGGG....',
+  'gggg....',
+  'GGGGg...',
+  'ggggGGg.',
+  'GGGGgggg',
+  '.ggggGGG',
+  '..gggg..',
+]);
+def('pad', { k: '#1a1530', G: '#5b5f73', w: '#ffffff', r: '#ff5d73', b: '#4fc3f7', y: '#ffd166' }, [
+  '..kkkkkkkk..',
+  '.kGGGGGGGGk.',
+  'kGGwGGGGrGGk',
+  'kGwwwGGrGbGk',
+  'kGGwGGGGyGGk',
+  'kGGGGkkGGGGk',
+  '.kGGk..kGGk.',
+  '..kk....kk..',
+]);
+def('boot', { k: '#241812', B: '#8a5a2b', D: '#3a2a20', L: '#c98a4a' }, [
+  'kkkk......',
+  'kBLk......',
+  'kBBk......',
+  'kBLk......',
+  'kBBBkkk...',
+  'kBBBBBBkk.',
+  'kBBBBBBBBk',
+  'kkkkkkkkkk',
+  'kDDDDDDDDk',
+  '.kkkkkkkk.',
+]);
+def('can', { k: '#3a3a48', S: '#b0b8c0', R: '#d14b3a', w: '#ffd166' }, [
+  '.kkkkkk.',
+  'kSSSSSSk',
+  'kRRRRRRk',
+  'kRwwwwRk',
+  'kRwRRwRk',
+  'kRwwwwRk',
+  'kRRRRRRk',
+  'kSSSSSSk',
+  '.kkkkkk.',
+]);
+def('book', { k: '#1a1530', W: '#fdf6e3', l: '#9a8a70', B: '#3d6ea8' }, [
+  'kkkkkkkkkkkk',
+  'kWWWWkWWWWWk',
+  'kWllWkWlllWk',
+  'kWWWWkWWWWWk',
+  'kWllWkWllWWk',
+  'kWWWWkWWWWWk',
+  'kBBBBBBBBBBk',
+  'kkkkkkkkkkkk',
+]);
+def('teddy', { T: '#b07a45', t: '#7a4f28', k: '#1a1530', n: '#3a2a20', L: '#e0b88a' }, [
+  '.tt.....tt.',
+  'tTTt...tTTt',
+  '.tTTTTTTTt.',
+  '..TkTTTkT..',
+  '..TTTnTTT..',
+  '...TTTTT...',
+  '..tTTTTTt..',
+  '.tTTLLLTTt.',
+  '.tTLLLLLTt.',
+  '..TTLLLTT..',
+  '...tt.tt...',
+]);
+def('pillow', { k: '#9a948a', W: '#f4f1ea', w: '#d8d2c4' }, [
+  '.kkkkkkkkkkkkkk.',
+  'kWWWWWWWWWWWWWWk',
+  'kWWWWWWWWWWWWWWk',
+  'kWWWwwwwwwwwWWWk',
+  'kWWWWWWWWWWWWWWk',
+  'kWWWWWWWWWWWWWWk',
+  '.kkkkkkkkkkkkkk.',
+]);
+def('spray', { k: '#1a1530', G: '#4caf50', w: '#c8f7c5', Y: '#ffd166', R: '#ff5d73' }, [
+  '..kk...',
+  '.kRRk..',
+  '.kkkk..',
+  'kGGGGk.',
+  'kGwwGk.',
+  'kGwGGk.',
+  'kGGGGk.',
+  'kYYYYk.',
+  'kYYYYk.',
+  'kGGGGk.',
+  '.kkkk..',
+]);
+
+/* ---------- Icônes d'interface ---------- */
+def('life', { w: '#e8f4ff', W: '#a9c8e8', b: '#4a3426', B: '#2e2018', h: '#3a2a20', R: '#d0142f', p: '#1b120d', l: '#241812' }, [
+  '.w.......',
+  'wWw....l.',
+  '.bbBBhh..',
+  'bRbBBhhpp',
+  '.bbBBhh..',
+  'wWw....l.',
+  '.w.......',
+]);
+def('life_off', { w: '#3d3762' }, [
+  '.w.......',
+  'www....w.',
+  '.wwwwww..',
+  'wwwwwwwww',
+  '.wwwwww..',
+  'www....w.',
+  '.w.......',
+]);
+def('drop', { R: '#d0142f', r: '#ff8a9a' }, [
+  '...R...',
+  '..RRR..',
+  '..RRR..',
+  '.RRrRR.',
+  '.RrRRR.',
+  'RRrRRRR',
+  'RRRRRRR',
+  '.RRRRR.',
+  '..RRR..',
+]);
+def('hand', { s: '#f1c6a5', S: '#c99a7a' }, [
+  '.s.s.s..',
+  '.s.s.s..',
+  '.s.s.s.s',
+  '.sssss.s',
+  '.ssssssS',
+  '.sssssss',
+  '..sssss.',
+  '..SSSSS.',
+]);
+const STAR = [
+  '....Y....',
+  '....Y....',
+  '...YYY...',
+  'YYYYYYYYY',
+  '.YYYYYYY.',
+  '..YYYYY..',
+  '..YYYYY..',
+  '.YY...YY.',
+  '.Y.....Y.',
+];
+def('star', { Y: '#ffd166' }, STAR);
+def('star_off', { Y: '#3d3762' }, STAR);
+def('lock', { k: '#1a1530', Y: '#9a94c8', y: '#6b6596' }, [
+  '..kkkk..',
+  '.k....k.',
+  '.k....k.',
+  'kkkkkkkk',
+  'kYYYYYYk',
+  'kYYkkYYk',
+  'kYYkkYYk',
+  'kyyyyyyk',
+  'kkkkkkkk',
+]);
+def('speaker', { w: '#f4f1ff' }, [
+  '....w.....',
+  '...ww..w..',
+  'wwwww...w.',
+  'wwwww.w.w.',
+  'wwwww.w.w.',
+  'wwwww...w.',
+  '...ww..w..',
+  '....w.....',
+]);
+def('speaker_off', { w: '#f4f1ff', r: '#ff5d73' }, [
+  '....w.....',
+  '...ww.....',
+  'wwwww.r.r.',
+  'wwwww..r..',
+  'wwwww.r.r.',
+  'wwwww.....',
+  '...ww.....',
+  '....w.....',
+]);
+def('home', { w: '#f4f1ff', y: '#ffd166' }, [
+  '....w....',
+  '...www...',
+  '..wwwww..',
+  '.wwwwwww.',
+  'wwwwwwwww',
+  '.ww...ww.',
+  '.ww.y.ww.',
+  '.ww...ww.',
+  '.wwwwwww.',
+]);
+const FACE = (eyes: string[], mouth: string[], skin = 'y') => [
+  `..${skin.repeat(5)}..`,
+  `.${skin.repeat(7)}.`,
+  ...eyes,
+  skin.repeat(9),
+  ...mouth,
+  `.${skin.repeat(7)}.`,
+  `..${skin.repeat(5)}..`,
+];
+def('face_sleep', { y: '#ffd166', k: '#1a1530', o: '#c9873a' }, FACE(['yyyyyyyyy', 'ykkyyykky', 'yyyyyyyyy'], ['yyyyoyyyy']));
+def('face_uneasy', { y: '#ffd166', k: '#1a1530' }, FACE(['yykyyykyy', 'yyykykyyy', 'yykyyykyy'], ['yykkkkkyy']));
+def('face_angry', { y: '#ffb347', k: '#1a1530' }, FACE(['ykkyyykky', 'yykyyykyy', 'yykyyykyy'], ['yyykkkyyy']));
+def('face_rage', { r: '#ff5d73', k: '#1a1530' }, FACE(['rkkrrrkkr', 'rrkrrrkrr', 'rrkrrrkrr'], ['rrkkkkkrr'], 'r'));
+def('baby', { s: '#f6d3bb', k: '#1a1530', p: '#ff9ab0', b: '#9ad0f5' }, FACE(['sssssssss', 'skkssskks', 'sssssssss'], ['sssspssss'], 's').map((r, i) => i === 0 ? '..bbbbb..' : r));
+def('headset', { k: '#222034', R: '#e53950', r: '#ff8a9a' }, [
+  '..kkkkkk..',
+  '.k......k.',
+  'k........k',
+  'k........k',
+  'RR......RR',
+  'Rr......rR',
+  'RR......RR',
+  '.R......R.',
+]);
+def('flashlight', { k: '#1a1530', G: '#5b5f73', g: '#9a9fb5', Y: '#ffe08a', y: '#fff6c8' }, [
+  '........YY',
+  '......YYyY',
+  'kkkkkkkyyY',
+  'kGgGGGkyyY',
+  'kGgGGGkyyY',
+  'kkkkkkkyyY',
+  '......YYyY',
+  '........YY',
+]);
+def('infinity', { y: '#ffd166' }, [
+  '.yy...yy.',
+  'y..y.y..y',
+  'y...y...y',
+  'y..y.y..y',
+  '.yy...yy.',
+]);
+def('bulb', { y: '#ffe08a', Y: '#fff6c8', g: '#9a9fb5' }, [
+  '.yyy.',
+  'yYYYy',
+  'yYYYy',
+  'yYYYy',
+  '.yyy.',
+  '.ggg.',
+  '.ggg.',
+]);
+
+/** Génère toutes les textures (taille finale = pixels × PX). */
+export function makeTextures(scene: Phaser.Scene) {
+  for (const [key, { pal, rows }] of Object.entries(SPR)) {
+    if (scene.textures.exists(key)) continue;
+    const w = Math.max(...rows.map(r => r.length)), h = rows.length;
+    const tex = scene.textures.createCanvas(key, w * PX, h * PX)!;
+    const ctx = tex.getContext();
+    rows.forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) {
+        const c = pal[row[x]]; if (!c) continue;
+        ctx.fillStyle = c; ctx.fillRect(x * PX, y * PX, PX, PX);
+      }
+    });
+    tex.refresh();
+  }
+}
+
+export const ITEM_KEYS = ['slipper', 'phone', 'sock', 'pad', 'boot', 'can', 'book', 'teddy', 'pillow', 'spray'];
