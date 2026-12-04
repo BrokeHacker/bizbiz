@@ -81,12 +81,12 @@ export class BriefScene extends Phaser.Scene {
           const x = x0 + i * 92, y = 700;
           const g = this.add.graphics(); const p = new Painter(g);
           const ic = this.add.image(x, y, 'b_' + b.id);
-          const badge = text(this, x + 24, y - 24, '', 14, '#1a1530', { stroke: undefined, strokeThickness: 0, fontStyle: 'bold' });
+          const badge = text(this, x + 25, y - 25, '', 18, '#1a1530', { stroke: undefined, strokeThickness: 0, fontStyle: 'bold' });
           const draw = () => {
             const on = chosen.has(b.id), k = count(b.id);
             g.clear(); p.circle(x, y + 4, 34, CC.ink); p.circle(x, y, 33, on ? CC.gold : CC.border); p.circle(x, y, 29, on ? 0x3b3216 : CC.panel2);
-            p.circle(x + 24, y - 24, 12, CC.ink); p.circle(x + 24, y - 24, 10, on ? 0x7dffa8 : k ? CC.gold : 0x7dffa8);
-            badge.setText(on ? '✓' : k ? String(k) : '+'); ic.setAlpha(on || k ? 1 : 0.5);
+            p.circle(x + 25, y - 25, 15, CC.ink); p.circle(x + 25, y - 25, 13, on ? 0x7dffa8 : k ? CC.gold : 0x7dffa8);
+            badge.setText(on ? 'OK' : k ? String(k) : '+'); badge.setFontSize(on ? 13 : 18); ic.setAlpha(on || k ? 1 : 0.5);
           };
           this.children.bringToTop(ic); this.children.bringToTop(badge); draw();
           this.add.zone(x, y, 70, 70).setInteractive({ useHandCursor: true }).on('pointerup', () => {

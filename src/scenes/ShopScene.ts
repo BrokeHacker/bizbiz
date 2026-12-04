@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { W, T, C } from '../config';
+import { W, T, C, NUM } from '../config';
 import { centerCam, view } from '../view';
 import { save, persist } from '../save';
 import { sfx } from '../audio';
@@ -16,7 +16,7 @@ import { BOOSTERS, PACKS, WHEEL, CONTINUE_PRICE, purchase, buyBooster, bundlePri
 export function wallet(scene: Phaser.Scene, x: number, y: number) {
   const c = scene.add.container(x, y);
   const g = scene.add.graphics(); const p = new Painter(g);
-  const t = text(scene, 6, 0, '', 18, T.white).setOrigin(0, 0.5);
+  const t = text(scene, 6, 0, '', 21, T.white, { fontFamily: NUM }).setOrigin(0, 0.5);
   const draw = () => {
     t.setText(String(save.gems)); const w = t.width + 76;
     g.clear(); p.rrect(-w / 2 - 3, -21, w + 6, 42, 20, C.ink); p.rrect(-w / 2, -18, w, 36, 17, C.panel2);
@@ -47,7 +47,7 @@ function veil(scene: Phaser.Scene, a = 0.86) {
 
 export class ShopScene extends Phaser.Scene {
   constructor() { super('Shop'); }
-  private from = ''; private tab: 'gems' | 'boosters' = 'gems'; private need = 0;
+  private tabsC?: Phaser.GameObjects.Container; private drawTabs = () => {}; private from = ''; private tab: 'gems' | 'boosters' = 'gems'; private need = 0;
   private body: Phaser.GameObjects.Container | null = null;
   private bal!: Phaser.GameObjects.Text;
 
@@ -57,9 +57,10 @@ export class ShopScene extends Phaser.Scene {
     panel(this, 40, 60, W - 80, 840, C.panel, C.gold);
     text(this, W / 2, 104, 'BOUTIQUE', 32, T.gold);
     this.add.image(W / 2 - 40, 146, 'globule');
-    this.bal = text(this, W / 2 - 20, 146, '', 20, T.white).setOrigin(0, 0.5);
+    this.bal = text(this, W / 2 - 20, 146, '', 22, T.white, { fontFamily: NUM }).setOrigin(0, 0.5);
     const tabs: ['gems' | 'boosters', string][] = [['gems', 'BZZ'], ['boosters', 'BONUS']];
-    tabs.forEach(([k, label], i) => button(this, W / 2 - 100 + i * 200, 196, label, () => { this.tab = k; this.render(); }, { w: 180, h: 44, size: 18, ...(this.tab === k ? {} : SECONDARY) }));
+    this.drawTabs = () => { this.tabsC?.destroy(); this.tabsC = this.add.container(0, 0);
+      tabs.forEach(([k, label], i) => this.tabsC!.add(button(this, W / 2 - 100 + i * 200, 196, label, () => { this.tab = k; this.render(); }, { w: 180, h: 44, size: 18, ...(this.tab === k ? {} : SECONDARY) }))); };
     button(this, W / 2, 858, 'Fermer', () => this.close(), { w: 200, h: 48, size: 18, ...SECONDARY });
     this.input.keyboard?.once('keydown-ESC', () => this.close());
     this.render();
@@ -71,47 +72,48 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private render() {
-    this.body?.destroy(); const c = this.body = this.add.container(0, 0);
+    this.drawTabs(); this.body?.destroy(); const c = this.body = this.add.container(0, 0);
     this.bal.setText(`${save.gems} Bzz`);
     const add = <O extends Phaser.GameObjects.GameObject>(o: O) => { c.add(o); return o; };
     const row = (y: number, h = 76) => { const g = add(this.add.graphics()); const p = new Painter(g); p.rrect(64, y - h / 2, W - 128, h, 12, C.panel2); return p; };
     if (this.tab === 'gems') {
-      if (this.need > save.gems) add(text(this, W / 2, 248, `Il te manque ${this.need - save.gems} Bzz`, 16, T.rose));
-      let y = 290;
+      if (this.need > save.gems) add(text(this, W / 2, 242, `Il te manque ${this.need - save.gems} Bzz`, 18, T.rose));
+      let y = 282;
       for (const pk of PACKS) {
         if (pk.once && save.bought[pk.id]) continue;
-        const big = pk.id === 'starter', h = big ? 116 : 72;
-        const p = row(y + (big ? 20 : 0), h); if (big) p.rrect(64, y + 20 - h / 2, 8, h, 4, C.gold);
-        add(this.add.image(108, y, 'globule').setScale(pk.gems >= 140 ? 1.7 : pk.gems >= 65 ? 1.4 : 1.15));
-        add(text(this, 140, y - 14, pk.name, 19, T.white).setOrigin(0, 0.5));
-        add(text(this, 140, y + 14, `${pk.gems} Bzz`, 16, T.gold).setOrigin(0, 0.5));
-        if (pk.tag) add(text(this, W - 210, y - 26, pk.tag, 12, '#1a1530', { backgroundColor: '#ffd166', padding: { x: 6, y: 2 }, stroke: undefined, strokeThickness: 0 }));
-        if (big) { const ids = Object.keys(pk.items!) as BId[]; ids.forEach((id, i) => add(this.add.image(150 + i * 44, y + 52, 'b_' + id).setScale(0.75))); add(text(this, 150 + ids.length * 44 + 4, y + 52, '×2', 16, T.white).setOrigin(0, 0.5)); }
-        add(button(this, W - 132, y + 4, pk.price, async () => {
+        const big = pk.id === 'starter', h = big ? 118 : 72, cy = y + (big ? 22 : 0);
+        const p = row(cy, h); if (big || pk.items) p.rrect(64, cy - h / 2, 8, h, 4, C.gold);
+        add(this.add.image(104, y, 'globule').setScale(pk.gems >= 1000 ? 2 : pk.gems >= 300 ? 1.8 : pk.gems >= 140 ? 1.6 : pk.gems >= 60 ? 1.4 : 1.2));
+        add(text(this, 132, y - 13, `${pk.gems} Bzz`, 26, T.gold, { fontFamily: NUM }).setOrigin(0, 0.5));
+        const extra = pk.once ? pk.name : [pk.bonus ? `+${pk.bonus} offerts` : pk.name, pk.items ? `+${Object.values(pk.items)[0]} de chaque bonus`.replace(' bonus', pk.bonus! >= 400 ? '' : ' bonus') : ''].filter(Boolean).join(' · ');
+        add(text(this, 132, y + 16, extra, 15, pk.bonus ? T.green : T.dim, { wordWrap: { width: 250 } }).setOrigin(0, 0.5));
+        if (pk.tag) add(text(this, W - 72, cy - h / 2 - 2, pk.tag, 15, '#1a1530', { fontFamily: NUM, backgroundColor: '#ffd166', padding: { x: 7, y: 3 }, stroke: undefined, strokeThickness: 0, fontStyle: 'normal' }).setOrigin(1, 0.5));
+        if (big) { const ids = Object.keys(pk.items!) as BId[]; ids.forEach((id, i) => add(this.add.image(146 + i * 42, y + 60, 'b_' + id).setScale(0.72))); add(text(this, 146 + ids.length * 42 - 6, y + 60, '×2', 20, T.white, { fontFamily: NUM }).setOrigin(0, 0.5)); }
+        add(button(this, W - 142, y + 2, pk.price, async () => {
           if (await purchase(pk)) { sfx.play('coin'); this.toast(`+${pk.gems} Bzz !`); this.render(); }
-        }, { w: 120, h: 46, size: 18, fill: 0x7dffa8, shadow: 0x3fae6a }));
-        y += big ? 150 : 84;
+        }, { w: 140, h: 54, size: 26, fill: 0x7dffa8, shadow: 0x3fae6a, font: NUM }));
+        y += big ? 140 : 82;
       }
-      add(text(this, W / 2, 806, 'Démo : les achats sont simulés, rien n’est débité.', 13, T.dim));
+      add(text(this, W / 2, 812, 'Démo : les achats sont simulés, rien n’est débité.', 14, T.dim));
     } else {
-      let y = 280;
+      let y = 276;
       for (const b of BOOSTERS) {
         row(y, 84);
         const ok = isUnlocked(b.id);
-        add(this.add.image(106, y, 'b_' + b.id).setAlpha(ok ? 1 : 0.35));
-        add(text(this, 140, y - 18, b.name, 18, ok ? T.white : '#6b6596').setOrigin(0, 0.5));
-        add(text(this, 140, y + 6, ok ? b.short : `Débloqué après ${b.need} missions`, 13, ok ? T.dim : '#6b6596', { wordWrap: { width: 230 } }).setOrigin(0, 0.5));
-        if (ok) add(text(this, 140, y + 28, `En stock : ${count(b.id)}${b.kind === 'pre' ? ' · au départ' : ' · en partie'}`, 12, T.ice).setOrigin(0, 0.5));
-        if (ok) for (const [n, dx] of [[1, -100], [3, -28]] as const) {
+        add(this.add.image(104, y, 'b_' + b.id).setAlpha(ok ? 1 : 0.35));
+        add(text(this, 136, y - 22, b.name, 20, ok ? T.white : '#6b6596').setOrigin(0, 0.5));
+        add(text(this, 136, y + 4, ok ? b.short : `Débloqué après ${b.need} missions`, 14, ok ? T.dim : '#6b6596', { align: 'left', wordWrap: { width: 196 } }).setOrigin(0, 0.5));
+        if (ok) add(text(this, 136, y + 28, `En stock : ${count(b.id)}`, 15, T.ice).setOrigin(0, 0.5));
+        if (ok) for (const [n, dx] of [[1, -96], [3, -6]] as const) {
           const price = bundlePrice(b.id, n);
-          add(button(this, W - 120 + dx, y, `×${n}  ${price}`, () => {
+          add(button(this, W - 120 + dx, y, `×${n}\n${price} Bzz`, () => {
             if (buyBooster(b.id, n)) { sfx.play('coin'); this.toast(`+${n} ${b.name}`); this.render(); }
             else { this.need = price; this.tab = 'gems'; this.render(); }
-          }, { w: 66, h: 56, size: 14, ...(n === 3 ? { fill: C.gold } : SECONDARY) }));
+          }, { w: 84, h: 62, size: 19, font: NUM, ...(n === 3 ? { fill: C.gold } : SECONDARY) }));
         }
         y += 92;
       }
-      add(text(this, W / 2, 800, 'Prix en Bzz · le lot de 3 coûte le prix de 2,5', 13, T.dim));
+      add(text(this, W / 2, 812, 'Lot de 3 : tu paies 2,5', 17, T.dim, { fontFamily: NUM }));
     }
   }
 
@@ -137,8 +139,8 @@ export class ContinueScene extends Phaser.Scene {
       if (spend(price)) { sfx.play('power'); this.scene.stop(); d.onYes(); }
       else { this.scene.launch('Shop', { from: 'Continue', tab: 'gems', need: price }); this.scene.pause(); }
     };
-    button(this, W / 2, 600, `CONTINUER · ${price}`, yes, { w: 320, h: 62, size: 24, fill: 0x7dffa8, shadow: 0x3fae6a, icon: 'globule', iconScale: 1 });
-    text(this, W / 2, 650, `Tu as ${save.gems} Bzz`, 14, T.dim);
+    button(this, W / 2, 600, `CONTINUER · ${price}`, yes, { w: 320, h: 62, size: 26, font: NUM, fill: 0x7dffa8, shadow: 0x3fae6a, icon: 'globule', iconScale: 1 });
+    text(this, W / 2, 650, `Tu as ${save.gems} Bzz`, 16, T.dim, { fontFamily: NUM });
     this.events.on('shopClosed', () => this.scene.restart(d));
     button(this, W / 2, 704, 'Abandonner', () => { this.scene.stop(); d.onNo(); }, { w: 200, h: 46, size: 17, ...SECONDARY });
   }

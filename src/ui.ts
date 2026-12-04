@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FONT, C, T } from './config';
+import { FONT, C, T, TEXT_RES } from './config';
 import { Painter } from './pixel/painter';
 import { sfx } from './audio';
 import { noLig } from './util';
@@ -9,7 +9,7 @@ export function text(scene: Phaser.Scene, x: number, y: number, s: string, size 
   return scene.add.text(x, y, noLig(s), {
     fontFamily: FONT, fontSize: `${size}px`, color, stroke: '#1a1530', strokeThickness: Math.max(3, Math.round(size / 5)),
     align: 'center', ...opts,
-  }).setOrigin(0.5);
+  }).setOrigin(0.5).setResolution(TEXT_RES);
 }
 
 /** Panneau pixel (fond + contour), dessiné dans un Graphics dédié. */
@@ -21,7 +21,7 @@ export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: n
   return g;
 }
 
-export interface ButtonOpts { w?: number; h?: number; size?: number; fill?: number; color?: string; shadow?: number; icon?: string; iconScale?: number }
+export interface ButtonOpts { w?: number; h?: number; size?: number; fill?: number; color?: string; shadow?: number; icon?: string; iconScale?: number; font?: string }
 
 /** Bouton pixel avec effet d'appui. */
 export function button(scene: Phaser.Scene, x: number, y: number, label: string, onClick: () => void, o: ButtonOpts = {}) {
@@ -35,7 +35,7 @@ export function button(scene: Phaser.Scene, x: number, y: number, label: string,
     p.rrect(-w / 2, -h / 2 + dy, w, h, 12, fill);
     t.y = dy; if (icon) icon.y = dy;
   };
-  const t = text(scene, 0, 0, label, o.size ?? 22, o.color ?? '#1a1530', { stroke: undefined, strokeThickness: 0, fontStyle: 'bold' });
+  const t = text(scene, 0, 0, label, o.size ?? 22, o.color ?? '#1a1530', { stroke: undefined, strokeThickness: 0, fontStyle: o.font ? 'normal' : 'bold', ...(o.font ? { fontFamily: o.font } : {}) });
   let icon: Phaser.GameObjects.Image | null = null;
   if (o.icon) { icon = scene.add.image(0, 0, o.icon).setScale(o.iconScale ?? 1); icon.x = -t.width / 2 - icon.displayWidth / 2 - 6; t.x = icon.displayWidth / 2 + 3; }
   c.add([g, t]); if (icon) c.add(icon);

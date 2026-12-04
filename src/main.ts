@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import '@fontsource/pixelify-sans/400.css';
 import '@fontsource/pixelify-sans/700.css';
+import '@fontsource/lilita-one/400.css';
 import { W, H } from './config';
 import { makeTextures } from './pixel/sprites';
 import { makeBoosterTextures } from './boosters';
@@ -25,7 +26,7 @@ class BootScene extends Phaser.Scene {
 
 async function start() {
   // La police pixel doit être prête avant que Phaser ne dessine du texte.
-  try { await Promise.all([document.fonts.load('400 20px "Pixelify Sans"'), document.fonts.load('700 20px "Pixelify Sans"')]); } catch { /* police de secours */ }
+  try { await Promise.all([document.fonts.load('400 20px "Pixelify Sans"'), document.fonts.load('700 20px "Pixelify Sans"'), document.fonts.load('400 20px "Lilita One"')]); } catch { /* police de secours */ }
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',

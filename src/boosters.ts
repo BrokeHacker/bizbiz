@@ -17,10 +17,10 @@ export interface Booster { id: BId; name: string; short: string; desc: string; k
 export const BOOSTERS: Booster[] = [
   { id: 'berceuse', name: 'Berceuse', short: 'Tout le monde se rendort', desc: 'Une petite musique douce : tous les dormeurs se rendorment, les réveillés aussi. Les jauges d’alerte retombent à zéro.', kind: 'live', price: 12, need: 3, key: '1' },
   { id: 'vie', name: 'Vie bonus', short: '4 vies au lieu de 3', desc: 'Tu démarres la mission avec une 4e vie.', kind: 'pre', price: 8, need: 5 },
-  { id: 'trompe', name: 'Trompe turbo', short: 'Piqûres éclair ×2 pendant 10 s', desc: 'Pendant 10 s, chaque piqûre est instantanée et rapporte deux fois plus de points.', kind: 'live', price: 12, need: 8, key: '2' },
-  { id: 'panne', name: 'Coupure de courant', short: 'Lampes, torches et gardes aveugles 10 s', desc: 'Pendant 10 s, plus aucune lumière : impossible d’être repéré par une lampe, une torche, un garde ou un flash.', kind: 'live', price: 12, need: 11, key: '3' },
+  { id: 'trompe', name: 'Trompe turbo', short: 'Piqûres éclair, points ×2', desc: 'Pendant 10 s, chaque piqûre est instantanée et rapporte deux fois plus de points.', kind: 'live', price: 12, need: 8, key: '2' },
+  { id: 'panne', name: 'Coupure de courant', short: 'Plus aucune lumière 10 s', desc: 'Pendant 10 s, plus aucune lumière : impossible d’être repéré par une lampe, une torche, un garde ou un flash.', kind: 'live', price: 12, need: 11, key: '3' },
   { id: 'turbo', name: 'Ailes turbo', short: '+30 % de vitesse', desc: 'Tu voles 30 % plus vite pendant toute la mission. Idéal pour esquiver les claques.', kind: 'pre', price: 8, need: 14 },
-  { id: 'panse', name: 'Panse pleine', short: 'Ventre plein, se vide 2× moins vite', desc: 'Tu commences le ventre plein, et il se vide deux fois moins vite.', kind: 'pre', price: 8, need: 18 },
+  { id: 'panse', name: 'Panse pleine', short: 'Ventre se vide 2× moins vite', desc: 'Tu commences le ventre plein, et il se vide deux fois moins vite.', kind: 'pre', price: 8, need: 18 },
 ];
 export const B = Object.fromEntries(BOOSTERS.map(b => [b.id, b])) as Record<BId, Booster>;
 export const LIVE = BOOSTERS.filter(b => b.kind === 'live');
@@ -32,13 +32,16 @@ export const CONTINUE_PRICE = [9, 15, 25];
 export const GEMS_PER_STAR = 2;
 
 /** Packs payants. Les prix sont indicatifs : le paiement réel passera par l’App Store / Google Play. */
-export interface Pack { id: string; name: string; gems: number; price: string; tag?: string; items?: Partial<Record<BId, number>>; once?: boolean }
+export interface Pack { id: string; name: string; gems: number; bonus?: number; price: string; tag?: string; items?: Partial<Record<BId, number>>; once?: boolean }
+const each = (n: number) => Object.fromEntries(BOOSTERS.map(b => [b.id, n])) as Record<BId, number>;
+/** Base : 12 Bzz par euro. Plus le pack est gros, plus il est généreux (Bzz offerts + bonus). */
 export const PACKS: Pack[] = [
-  { id: 'starter', name: 'Pack Débutant', gems: 30, price: '1,99 €', tag: 'UNE SEULE FOIS', items: { berceuse: 2, trompe: 2, panne: 2, vie: 2, turbo: 2, panse: 2 }, once: true },
+  { id: 'starter', name: 'Pack Débutant', gems: 40, price: '1,99 €', tag: 'UNE SEULE FOIS', items: each(2), once: true },
   { id: 'g12', name: 'Une poignée', gems: 12, price: '0,99 €' },
-  { id: 'g65', name: 'Un essaim', gems: 65, price: '4,99 €', tag: '+8 %' },
-  { id: 'g140', name: 'Une nuée', gems: 140, price: '9,99 €', tag: 'POPULAIRE' },
-  { id: 'g300', name: 'Le grand essaim', gems: 300, price: '19,99 €', tag: 'MEILLEUR PRIX' },
+  { id: 'g70', name: 'Un essaim', gems: 70, bonus: 10, price: '4,99 €', tag: '+17 %' },
+  { id: 'g160', name: 'Une nuée', gems: 160, bonus: 40, price: '9,99 €', tag: 'POPULAIRE · +33 %' },
+  { id: 'g360', name: 'Le grand essaim', gems: 360, bonus: 120, price: '19,99 €', tag: 'MEILLEURE AFFAIRE · +50 %', items: each(3) },
+  { id: 'g1000', name: 'La reine des moustiques', gems: 1000, bonus: 400, price: '49,99 €', tag: 'LE PLUS RENTABLE · +67 %', items: each(10) },
 ];
 
 export const doneCount = () => Object.keys(save.done).length;

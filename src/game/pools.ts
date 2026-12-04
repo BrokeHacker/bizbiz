@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FONT } from '../config';
+import { TEXT_RES, FONT } from '../config';
 import { noLig } from '../util';
 
 /** Réserve d'images réutilisées d'une frame à l'autre (évite de créer/détruire en boucle). */
@@ -30,7 +30,7 @@ export class TxtPool {
   get(s: string, x: number, y: number, size: number, color: string, o: TOpts = {}) {
     let t = this.list[this.i];
     if (!t) {
-      t = this.scene.add.text(0, 0, '', { fontFamily: FONT, fontSize: '16px', color: '#fff', stroke: '#1a1530', strokeThickness: 4, align: 'center' }).setDepth(this.depth);
+      t = this.scene.add.text(0, 0, '', { fontFamily: FONT, fontSize: '16px', color: '#fff', stroke: '#1a1530', strokeThickness: 4, align: 'center' }).setDepth(this.depth).setResolution(TEXT_RES);
       this.list.push(t); this.onNew(t);
     }
     this.i++;

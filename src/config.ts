@@ -6,6 +6,8 @@ export const H = 960;
 export const PX = 3;
 
 export const FONT = '"Pixelify Sans", monospace';
+/** Police des chiffres/prix : Pixelify rend mal 2/5/8 et le €, on prend une police ronde très lisible. */
+export const NUM = '"Lilita One", "Pixelify Sans", sans-serif';
 
 /** Palette commune (couleurs en 0xRRGGBB pour Phaser, en '#rrggbb' pour les textes). */
 export const C = {
@@ -33,3 +35,6 @@ export const T = {
   lamp: '#ffe08a',
   grey: '#9ab3c9',
 };
+
+/** Résolution des textes : on les dessine plus finement que la grille pixel, sinon un 2 ressemble à un 8 sur téléphone. */
+export const TEXT_RES = Math.min(4, Math.max(2, Math.ceil((typeof window !== 'undefined' ? window.devicePixelRatio : 1) * 1.5)));

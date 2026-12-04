@@ -436,8 +436,7 @@ export class Renderer {
       P.circle(b.x, b.y + 5, b.r, INK, 0.6); P.circle(b.x, b.y, b.r + 3, act > 0 ? 0xffd166 : C.border); P.circle(b.x, b.y, b.r - 1, 0x221d40, 0.95);
       if (act > 0) P.shape(b.x - b.r, b.y - b.r, b.x + b.r, b.y + b.r, (x, y) => { const d = Math.hypot(x - b.x, y - b.y); const a = (Math.atan2(x - b.x, -(y - b.y)) + 2 * Math.PI) % (2 * Math.PI); return d < b.r - 1 && a < act * 2 * Math.PI; }, 0xffd166, 0.35);
       I.get('b_' + b.id, b.x, b.y, 1);
-      if (n > 0) { P.circle(b.x + 22, b.y - 22, 12, INK); P.circle(b.x + 22, b.y - 22, 10, C.gold); X.get(String(n), b.x + 22, b.y - 22, 14, '#1a1530'); }
-      else { P.circle(b.x + 22, b.y - 22, 12, INK); P.circle(b.x + 22, b.y - 22, 10, 0x7dffa8); X.get('+', b.x + 22, b.y - 23, 17, '#1a1530'); }
+      P.circle(b.x + 24, b.y - 24, 15, INK); P.circle(b.x + 24, b.y - 24, 13, n > 0 ? C.gold : 0x7dffa8); X.get(n > 0 ? String(n) : '+', b.x + 24, b.y - 25, n > 0 ? 18 : 22, '#1a1530');
       if (!this.v.touch) X.get(LIVE.find(l => l.id === b.id)!.key!, b.x - 24, b.y + 24, 13, T.dim);
     }
     const can = !m.bite && !!w.findBiteSpot();

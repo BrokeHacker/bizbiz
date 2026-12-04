@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { W, T, C } from '../config';
+import { W, T, C, NUM } from '../config';
 import { LEVELS, rankOf, resolveLevel, type LvData } from '../data/levels';
 import { nextLevel, levelOpen } from '../data/campaign';
 import { dzFromId, dzName, dzCss, dzColor } from '../data/diseases';
@@ -89,7 +89,7 @@ export class EndScene extends Phaser.Scene {
       });
     }
     if (d.gemsWon) {
-      const gw = text(this, W / 2 + 14, 548, `+${d.gemsWon} Bzz`, 18, T.gold); this.add.image(W / 2 - gw.width / 2 - 6, 548, 'globule');
+      const gw = text(this, W / 2 + 14, 548, `+${d.gemsWon} Bzz`, 22, T.gold, { fontFamily: NUM }); this.add.image(W / 2 - gw.width / 2 - 6, 548, 'globule');
       this.tweens.add({ targets: gw, scale: 1.12, duration: 380, yoyo: true, repeat: 2, delay: 900 });
     }
     divider(this, 572);
