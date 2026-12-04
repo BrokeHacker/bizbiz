@@ -3,6 +3,10 @@ export interface Strain { d: string; g: number; n: string[]; s: number }
 export interface SaveData {
   best: number;
   stars: Record<string, number>;
+  /** Niveaux terminés au moins une fois (débloque la suite, sans étoile). */
+  done: Record<string, boolean>;
+  /** Quelles étoiles précises ont été obtenues (bit 0 = 1re étoile…), cumulées sur toutes les parties. */
+  sbits: Record<string, number>;
   muted: boolean;
   /** Maladex : maladies découvertes (id → date de découverte). */
   dex: Record<string, number>;
@@ -17,10 +21,19 @@ export interface SaveData {
 const KEY = 'bizzbizz_save_v1';
 
 function load(): SaveData {
-  const base: SaveData = { best: 0, stars: {}, muted: false, dex: {}, daily: { n: 0, best: 0, stars: 0, inf: 0 }, epiBest: 0, pseudo: '', received: null };
+  const base: SaveData = { best: 0, stars: {}, done: {}, sbits: {}, muted: false, dex: {}, daily: { n: 0, best: 0, stars: 0, inf: 0 }, epiBest: 0, pseudo: '', received: null };
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return { ...base, ...JSON.parse(raw) };
+    if (raw) {
+      const d = { ...base, ...JSON.parse(raw) } as SaveData;
+      // Ancienne sauvegarde : la 1re étoile valait « mission réussie ». On la convertit en niveau terminé.
+      if (!JSON.parse(raw).done) {
+        d.done = {};
+        for (const [id, n] of Object.entries(d.stars)) if (n > 0 && id !== 'epi') { d.done[id] = true; d.stars[id] = n - 1; }
+        if (d.stars.epi) d.stars.epi = Math.max(0, d.stars.epi - 1);
+      }
+      return d;
+    }
   } catch { /* stockage indisponible : on joue sans sauvegarde */ }
   return base;
 }

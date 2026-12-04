@@ -1,3 +1,4 @@
+import { save } from '../save';
 import type { World } from '../game/world';
 
 /* ---------- Objets que les humains lancent ---------- */
@@ -114,8 +115,8 @@ export const LEVELS: Level[] = [
     people: [{ name: 'Théo', x: 300, y: 500, dir: 1, blanket: 0x5b4bb7, skin: 0xf1c6a5, hair: 0x2d2a26, pj: 0x9fd3ff, furn: 'bed', headset: 2, headsetBack: 12 }],
     objText: w => `Fais craquer Théo 2 fois (${Math.min(2, w.cracks)}/2)`,
     done: w => w.cracks >= 2,
-    stars: ['Réussir la nuit', 'Aucune vie perdue', 'Réussir avant 04:00'],
-    star3: w => w.winT >= 0 && w.winT < w.dur * 2 / 3,
+    stars: ['Aucune vie perdue', 'Réussir avant 04:00', 'Atteindre le combo ×2'],
+    starFns: [w => w.result === 'win' && w.livesLost === 0, w => w.result === 'win' && w.winT < w.dur * 2 / 3, w => w.result === 'win' && w.maxCombo >= 2],
     win: 'Théo arrache son casque et part dormir sur le canapé.',
   },
   {
@@ -129,8 +130,8 @@ export const LEVELS: Level[] = [
     ],
     objText: w => `Fais craquer les 2 campeurs (${cracked(w)}/2)`,
     done: w => w.people.every(p => p.cracked > 0),
-    stars: ['Réussir la nuit', 'Aucune vie perdue', 'Jamais repéré par la lampe'],
-    star3: w => w.spotted === 0,
+    stars: ['Aucune vie perdue', 'Jamais repéré par la lampe', 'Réussir en moins de 90 s'],
+    starFns: [w => w.result === 'win' && w.livesLost === 0, w => w.result === 'win' && w.spotted === 0, w => w.result === 'win' && w.winT < 90],
     win: 'Julie et Marco finissent la nuit dans la voiture.',
   },
   {
@@ -145,8 +146,8 @@ export const LEVELS: Level[] = [
     ],
     objText: w => `Fais craquer les 2 parents (${cracked(w)}/2)`,
     done: w => w.people.every(p => p.cracked > 0),
-    stars: ['Réussir la nuit', 'Aucune vie perdue', 'Bébé jamais au-dessus de 50 %'],
-    star3: w => w.babyMax <= 50,
+    stars: ['Aucune vie perdue', 'Bébé jamais au-dessus de 50 %', 'Réussir en moins de 90 s'],
+    starFns: [w => w.result === 'win' && w.livesLost === 0, w => w.result === 'win' && w.babyMax <= 50, w => w.result === 'win' && w.winT < 90],
     win: 'Les parents capitulent. Le bébé, lui, dort comme un ange.',
   },
 ];
@@ -206,8 +207,8 @@ export function makeEpidemic(opts: { seed?: number; germ?: string; daily?: numbe
     throws: ['slipper', 'pillow', 'spray'], ammo: 3, germ, epidemic: true, seed, daily, people,
     objText: w => `Contaminés ${infected(w)}/8 · Mutations ${w.mutations}`,
     done: w => infected(w) >= 8,
-    stars: ['4 contaminés', 'Tout l\'immeuble contaminé', 'Créer une mutation'],
-    starFns: [w => infected(w) >= 4, w => infected(w) >= 8, w => w.mutations > 0],
+    stars: ['Aucune vie perdue', 'Tout l\'immeuble en moins de 80 s', 'Créer une mutation'],
+    starFns: [w => w.result === 'win' && w.livesLost === 0, w => w.result === 'win' && w.winT < 80, w => w.mutations > 0],
     win: 'L\'immeuble entier tousse, rit et ronfle. Mission accomplie.',
   };
 }
@@ -232,7 +233,7 @@ export function resolveLevel(d: LvData): Level {
   return EXTRA.find(l => l.id === d.id) || ALL_LEVELS.find(l => l.id === d.id) || LEVELS[0];
 }
 
-export const unlocked = (i: number, stars: Record<string, number>) => i === 0 || (stars[LEVELS[i - 1].id] || 0) > 0;
+export const unlocked = (i: number, _stars: Record<string, number>) => i === 0 || !!save.done[LEVELS[i - 1].id];
 
 export function rankOf(s: number) {
   return s < 3000 ? 'Moustique stagiaire' : s < 8000 ? 'Petit bourdonneur' : s < 15000 ? 'Terreur de la chambre'

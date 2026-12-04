@@ -57,7 +57,7 @@ export class BriefScene extends Phaser.Scene {
 
     if (L.stars) {
       L.stars.forEach((s, i) => {
-        const got = (L.daily ? (save.daily.n === L.daily ? save.daily.stars : 0) : save.stars[L.id] || 0) > i;
+        const bits = !L.daily && save.sbits[L.id], got = bits ? !!(bits & (1 << i)) : (L.daily ? (save.daily.n === L.daily ? save.daily.stars : 0) : save.stars[L.id] || 0) > i;
         this.add.image(150, y + i * 34, got ? 'star' : 'star_off').setScale(0.6);
         text(this, 178, y + i * 34, s, 17, got ? T.white : T.dim).setOrigin(0, 0.5);
       });

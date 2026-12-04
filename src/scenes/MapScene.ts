@@ -23,7 +23,7 @@ export class ChaptersScene extends Phaser.Scene {
 
     CHAPTERS.forEach((ch, i) => {
       const y = 190 + i * 128, x = 40, w = W - 80, h = 110, open = chapterOpen(ch.id, save.stars);
-      const lv = chapterLevels(ch.id), got = lv.reduce((a, l) => a + (save.stars[l.id] || 0), 0), done = lv.filter(l => (save.stars[l.id] || 0) > 0).length;
+      const lv = chapterLevels(ch.id), got = lv.reduce((a, l) => a + (save.stars[l.id] || 0), 0), done = lv.filter(l => save.done[l.id]).length;
       const g = this.add.graphics(); const p = new Painter(g);
       const draw = (hover: boolean) => {
         g.clear();
@@ -70,19 +70,19 @@ export class MapScene extends Phaser.Scene {
 
     let firstOpenUndone = -1;
     lv.forEach((L, i) => {
-      const { x, y } = pos[i], open = levelOpen(L, save.stars), st = save.stars[L.id] || 0, boss = i === 9;
-      if (open && !st && firstOpenUndone < 0) firstOpenUndone = i;
+      const { x, y } = pos[i], open = levelOpen(L, save.stars), st = save.stars[L.id] || 0, dn = !!save.done[L.id], bits = save.sbits[L.id] || 0, boss = i === 9;
+      if (open && !dn && firstOpenUndone < 0) firstOpenUndone = i;
       const r = boss ? 32 : 26;
       p.circle(x, y + 4, r + 3, C.ink);
       p.circle(x, y, r + 3, C.ink);
-      p.circle(x, y, r, !open ? 0x2a2648 : st ? ch.color : 0xffd166);
+      p.circle(x, y, r, !open ? 0x2a2648 : dn ? ch.color : 0xffd166);
       p.circle(x, y - r * 0.35, r * 0.6, 0xffffff, open ? 0.12 : 0.04);
-      if (open) text(this, x, y, boss ? '★' : String(i + 1), boss ? 26 : 22, st ? T.white : '#1a1530', { stroke: undefined, strokeThickness: st ? 4 : 0 });
+      if (open) text(this, x, y, boss ? '★' : String(i + 1), boss ? 26 : 22, dn ? T.white : '#1a1530', { stroke: undefined, strokeThickness: dn ? 4 : 0 });
       else this.add.image(x, y, 'lock').setScale(1);
       if (boss && open) this.add.image(x, y - r - 12, 'crown').setScale(1.4);
       const right = x < 300, tx = right ? x + r + 14 : x - r - 14;
       text(this, tx, y - 9, L.name.replace(/^BOSS( FINAL)? · /, ''), 15, open ? T.white : '#55507a', { align: right ? 'left' : 'right' }).setOrigin(right ? 0 : 1, 0.5);
-      if (open) for (let k = 0; k < 3; k++) this.add.image(tx + (right ? 1 : -1) * (8 + k * 20), y + 13, k < st ? 'star' : 'star_off').setScale(0.42);
+      if (open) for (let k = 0; k < 3; k++) this.add.image(tx + (right ? 1 : -1) * (8 + k * 20), y + 13, (bits ? bits & (1 << k) : k < st) ? 'star' : 'star_off').setScale(0.42);
       if (!open) return;
       const z = this.add.zone(Math.min(x - r, right ? x - r : tx - 190), y - 30, 230, 60).setOrigin(0).setInteractive({ useHandCursor: true });
       z.on('pointerup', () => { sfx.unlock(); sfx.play('click'); this.scene.start('Brief', { id: L.id }); });

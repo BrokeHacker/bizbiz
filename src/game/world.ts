@@ -629,6 +629,6 @@ export class World {
   starConds(): boolean[] {
     if (this.L.starFns) return this.L.starFns.map(f => f(this));
     const won = this.result === 'win';
-    return [won, won && this.livesLost === 0, won && !!this.L.star3?.(this)];
+    return [won && this.livesLost === 0, won && !!this.L.star3?.(this), false];
   }
 }

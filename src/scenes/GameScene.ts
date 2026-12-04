@@ -98,8 +98,12 @@ export class GameScene extends Phaser.Scene {
       }
       else {
         stars = w.starConds();
-        const n = stars.filter(Boolean).length;
-        if (n > (save.stars[L.id] || 0)) { save.stars[L.id] = n; persist(); }
+        if (w.result === 'win') save.done[L.id] = true;
+        // Les étoiles se cumulent d'une partie à l'autre : chaque défi n'a besoin d'être réussi qu'une fois.
+        const bits = stars.reduce((b, on, i) => b | (on ? 1 << i : 0), save.sbits[L.id] || 0);
+        save.sbits[L.id] = bits;
+        save.stars[L.id] = Math.max(save.stars[L.id] || 0, [0, 1, 2].filter(i => bits & (1 << i)).length);
+        persist();
       }
       this.time.delayedCall(450, () => this.scene.start('End', {
         ...this.lv, result: w.result, score, record, stars, t: w.t,

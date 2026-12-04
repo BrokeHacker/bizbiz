@@ -11,10 +11,10 @@ import { PLACES, LOOKS } from './places';
 export interface Chapter { id: number; name: string; sub: string; icon: string; color: number; need: number }
 export const CHAPTERS: Chapter[] = [
   { id: 1, name: 'À la maison', sub: 'Chambres, salon, bébé', icon: 'bulb', color: 0x5b4bb7, need: 0 },
-  { id: 2, name: 'Vacances', sub: 'Camping, colo, plage, train', icon: 'flashlight', color: 0x2f8a4a, need: 12 },
-  { id: 3, name: 'En ville', sub: 'Bus, école, bibliothèque', icon: 'book', color: 0x3d6ea8, need: 28 },
-  { id: 4, name: 'Sorties', sub: 'Resto, cinéma, bureau', icon: 'popcorn', color: 0xa8456b, need: 46 },
-  { id: 5, name: 'Grand voyage', sub: 'Avion et retour', icon: 'plane', color: 0xd46a2f, need: 66 },
+  { id: 2, name: 'Vacances', sub: 'Camping, colo, plage, train', icon: 'flashlight', color: 0x2f8a4a, need: 8 },
+  { id: 3, name: 'En ville', sub: 'Bus, école, bibliothèque', icon: 'book', color: 0x3d6ea8, need: 20 },
+  { id: 4, name: 'Sorties', sub: 'Resto, cinéma, bureau', icon: 'popcorn', color: 0xa8456b, need: 34 },
+  { id: 5, name: 'Grand voyage', sub: 'Avion et retour', icon: 'plane', color: 0xd46a2f, need: 50 },
 ];
 
 /* ---------- Fabrication des personnages ---------- */
@@ -93,10 +93,23 @@ const SPOT_FAIL = { spotted: ['REPÉRÉ !', 'On t’a vu une fois de trop. Opér
 
 /* ---------- Les 50 niveaux ---------- */
 type Def = Omit<Level, 'throws' | 'ammo' | 'icon' | 'id' | 'ch' | 'num'> & { icon?: string; throws?: string[]; ammo?: number };
-const N = (scene: string, d: Partial<Def> & Pick<Def, 'name' | 'pitch' | 'rule' | 'people'> & M & { stars3: S }): Def => ({
-  scene, dur: 120, objText: d.objText, ...d,
-  stars: ['Réussir la mission', 'Aucune vie perdue', d.stars3[0]], star3: d.stars3[1],
-} as Def);
+const won = (w: World) => w.result === 'win';
+const noLoss: S = ['Aucune vie perdue', w => w.livesLost === 0];
+/**
+ * Trois étoiles = trois défis. Réussir la mission ne donne jamais d'étoile à lui seul :
+ * elle débloque le niveau suivant, les étoiles récompensent la manière.
+ * Le troisième défi est choisi selon le niveau (discrétion s'il y a des surveillants, sinon vitesse, sinon combo).
+ */
+const extraStar = (d: Partial<Def> & { stars3: S }): S => {
+  const watched = d.maxSpotted !== 0 && !!(d.guards?.length || d.lamps?.length || d.flash || d.torch !== undefined || d.maxSpotted !== undefined);
+  if (watched && d.stars3[0] !== noSpot[0]) return noSpot;
+  if (!d.surviveWin && !d.stars3[0].startsWith('Réussir en moins')) return fast(Math.round((d.dur ?? 120) * 0.55 / 5) * 5);
+  return d.stars3[0].startsWith('Atteindre le combo') ? bites10 : combo(2);
+};
+const N = (scene: string, d: Partial<Def> & Pick<Def, 'name' | 'pitch' | 'rule' | 'people'> & M & { stars3: S }): Def => {
+  const list: S[] = [noLoss, d.stars3, extraStar(d)];
+  return { scene, dur: 120, objText: d.objText, ...d, stars: list.map(x => x[0]), starFns: list.map(([, f]) => (w: World) => won(w) && f(w)) } as Def;
+};
 
 const HOME_ROOM = [{ x: 205, y: 265, dir: 1 as const, furn: 'bed' as const }, { x: 400, y: 530, dir: -1 as const, furn: 'bed' as const }, { x: 225, y: 790, dir: 1 as const, furn: 'couch' as const }];
 const room = (i: number, name: string, o: Opt = {}): PersonDef => { const h = hash(name); return { name, ...HOME_ROOM[i], skin: pk(LOOKS.skins, h, 1), hair: pk(LOOKS.hairs, h, 5), pj: pk(LOOKS.cloth, h, 9), blanket: pk(LOOKS.cloth, h, 13), ...o }; };
@@ -302,15 +315,18 @@ export const CAMPAIGN: Level[] = DEFS.flatMap((ch, ci) => ch.map((d, li) => {
 
 EXTRA.push(...CAMPAIGN);
 
+import { save as SAVE } from '../save';
+/** Niveau terminé au moins une fois (indépendant des étoiles). */
+export const isDone = (id: string) => !!SAVE.done[id];
 export const chapterLevels = (ch: number) => CAMPAIGN.filter(l => l.ch === ch);
 export const starsTotal = (stars: Record<string, number>) => CAMPAIGN.reduce((a, l) => a + (stars[l.id] || 0), 0);
 /** Un chapitre s'ouvre quand le boss du précédent est battu et qu'on a assez d'étoiles. */
-export const chapterOpen = (ch: number, stars: Record<string, number>) => ch === 1 || (starsTotal(stars) >= CHAPTERS[ch - 1].need && (stars[chapterLevels(ch - 1)[9].id] || 0) > 0);
+export const chapterOpen = (ch: number, stars: Record<string, number>) => ch === 1 || (starsTotal(stars) >= CHAPTERS[ch - 1].need && isDone(chapterLevels(ch - 1)[9].id));
 /** Dans un chapitre ouvert, un niveau s'ouvre quand le précédent est réussi. */
 export const levelOpen = (L: Level, stars: Record<string, number>) => {
   if (!chapterOpen(L.ch!, stars)) return false;
   if (L.num === 1) return true;
   const prev = chapterLevels(L.ch!)[L.num! - 2];
-  return (stars[prev.id] || 0) > 0;
+  return isDone(prev.id);
 };
 export const nextLevel = (L: Level) => { const i = CAMPAIGN.indexOf(CAMPAIGN.find(c => c.id === L.id)!); return i >= 0 ? CAMPAIGN[i + 1] : undefined; };
