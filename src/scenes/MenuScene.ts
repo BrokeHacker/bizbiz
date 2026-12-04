@@ -10,7 +10,7 @@ import { sfx } from '../audio';
 import { Painter } from '../pixel/painter';
 import { text, starfield, fadeIn, logo, button, panel, SECONDARY } from '../ui';
 import { music } from '../music';
-import { wallet, openShop } from './ShopScene';
+import { wallet, openShop, hearts } from './ShopScene';
 import { wheelReady } from '../boosters';
 
 export class MenuScene extends Phaser.Scene {
@@ -58,6 +58,7 @@ export class MenuScene extends Phaser.Scene {
     const mv = view(this);
     const mute = this.add.image(mv.x1 - 36, mv.y0 + 36, sfx.muted ? 'speaker_off' : 'speaker').setScale(1.2).setInteractive({ useHandCursor: true });
     wallet(this, mv.x1 - 150, mv.y0 + 36);
+    hearts(this, mv.x1 - 300, mv.y0 + 36);
     mute.on('pointerup', () => { sfx.unlock(); sfx.toggleMute(); mute.setTexture(sfx.muted ? 'speaker_off' : 'speaker'); });
   }
 

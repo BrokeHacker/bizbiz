@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { loseLife } from '../lives';
 import { resolveLevel, mulberry, type LvData } from '../data/levels';
 import { World } from '../game/world';
 import { Renderer, BTN, HOME, MUTE, BOOST_BTN } from '../game/render';
@@ -110,7 +111,7 @@ export class GameScene extends Phaser.Scene {
     const w = this.world;
     {
       const L = w.L, score = Math.floor(w.score);
-      let stars: boolean[] = [], record = false, gemsWon = 0;
+      let stars: boolean[] = [], record = false, gemsWon = 0, lifeLost = false;
       const infected = w.people.filter(p => p.dz).length;
       if (L.infinite) { if (score > save.best) { save.best = score; record = true; persist(); } }
       else if (L.epidemic) {
@@ -129,6 +130,7 @@ export class GameScene extends Phaser.Scene {
       else {
         stars = w.starConds();
         if (w.result === 'win') save.done[L.id] = true;
+        else if (L.ch) { loseLife(); lifeLost = true; }
         // Les étoiles se cumulent d'une partie à l'autre : chaque défi n'a besoin d'être réussi qu'une fois.
         const bits = stars.reduce((b, on, i) => b | (on ? 1 << i : 0), save.sbits[L.id] || 0);
         const fresh = [0, 1, 2].filter(i => (bits & (1 << i)) && !((save.sbits[L.id] || 0) & (1 << i))).length;
@@ -140,7 +142,7 @@ export class GameScene extends Phaser.Scene {
       this.time.delayedCall(450, () => this.scene.start('End', {
         ...this.lv, result: w.result, score, record, stars, t: w.t,
         cracks: w.cracks, bites: w.bites, livesLost: w.livesLost,
-        infected, mutations: w.mutations, gemsWon, boost: undefined, strain: (w.m.germ || { id: L.germ || '' }).id,
+        infected, mutations: w.mutations, gemsWon, lifeLost, boost: undefined, strain: (w.m.germ || { id: L.germ || '' }).id,
       }));
     }
   }

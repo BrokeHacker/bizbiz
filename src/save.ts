@@ -23,12 +23,15 @@ export interface SaveData {
   gift: Record<string, boolean>;
   bought: Record<string, number>;
   wheel: number;
+  /** Vies (méta) et instant de référence de la recharge. */
+  lives: number;
+  livesAt: number;
 }
 
 const KEY = 'bizzbizz_save_v1';
 
 function load(): SaveData {
-  const base: SaveData = { best: 0, stars: {}, done: {}, sbits: {}, muted: false, dex: {}, daily: { n: 0, best: 0, stars: 0, inf: 0 }, epiBest: 0, pseudo: '', received: null, gems: 20, inv: {}, gift: {}, bought: {}, wheel: 0 };
+  const base: SaveData = { best: 0, stars: {}, done: {}, sbits: {}, muted: false, dex: {}, daily: { n: 0, best: 0, stars: 0, inf: 0 }, epiBest: 0, pseudo: '', received: null, gems: 20, inv: {}, gift: {}, bought: {}, wheel: 0, lives: 5, livesAt: Date.now() };
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {

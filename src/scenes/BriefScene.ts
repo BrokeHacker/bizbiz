@@ -9,7 +9,8 @@ import { music } from '../music';
 import { Painter } from '../pixel/painter';
 import { text, panel, button, starfield, fadeIn, keys, SECONDARY } from '../ui';
 import { PRE, unlockNew, isUnlocked, count, type Booster } from '../boosters';
-import { wallet, openShop } from './ShopScene';
+import { wallet, openShop, hearts, openLives } from './ShopScene';
+import { lives } from '../lives';
 import { sfx } from '../audio';
 import { C as CC } from '../config';
 
@@ -100,8 +101,10 @@ export class BriefScene extends Phaser.Scene {
         });
       }
       wallet(this, W - 116, 22);
+      hearts(this, 104, 22);
     }
-    const go = () => this.scene.start('Game', { id: L.id, boost: [...chosen] });
+    const start = () => this.scene.start('Game', { id: L.id, boost: [...chosen] });
+    const go = () => { if (camp && lives() < 1) openLives(this, start); else start(); };
     const back = () => L.ch ? this.scene.start('Map', { ch: L.ch }) : this.scene.start('Menu');
     button(this, W / 2, 776, 'JOUER', go, { w: 400, h: 64, size: 26 });
     button(this, W / 2, 856, 'Retour', back, { w: 192, h: 48, size: 18, ...SECONDARY });

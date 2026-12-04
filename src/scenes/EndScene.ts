@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { lives } from '../lives';
 import { W, T, C, NUM } from '../config';
 import { LEVELS, rankOf, resolveLevel, type LvData } from '../data/levels';
 import { nextLevel, levelOpen } from '../data/campaign';
@@ -9,7 +10,7 @@ import { save } from '../save';
 import { music } from '../music';
 import { text, panel, button, starfield, fadeIn, keys, divider, SECONDARY } from '../ui';
 
-interface EndData extends LvData { infected: number; mutations: number; strain: string; result: string; score: number; gemsWon?: number; record: boolean; stars: boolean[]; t: number; cracks: number; bites: number; livesLost: number }
+interface EndData extends LvData { infected: number; mutations: number; strain: string; result: string; score: number; gemsWon?: number; lifeLost?: boolean; record: boolean; stars: boolean[]; t: number; cracks: number; bites: number; livesLost: number }
 
 const TITLE: Record<string, [string, string]> = {
   win: ['NUIT RÉUSSIE !', T.green],
@@ -91,6 +92,9 @@ export class EndScene extends Phaser.Scene {
     if (d.gemsWon) {
       const gw = text(this, W / 2 + 14, 548, `+${d.gemsWon} Bzz`, 22, T.gold, { fontFamily: NUM }); this.add.image(W / 2 - gw.width / 2 - 6, 548, 'globule');
       this.tweens.add({ targets: gw, scale: 1.12, duration: 380, yoyo: true, repeat: 2, delay: 900 });
+    }
+    if (d.lifeLost) {
+      const lt = text(this, W / 2 + 16, 548, `−1 vie · il t'en reste ${lives()}`, 20, T.pink, { fontFamily: NUM }); this.add.image(W / 2 - lt.width / 2 - 8, 548, 'heart');
     }
     divider(this, 572);
 

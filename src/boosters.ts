@@ -108,6 +108,11 @@ export function makeBoosterTextures(scene: Phaser.Scene) {
     heart(O, 1.15); heart(0xff5d73, 1); p.rect(14, 16, 4, 4, 0xffb3c0);
     p.rect(30, 30, 16, 16, O); p.rect(33, 36, 10, 4, 0xffffff); p.rect(36, 33, 4, 10, 0xffffff);
   });
+  // Cœur des vies (méta)
+  mk('heart', 32, p => {
+    const heart = (c: number, k: number) => p.shape(0, 0, 32, 32, (x, y) => { const X = (x - 16) / (k * 13), Y = -(y - 17) / (k * 13); return (X * X + Y * Y - 0.6) ** 3 - X * X * Y ** 3 * 1.2 < 0; }, c);
+    heart(O, 1.15); heart(0xff5d73, 1); p.rect(8, 9, 4, 4, 0xffb3c0);
+  });
   mk('b_trompe', 48, p => { p.circle(24, 24, 20, O); p.circle(24, 24, 18, 0xd46a2f); p.shape(8, 6, 40, 42, (x, y) => (y < 25 && x > 24 - (25 - y) * 0.1 - 2 && x < 31 - y * 0.25 + 2 && x > 26 - y * 0.25 - 4) || (y >= 22 && y < 26 && x > 16 && x < 33) || (y >= 25 && x > 17 + (y - 25) * 0.25 && x < 24 + (y - 25) * 0.25 - 1 && y < 42), 0xffd166); });
   mk('b_panne', 48, p => {
     p.circle(24, 20, 14, O); p.circle(24, 20, 12, 0xfff2b0); p.rect(18, 32, 12, 10, O); p.rect(20, 32, 8, 8, 0x9aa3b0);

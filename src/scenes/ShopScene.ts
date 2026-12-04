@@ -5,6 +5,7 @@ import { save, persist } from '../save';
 import { sfx } from '../audio';
 import { Painter } from '../pixel/painter';
 import { text, panel, button, SECONDARY } from '../ui';
+import { lives, nextIn, fmt, addLife, watchAd, MAX_LIVES, REFILL_PRICE } from '../lives';
 import { BOOSTERS, PACKS, WHEEL, CONTINUE_PRICE, purchase, buyBooster, bundlePrice, isUnlocked, count, spend, give, today, wheelReady, type BId } from '../boosters';
 
 /* ======================================================================
@@ -30,6 +31,31 @@ export function wallet(scene: Phaser.Scene, x: number, y: number) {
   c.on('pointerup', () => { sfx.unlock(); sfx.play('click'); openShop(scene, 'gems'); });
   scene.events.on('shopClosed', draw);
   return draw;
+}
+
+/** Compteur de vies (cœur + nombre + minuteur), cliquable : ouvre la fenêtre des vies. */
+export function hearts(scene: Phaser.Scene, x: number, y: number) {
+  const c = scene.add.container(x, y);
+  const g = scene.add.graphics(); const p = new Painter(g);
+  const ic = scene.add.image(0, 0, 'heart');
+  const n = text(scene, 0, 1, '', 18, T.white, { fontFamily: NUM });
+  const t = text(scene, 0, 0, '', 18, T.white, { fontFamily: NUM }).setOrigin(0, 0.5);
+  const w = 138;
+  g.clear(); p.rrect(-w / 2 - 3, -21, w + 6, 42, 20, C.ink); p.rrect(-w / 2, -18, w, 36, 17, C.panel2);
+  ic.x = -w / 2 + 20; n.x = ic.x; t.x = ic.x + 24;
+  c.add([g, ic, n, t]);
+  const draw = () => { const k = lives(), ms = nextIn(); n.setText(String(k)); t.setText(k >= MAX_LIVES ? 'PLEIN' : fmt(ms)); t.setColor(k >= MAX_LIVES ? T.green : T.white); };
+  draw(); scene.time.addEvent({ delay: 1000, loop: true, callback: draw });
+  c.setSize(w, 42).setInteractive({ useHandCursor: true });
+  c.on('pointerup', () => { sfx.unlock(); sfx.play('click'); openLives(scene); });
+  scene.events.on('shopClosed', draw);
+  return draw;
+}
+
+/** Ouvre la fenêtre des vies par-dessus la scène courante. */
+export function openLives(scene: Phaser.Scene, onReady?: () => void) {
+  scene.scene.launch('Lives', { from: scene.scene.key, onReady });
+  scene.scene.pause();
 }
 
 /** Ouvre la boutique par-dessus la scène courante (mise en pause). */
@@ -143,6 +169,58 @@ export class ContinueScene extends Phaser.Scene {
     text(this, W / 2, 650, `Tu as ${save.gems} Bzz`, 16, T.dim, { fontFamily: NUM });
     this.events.on('shopClosed', () => this.scene.restart(d));
     button(this, W / 2, 704, 'Abandonner', () => { this.scene.stop(); d.onNo(); }, { w: 200, h: 46, size: 17, ...SECONDARY });
+  }
+}
+
+/** Plus de vies : attendre, regarder une pub (+1) ou payer le plein en Bzz. */
+export class LivesScene extends Phaser.Scene {
+  constructor() { super('Lives'); }
+  create(d: { from: string; onReady?: () => void }) {
+    centerCam(this); veil(this);
+    const close = (ready = false) => {
+      this.scene.stop(); this.scene.resume(d.from); this.scene.get(d.from).events.emit('shopClosed');
+      if (ready && d.onReady) d.onReady();
+    };
+    panel(this, 60, 200, W - 120, 600, 0x2a1220, C.pink);
+    const k = lives(), full = k >= MAX_LIVES;
+    text(this, W / 2, 256, full ? 'VIES AU MAX' : k ? 'TES VIES' : 'PLUS DE VIES !', 32, T.pink);
+    const hy = 340;
+    for (let i = 0; i < MAX_LIVES; i++) this.add.image(W / 2 + (i - 2) * 64, hy, 'heart').setScale(1.7).setAlpha(i < k ? 1 : 0.22);
+    const timer = text(this, W / 2, 410, '', 20, T.white, { fontFamily: NUM });
+    const upd = () => {
+      const ms = nextIn();
+      timer.setText(lives() >= MAX_LIVES ? 'Tu as toutes tes vies !' : `Prochaine vie dans ${fmt(ms)}`);
+      if (lives() !== k) this.scene.restart(d);
+    };
+    upd(); this.time.addEvent({ delay: 1000, loop: true, callback: upd });
+    text(this, W / 2, 446, 'Une vie revient toutes les 20 min', 16, T.dim, { fontFamily: NUM });
+    if (!full) {
+      button(this, W / 2, 530, 'Regarder une pub · +1', () => this.ad(() => { addLife(1); sfx.play('power'); close(true); }),
+        { w: 380, h: 60, size: 22, ...SECONDARY, font: NUM });
+      button(this, W / 2, 620, `Le plein (5) · ${REFILL_PRICE}`, () => {
+        if (spend(REFILL_PRICE)) { addLife(MAX_LIVES); sfx.play('coin'); close(true); }
+        else { this.scene.launch('Shop', { from: 'Lives', tab: 'gems', need: REFILL_PRICE }); this.scene.pause(); }
+      }, { w: 380, h: 62, size: 24, font: NUM, fill: 0x7dffa8, shadow: 0x3fae6a, icon: 'globule', iconScale: 1 });
+      text(this, W / 2, 672, `Tu as ${save.gems} Bzz`, 16, T.dim, { fontFamily: NUM });
+    }
+    this.events.on('shopClosed', () => this.scene.restart(d));
+    button(this, W / 2, 746, full && d.onReady ? 'Jouer' : 'Fermer', () => close(full), { w: 200, h: 48, size: 18, ...(full && d.onReady ? {} : SECONDARY) });
+  }
+
+  /** Pub simulée : 5 secondes d'écran « publicité ». */
+  private ad(done: () => void) {
+    const v = this.add.container(0, 0).setDepth(50);
+    const vw = view(this);
+    const g = this.add.graphics(); new Painter(g).rect(vw.x0, vw.y0, vw.VW, vw.VH, 0x000000, 1); v.add(g);
+    v.add(this.add.zone(vw.x0, vw.y0, vw.VW, vw.VH).setOrigin(0).setInteractive());
+    v.add(text(this, W / 2, 420, 'PUBLICITÉ', 34, T.white));
+    v.add(text(this, W / 2, 470, '(démo : pas de vraie pub)', 16, T.dim));
+    const c = text(this, W / 2, 560, '5', 48, T.gold, { fontFamily: NUM }); v.add(c);
+    let n = 5;
+    this.time.addEvent({ delay: 1000, repeat: 4, callback: async () => {
+      n--; c.setText(String(n));
+      if (n <= 0 && await watchAd()) { v.destroy(); done(); }
+    } });
   }
 }
 

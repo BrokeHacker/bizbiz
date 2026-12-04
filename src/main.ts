@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
+import { save } from './save';
 import '@fontsource/pixelify-sans/400.css';
 import '@fontsource/pixelify-sans/700.css';
 import '@fontsource/lilita-one/400.css';
 import { W, H } from './config';
 import { makeTextures } from './pixel/sprites';
 import { makeBoosterTextures } from './boosters';
-import { ShopScene, ContinueScene, WheelScene } from './scenes/ShopScene';
+import { ShopScene, ContinueScene, WheelScene, LivesScene } from './scenes/ShopScene';
 import { MenuScene } from './scenes/MenuScene';
 import { BriefScene } from './scenes/BriefScene';
 import { GameScene } from './scenes/GameScene';
@@ -35,9 +36,9 @@ async function start() {
     pixelArt: true,
     scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 3 },
-    scene: [BootScene, LandingScene, MenuScene, BriefScene, GameScene, EndScene, DexScene, ChaptersScene, MapScene, ShopScene, ContinueScene, WheelScene],
+    scene: [BootScene, LandingScene, MenuScene, BriefScene, GameScene, EndScene, DexScene, ChaptersScene, MapScene, ShopScene, ContinueScene, WheelScene, LivesScene],
   });
-  (window as any).__game = game; // pratique pour déboguer depuis la console
+  (window as any).__game = game; (window as any).__save = save; // pratique pour déboguer depuis la console
 }
 
 start();
