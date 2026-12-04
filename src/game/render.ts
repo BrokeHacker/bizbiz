@@ -83,9 +83,8 @@ export class Renderer {
     if (w.plan) {
       const pl = w.plan;
       // Souris : vue d'ensemble si le plan tient à une taille lisible, sinon la caméra suit aussi.
-      const fitZ = Math.min(1, (v.VW - 40) / pl.MW, (v.VH - 141 - 80) / pl.MH);
-      this.follow = v.touch || fitZ < 0.5;
-      this.zoom = v.touch ? 1 : Math.max(0.5, fitZ);
+      // Jeu pensé pour le mobile : la caméra suit toujours le moustique, sans zoom.
+      this.follow = true; this.zoom = 1;
       this.scene.cameras.main.setZoom(this.zoom).setBackgroundColor(0x0b0d1a);
       this.camInit = false;
       this.bg = bakeMap(this.scene, w, pl).setDepth(0); this.addW(this.bg);
@@ -493,36 +492,41 @@ export class Renderer {
     });
   }
 
-  /** Mini-carte (tactile) : pièces, portes, dormeurs, moustique. */
-  private drawMiniMap() {
-    const w = this.w, pl = w.plan!, P = this.gHud, v = this.v;
-    const s = 130 / Math.max(pl.MW, pl.MH * 0.75), mw = pl.MW * s, mh = pl.MH * s, x0 = v.VW - mw - 14, y0 = 152;
-    P.box(x0 - 6, y0 - 6, mw + 12, mh + 12, 6, 0x0c0a1c, C.border, 0.85);
-    pl.rooms.forEach((r, i) => P.rect(x0 + r.x0 * s, y0 + r.y0 * s, (r.x1 - r.x0) * s, (r.y1 - r.y0) * s, i === w.mRoom ? 0x4a3f7a : 0x2a2244));
-    pl.doors.forEach((g, i) => P.rect(x0 + g.cx * s - 4, y0 + g.cy * s - 4, 8, 8, w.doorOpen[i] ? 0x7dffa8 : 0xff5d73));
-    for (const p of w.people) {
-      if (p.out) continue;
-      const b = w.bodyPos(p), c = p.state === 'rage' ? 0xff5d73 : p.state === 'awake' ? 0xff8a5c : p.cracked ? 0x7dffa8 : 0xe8e4ff;
-      P.circle(x0 + b.x * s, y0 + b.y * s, 4, c);
-    }
-    if (Math.floor(w.t * 4) % 2) P.circle(x0 + w.m.x * s, y0 + w.m.y * s, 4, 0xffd166);
-    // cadre de la vue
-    const cam = this.scene.cameras.main;
-    const wv = cam.worldView, ex = (u: number) => clamp(u, x0, x0 + mw), ey = (u: number) => clamp(u, y0, y0 + mh);
-    const vx = ex(x0 + wv.x * s), vy = ey(y0 + (wv.y + 141 / cam.zoom) * s), vw = ex(x0 + (wv.x + wv.width) * s) - vx, vh = ey(y0 + (wv.y + wv.height - 120 / cam.zoom) * s) - vy;
-    P.rect(vx, vy, vw, 2, 0xffffff, 0.5); P.rect(vx, vy + vh, vw, 2, 0xffffff, 0.5); P.rect(vx, vy, 2, vh, 0xffffff, 0.5); P.rect(vx + vw, vy, 2, vh, 0xffffff, 0.5);
-    // flèches vers les dormeurs hors de l'écran
-    for (const p of w.people) {
-      if (p.out) continue;
-      const b = w.bodyPos(p), sx = (b.x - wv.x) * cam.zoom, sy = (b.y - wv.y) * cam.zoom;
-      if (sx > 0 && sx < v.VW && sy > 100 && sy < v.VH) continue;
-      let ax = clamp(sx, 30, v.VW - 30); const ay = clamp(sy, 175, v.VH - 150);
-      if (ay < y0 + mh + 26) ax = Math.min(ax, x0 - 30);
-      const ang = Math.atan2(sy - ay, sx - ax);
-      P.circle(ax, ay, 17, INK, 0.85); P.circle(ax, ay, 14, p.cracked ? 0x2f6b4a : 0x3c3266);
-      P.line(ax + Math.cos(ang) * 14, ay + Math.sin(ang) * 14, ax + Math.cos(ang) * 26, ay + Math.sin(ang) * 26, 6, 0xffd166);
-      this.hudTxt.get(p.name[0], ax, ay - 1, 16, p.cracked ? '#7dffa8' : T.white);
-    }
+  /** Flèche épaisse (contour encre) de pointe (x, y), orientée selon ang. */
+  private arrow(x: number, y: number, ang: number, c: number, sz = 1) {
+    const g = this.gHud.g, ca = Math.cos(ang), sa = Math.sin(ang), pt = (f: number, s2: number) => [x + ca * f * sz - sa * s2 * sz, y + sa * f * sz + ca * s2 * sz];
+    const draw = (col: number, k: number) => {
+      const [ax, ay] = pt(k * 0.9, 0), [bx, by] = pt(-24 - k, -18 - k), [cx, cy] = pt(-24 - k, 18 + k);
+      g.fillStyle(col, 1).fillTriangle(ax, ay, bx, by, cx, cy);
+      const q = [pt(-22, -8 - k), pt(-48 - k, -8 - k), pt(-48 - k, 8 + k), pt(-22, 8 + k)];
+      g.fillPoints(q.map(([u, v]) => new Phaser.Geom.Point(u, v)), true);
+    };
+    draw(INK, 4); draw(c, 0);
+  }
+
+  /** Flèches vers les portes de la pièce où se trouve le moustique (au bord de l'écran si la porte est hors champ). */
+  private drawDoorArrows() {
+    const w = this.w, pl = w.plan!, v = this.v, cam = this.scene.cameras.main, wv = cam.worldView, z = cam.zoom;
+    const top = 150, bot = v.VH - 140, bob = Math.sin(w.t * 6) * 6;
+    pl.doors.forEach((g, i) => {
+      if (g.d.a !== w.mRoom && g.d.b !== w.mRoom) return;
+      const open = w.doorOpen[i], col = open ? 0x7dffa8 : 0xffb36e;
+      const near = g.d.a === w.mRoom ? g.pa : g.pb;
+      // vers où pointe la flèche : de la pièce du moustique vers la porte
+      const dir = Math.atan2(g.cy - near.y, g.cx - near.x);
+      const sx = (g.cx - wv.x) * z, sy = (g.cy - wv.y) * z;
+      let ax: number, ay: number, ang: number;
+      if (sx > 20 && sx < v.VW - 20 && sy > top && sy < bot) {
+        ax = sx - Math.cos(dir) * (46 + bob); ay = sy - Math.sin(dir) * (46 + bob); ang = dir;
+      } else {
+        ax = clamp(sx, 40, v.VW - 40); ay = clamp(sy, top + 20, bot - 20);
+        ang = Math.atan2(sy - ay, sx - ax);
+        ax -= Math.cos(ang) * bob; ay -= Math.sin(ang) * bob;
+      }
+      this.arrow(ax, ay, ang, col);
+      const lx = ax - Math.cos(ang) * 70, ly = ay - Math.sin(ang) * 70 + (Math.abs(Math.sin(ang)) > 0.7 ? 0 : -2);
+      this.hudTxt.get(open ? 'PORTE' : 'FERMÉE', clamp(lx, 50, v.VW - 50), clamp(ly, top + 10, bot), 15, open ? '#7dffa8' : '#ffb36e');
+    });
   }
 
   /* ================= HUD ================= */
@@ -553,7 +557,7 @@ export class Renderer {
     P.box(HOME.x - 20, HOME.y - 18, 40, 36, 6, C.panel2, INK, 0.9); I.get('home', HOME.x, HOME.y, 1);
     P.box(MUTE.x - 20, MUTE.y - 18, 40, 36, 6, C.panel2, INK, 0.9); I.get(sfx.muted ? 'speaker_off' : 'speaker', MUTE.x, MUTE.y, 1);
 
-    if (w.plan && this.follow) this.drawMiniMap();
+    if (w.plan) this.drawDoorArrows();
 
     // Bonus en partie : icône, stock (ou + pour en acheter), minuteur de l'effet en cours
     for (const B of BOOST_BTN) {
