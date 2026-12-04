@@ -1,4 +1,4 @@
-# Bizzbizz
+# BzzBzz
 
 Tu es un moustique. Ils veulent dormir. Pas question.
 
@@ -26,7 +26,7 @@ npm run preview   # sert dist/ en local pour vérifier
 
 Le dépôt est prêt pour **Netlify** (`netlify.toml`) et **Vercel** (`vercel.json`) :
 
-1. Sur netlify.com (ou vercel.com), « Add new site » → « Import from GitHub » → choisis le dépôt `bizzbizz`.
+1. Sur netlify.com (ou vercel.com), « Add new site » → « Import from GitHub » → choisis le dépôt `bizbiz`.
 2. Les réglages sont détectés automatiquement (build : `npm run build`, dossier : `dist`).
 3. Chaque `git push` redéploie le jeu.
 

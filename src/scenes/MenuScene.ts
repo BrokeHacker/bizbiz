@@ -5,7 +5,7 @@ import { responsiveMenu, view } from '../view';
 import { save } from '../save';
 import { sfx } from '../audio';
 import { Painter } from '../pixel/painter';
-import { text, starfield, fadeIn } from '../ui';
+import { text, starfield, fadeIn, logo } from '../ui';
 import { music } from '../music';
 
 export class MenuScene extends Phaser.Scene {
@@ -20,7 +20,7 @@ export class MenuScene extends Phaser.Scene {
     let f = 0;
     this.time.addEvent({ delay: 70, loop: true, callback: () => { f++; mos.setTexture(f % 2 ? 'mosq_b2' : 'mosq_a2'); mos.x = W / 2 + Math.sin(f * 0.3) * 18; } });
 
-    text(this, W / 2, 210, 'BIZZBIZZ', 72, T.gold, { fontStyle: 'bold' });
+    logo(this, W / 2, 208);
     text(this, W / 2, 266, 'Tu es un moustique. Ils veulent dormir.', 19, T.dim);
 
     LEVELS.forEach((L, i) => {
