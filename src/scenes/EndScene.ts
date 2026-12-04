@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { W, T, C } from '../config';
 import { ALL_LEVELS, LEVELS, rankOf } from '../data/levels';
+import { responsiveMenu } from '../view';
 import { save } from '../save';
 import { music } from '../music';
 import { text, panel, button, starfield, fadeIn, keys, divider, SECONDARY } from '../ui';
@@ -32,7 +33,7 @@ export class EndScene extends Phaser.Scene {
   create(d: EndData) {
     const L = ALL_LEVELS.find(l => l.id === d.id)!, idx = LEVELS.indexOf(L);
     const won = d.result === 'win', hasNext = won && idx >= 0 && idx < LEVELS.length - 1;
-    fadeIn(this); starfield(this);
+    responsiveMenu(this, d); fadeIn(this); starfield(this);
     this.time.delayedCall(won ? 700 : 300, () => music.play());
     panel(this, 40, 70, W - 80, 820, C.panel);
 

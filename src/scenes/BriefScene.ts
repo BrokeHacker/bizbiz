@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { W, T, C } from '../config';
 import { ALL_LEVELS, LEVELS, THROW } from '../data/levels';
 import { World } from '../game/world';
+import { responsiveMenu } from '../view';
 import { save } from '../save';
 import { music } from '../music';
 import { Painter } from '../pixel/painter';
@@ -17,7 +18,7 @@ export class BriefScene extends Phaser.Scene {
   create(data: { id: string }) {
     const L = ALL_LEVELS.find(l => l.id === data.id) || LEVELS[0];
     const idx = LEVELS.indexOf(L);
-    fadeIn(this); starfield(this); music.play();
+    responsiveMenu(this, data); fadeIn(this); starfield(this); music.play();
     panel(this, 40, 50, W - 80, 850, C.panel);
 
     this.add.image(W / 2, 112, L.icon).setScale(2.2);

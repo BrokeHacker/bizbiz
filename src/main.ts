@@ -26,7 +26,7 @@ async function start() {
     width: W, height: H,
     backgroundColor: '#0b0d1a',
     pixelArt: true,
-    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+    scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 3 },
     scene: [BootScene, MenuScene, BriefScene, GameScene, EndScene],
   });

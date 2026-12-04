@@ -3,6 +3,7 @@ import { FONT, C, T } from './config';
 import { Painter } from './pixel/painter';
 import { sfx } from './audio';
 import { noLig } from './util';
+import { view } from './view';
 
 export function text(scene: Phaser.Scene, x: number, y: number, s: string, size = 18, color = T.white, opts: Partial<Phaser.Types.GameObjects.Text.TextStyle> = {}) {
   return scene.add.text(x, y, noLig(s), {
@@ -50,9 +51,11 @@ export function button(scene: Phaser.Scene, x: number, y: number, label: string,
 /** Fond étoilé commun aux écrans de menu. */
 export function starfield(scene: Phaser.Scene) {
   const g = scene.add.graphics(); const p = new Painter(g);
-  p.rect(0, 0, 600, 960, 0x0b0d1a);
-  for (let i = 0; i < 70; i++) {
-    const x = (i * 137) % 600, y = (i * 211) % 960, c = i % 5 === 0 ? 0xffd166 : 0x3a3466;
+  const v = view(scene), w = v.x1 - v.x0, h = v.y1 - v.y0;
+  p.rect(v.x0, v.y0, w, h, 0x0b0d1a);
+  const n = Math.round(70 * w * h / (600 * 960));
+  for (let i = 0; i < n; i++) {
+    const x = v.x0 + (i * 137) % w, y = v.y0 + (i * 211) % h, c = i % 5 === 0 ? 0xffd166 : 0x3a3466;
     p.rect(x, y, 3, 3, c);
   }
   return g;

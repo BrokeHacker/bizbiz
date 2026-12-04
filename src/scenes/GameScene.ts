@@ -6,6 +6,7 @@ import { sfx } from '../audio';
 import { music } from '../music';
 import { save, persist } from '../save';
 import { dist } from '../util';
+import { onResize } from '../view';
 
 export class GameScene extends Phaser.Scene {
   private world!: World;
@@ -25,7 +26,7 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.fadeIn(180, 11, 13, 26);
 
     // Le doigt cache le moustique : sur tactile, on vise un peu au-dessus du doigt.
-    const aim = (p: Phaser.Input.Pointer) => this.world.setTarget(p.x, p.y - (p.wasTouch ? 56 : 0));
+    const aim = (p: Phaser.Input.Pointer) => { const c = this.cameras.main; this.world.setTarget(p.x + c.scrollX, p.y + c.scrollY - (p.wasTouch ? 56 : 0)); };
     const hit = (p: Phaser.Input.Pointer, b: { x: number; y: number; r: number }, pad = 10) => dist(p.x, p.y, b.x, b.y) < b.r + pad;
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
@@ -44,6 +45,7 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-SPACE', () => this.world.tryBite());
     this.input.keyboard?.on('keydown-ESC', () => this.quit());
 
+    onResize(this, () => this.rend.layout());
     this.events.once('shutdown', () => { sfx.buzz(0); this.rend.destroy(); });
   }
 

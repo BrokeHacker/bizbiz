@@ -2,18 +2,30 @@ import Phaser from 'phaser';
 import { W, H } from '../config';
 import { Painter } from '../pixel/painter';
 import type { World } from './world';
+import type { View } from '../view';
+
+/** Zone visible en coordonnées du monde (le décor déborde de la zone de jeu 600 × 960). */
+let B = { x0: 0, y0: 0, x1: W, y1: H };
+const al = (v: number, o: number, step: number) => o + Math.floor((v - o) / step) * step;
 
 /** Décors fixes, peints une seule fois puis figés dans une RenderTexture. */
 
 function planks(p: Painter, base: number, line = 0x000000, a = 0.22) {
-  p.rect(0, 0, W, H, base);
-  for (let y = 150; y < H; y += 48) {
-    p.rect(0, y, W, 3, line, a);
+  const w = B.x1 - B.x0;
+  p.rect(B.x0, B.y0, w, B.y1 - B.y0, base);
+  for (let y = 150; y < B.y1; y += 48) {
+    p.rect(B.x0, y, w, 3, line, a);
     const o = (y / 48) % 2 ? 0 : 90;
-    for (let x = o; x < W; x += 180) p.rect(x, y, 3, 48, line, a);
+    for (let x = al(B.x0, o, 180); x < B.x1; x += 180) p.rect(x, y, 3, 48, line, a);
     // petites veines du bois
-    for (let x = (y * 7) % 60; x < W; x += 75) p.rect(x, y + 18, 24, 3, line, a * 0.4);
+    for (let x = al(B.x0, (y * 7) % 60, 75); x < B.x1; x += 75) p.rect(x, y + 18, 24, 3, line, a * 0.4);
   }
+}
+
+/** Mur du fond, du haut de l'écran jusqu'au plancher, avec plinthe. */
+function wall(p: Painter, c: number) {
+  p.rect(B.x0, B.y0, B.x1 - B.x0, 150 - B.y0, c);
+  p.rect(B.x0, 147, B.x1 - B.x0, 3, 0x000000, 0.3);
 }
 
 function windowPane(p: Painter, x: number, y: number, w: number, h: number, wall: number, moon = true) {
@@ -26,7 +38,7 @@ function windowPane(p: Painter, x: number, y: number, w: number, h: number, wall
 
 function sceneRoom(p: Painter) {
   planks(p, 0x3a2c3f);
-  p.rect(0, 90, W, 60, 0x2b2540);
+  wall(p, 0x2b2540);
   windowPane(p, 240, 96, 130, 48, 0x2b2540);
   p.ellipse(300, 660, 170, 90, 0x5a3550);
   p.ellipse(300, 660, 140, 68, 0x7d4a6c); p.ellipse(300, 660, 134, 62, 0x5a3550);
@@ -37,7 +49,7 @@ function sceneRoom(p: Painter) {
 
 function sceneTeen(p: Painter) {
   planks(p, 0x2f2a44, 0x000000, 0.25);
-  p.rect(0, 90, W, 60, 0x3b2f5c);
+  wall(p, 0x3b2f5c);
   p.box(40, 98, 62, 46, 4, 0xff5d73); p.rect(52, 108, 38, 6, 0xffffff);
   p.box(118, 100, 48, 42, 4, 0x4fc3f7);
   windowPane(p, 250, 96, 110, 48, 0x3b2f5c);
@@ -52,8 +64,9 @@ function sceneTeen(p: Painter) {
 }
 
 function sceneTent(p: Painter) {
-  p.rect(0, 0, W, H, 0x14261b);
-  for (let i = 0; i < 70; i++) { const x = (i * 97) % W, y = 100 + (i * 61) % 860; p.line(x, y, x + 3, y - 9, 3, 0x78aa6e, 0.25); }
+  p.rect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0, 0x14261b);
+  const bw = B.x1 - B.x0, bh = B.y1 - B.y0, n = Math.round(70 * bw * bh / (W * H));
+  for (let i = 0; i < n; i++) { const x = B.x0 + (i * 97) % bw, y = B.y0 + 30 + (i * 61) % (bh - 30); p.line(x, y, x + 3, y - 9, 3, 0x78aa6e, 0.25); }
   p.box(40, 112, 520, 820, 34, 0x7a4520);
   p.rrect(58, 130, 484, 784, 26, 0xa35d28);
   const seam = (x1: number, y1: number, x2: number, y2: number) => p.line(x1, y1, x2, y2, 3, 0x3c1e0a, 0.35);
@@ -66,7 +79,7 @@ function sceneTent(p: Painter) {
 
 function sceneParents(p: Painter) {
   planks(p, 0x3d2f2a);
-  p.rect(0, 90, W, 60, 0x4a3a33);
+  wall(p, 0x4a3a33);
   windowPane(p, 400, 96, 120, 48, 0x4a3a33);
   p.box(95, 236, 272, 268, 14, 0x5b3a29); p.rrect(103, 244, 256, 252, 10, 0xe8e2d6);
   p.box(385, 232, 60, 60, 8, 0x5b3a29); p.rrect(398, 244, 34, 20, 4, 0xcfd8dc);
@@ -93,11 +106,12 @@ function furniture(p: Painter, w: World) {
   }
 }
 
-export function bakeBackground(scene: Phaser.Scene, w: World) {
+export function bakeBackground(scene: Phaser.Scene, w: World, v: View) {
+  B = { x0: v.x0, y0: v.y0, x1: v.x1, y1: v.y1 };
   const g = scene.make.graphics({}, false); const p = new Painter(g);
   (SCENES[w.L.scene] || sceneRoom)(p);
   furniture(p, w);
-  const rt = scene.add.renderTexture(0, 0, W, H).setOrigin(0, 0);
-  rt.draw(g); g.destroy();
+  const rt = scene.add.renderTexture(v.x0, v.y0, v.VW, v.VH).setOrigin(0, 0);
+  rt.draw(g, v.OX, v.OY); g.destroy();
   return rt;
 }

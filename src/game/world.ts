@@ -65,7 +65,9 @@ export class World {
   }
 
   /* ---------- Entrées ---------- */
-  setTarget(x: number, y: number) { this.m.tx = clamp(x, 12, W - 12); this.m.ty = clamp(y, 100, H - 12); }
+  /** Zone où le moustique peut voler (la zone visible, qui dépasse la zone de jeu sur grand écran). */
+  bounds = { x0: 0, y0: 0, x1: W, y1: H };
+  setTarget(x: number, y: number) { const b = this.bounds; this.m.tx = clamp(x, b.x0 + 12, b.x1 - 12); this.m.ty = clamp(y, b.y0 + 100, b.y1 - 12); }
 
   tryBite() {
     const m = this.m; if (m.bite || m.dead > 0 || this.over) return;
@@ -168,7 +170,7 @@ export class World {
       q.x += q.vx * dt; q.y += q.vy * dt; q.rot += q.spin * dt; q.trav += Math.hypot(q.vx, q.vy) * dt;
       if (m.dead <= 0 && m.inv <= 0 && dist(q.x, q.y, m.x, m.y) < T.r) { this.say(q.owner, pick(LINES.hit)); this.loseLife(T.hit); q.done = true; q.drop = !T.cloud; }
       else if (q.trav >= q.range) { q.done = true; if (T.cloud) { this.clouds.push({ x: q.x, y: q.y, r: T.cloud, t: T.cloudT!, max: T.cloudT! }); this.onSfx('spray'); } else q.drop = true; }
-      else if (q.x < -60 || q.x > W + 60 || q.y < 40 || q.y > H + 60) q.done = true;
+      else if (q.x < this.bounds.x0 - 60 || q.x > this.bounds.x1 + 60 || q.y < this.bounds.y0 + 40 || q.y > this.bounds.y1 + 60) q.done = true;
       if (q.done && q.drop) {
         this.floor.push({ x: clamp(q.x, 20, W - 20), y: clamp(q.y, 160, H - 20), type: q.type, rot: q.rot, life: 30 });
         this.onSfx('thud');
@@ -241,7 +243,7 @@ export class World {
   /* ---------- Mises à jour ---------- */
   updMos(dt: number) {
     const m = this.m; m.wing += dt * 70; if (m.inv > 0) m.inv -= dt;
-    if (m.dead > 0) { m.vy += 900 * dt; m.y = Math.min(H - 24, m.y + m.vy * dt); return; }
+    if (m.dead > 0) { m.vy += 900 * dt; m.y = Math.min(this.bounds.y1 - 24, m.y + m.vy * dt); return; }
     if (m.bite) {
       const b = m.bite; b.t += dt; const k = Math.min(1, dt * 20); m.x += (b.x - m.x) * k; m.y += (b.y - m.y) * k; m.vx = 0; m.vy = 0;
       if (b.t >= 0.7) { this.finishBite(b); m.bite = null; }
@@ -251,7 +253,7 @@ export class World {
     m.vx += ax * dt; m.vy += ay * dt;
     const wt = this.t * 7; m.vx += Math.sin(wt * 1.3) * 380 * dt; m.vy += Math.cos(wt * 1.7) * 380 * dt;
     const sp = Math.hypot(m.vx, m.vy), MAX = 470; if (sp > MAX) { m.vx *= MAX / sp; m.vy *= MAX / sp; }
-    m.x = clamp(m.x + m.vx * dt, 8, W - 8); m.y = clamp(m.y + m.vy * dt, 98, H - 8);
+    m.x = clamp(m.x + m.vx * dt, this.bounds.x0 + 8, this.bounds.x1 - 8); m.y = clamp(m.y + m.vy * dt, this.bounds.y0 + 98, this.bounds.y1 - 8);
     if (sp > 40) { let da = Math.atan2(m.vy, m.vx) - m.ang; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283; m.ang += da * Math.min(1, dt * 10); }
     m.blood -= 2.3 * dt; if (m.blood <= 0) { m.blood = 55; this.loseLife('ÉPUISÉ !'); }
   }

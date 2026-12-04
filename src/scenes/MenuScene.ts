@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { W, C, T } from '../config';
 import { LEVELS, INFINITE, unlocked, type Level } from '../data/levels';
+import { responsiveMenu, view } from '../view';
 import { save } from '../save';
 import { sfx } from '../audio';
 import { Painter } from '../pixel/painter';
@@ -12,7 +13,7 @@ export class MenuScene extends Phaser.Scene {
 
   create() {
     sfx.buzz(0);
-    fadeIn(this); starfield(this); music.play();
+    responsiveMenu(this); fadeIn(this); starfield(this); music.play();
 
     const mos = this.add.image(W / 2, 120, 'mosq_a2').setScale(4);
     this.tweens.add({ targets: mos, y: 104, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
@@ -33,7 +34,8 @@ export class MenuScene extends Phaser.Scene {
 
     if (!sfx.ctx) this.startVeil();
 
-    const mute = this.add.image(W - 36, 36, sfx.muted ? 'speaker_off' : 'speaker').setScale(1.2).setInteractive({ useHandCursor: true });
+    const mv = view(this);
+    const mute = this.add.image(mv.x1 - 36, mv.y0 + 36, sfx.muted ? 'speaker_off' : 'speaker').setScale(1.2).setInteractive({ useHandCursor: true });
     mute.on('pointerup', () => { sfx.unlock(); sfx.toggleMute(); mute.setTexture(sfx.muted ? 'speaker_off' : 'speaker'); });
   }
 
@@ -45,12 +47,13 @@ export class MenuScene extends Phaser.Scene {
   private startVeil() {
     const veil = this.add.container(0, 0).setDepth(50);
     const g = this.add.graphics(); const p = new Painter(g);
-    p.rect(0, 300, W, 660, 0x0b0d1a, 0.92);
+    const v = view(this);
+    p.rect(v.x0, 300, v.x1 - v.x0, v.y1 - 300, 0x0b0d1a, 0.92);
     const t = text(this, W / 2, 560, 'TOUCHE POUR COMMENCER', 26, T.gold);
     const hint = text(this, W / 2, 606, 'son conseillé', 15, T.dim);
     veil.add([g, t, hint]);
     this.tweens.add({ targets: t, alpha: 0.25, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    const zone = this.add.zone(0, 0, W, 960).setOrigin(0).setInteractive().setDepth(51);
+    const zone = this.add.zone(v.x0, v.y0, v.VW, v.VH).setOrigin(0).setInteractive().setDepth(51);
     const go = () => {
       zone.destroy(); this.input.keyboard?.off('keydown', go);
       sfx.unlock(); music.play(); sfx.play('click');

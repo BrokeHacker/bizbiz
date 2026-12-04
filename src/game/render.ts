@@ -6,9 +6,11 @@ import { clamp, dist, rand } from '../util';
 import { sfx } from '../audio';
 import { ImgPool, TxtPool } from './pools';
 import { bakeBackground } from './backgrounds';
+import { view, type View } from '../view';
 import type { World, Person } from './world';
 
 /** Zones tactiles du HUD (partagées avec la scène pour l'entrée). */
+/** Positions en coordonnées écran ; recalculées à chaque changement de taille (voir layout()). */
 export const BTN = { x: 512, y: 868, r: 62 };
 export const HOME = { x: W - 82, y: 118, r: 22 };
 export const MUTE = { x: W - 34, y: 118, r: 22 };
@@ -30,13 +32,16 @@ export class Renderer {
   private gHud: Painter;
   private floorImg: ImgPool; private overImg: ImgPool; private mosImg: ImgPool; private throwImg: ImgPool; private hudImg: ImgPool;
   private overTxt: TxtPool; private fxTxt: TxtPool; private hudTxt: TxtPool;
+  private bg: Phaser.GameObjects.RenderTexture | null = null;
+  private addW!: (o: Phaser.GameObjects.GameObject) => void;
+  private v!: View;
 
   constructor(private scene: Phaser.Scene, private w: World) {
     const addW = (o: Phaser.GameObjects.GameObject) => { this.worldObjs.push(o); this.hudCam?.ignore(o); };
     const addH = (o: Phaser.GameObjects.GameObject) => { this.hudObjs.push(o); scene.cameras.main.ignore(o); };
     this.hudCam = scene.cameras.add(0, 0, W, H);
-
-    const bg = bakeBackground(scene, w).setDepth(0); addW(bg);
+    this.addW = addW;
+    this.layout();
     const gfx = (depth: number, add: typeof addW) => { const g = scene.add.graphics().setDepth(depth); add(g); return g; };
     this.floorImg = new ImgPool(scene, 1, addW);
     this.gPeople = new Painter(gfx(2, addW));
@@ -58,11 +63,24 @@ export class Renderer {
 
   destroy() { this.scene.cameras.remove(this.hudCam); }
 
+  /** Adapte tout à la taille de l'écran : caméras, décor, limites de vol, HUD. */
+  layout() {
+    const v = this.v = view(this.scene), w = this.w;
+    this.scene.cameras.main.setSize(v.VW, v.VH);
+    this.hudCam.setSize(v.VW, v.VH);
+    w.bounds = { x0: v.x0, y0: v.y0, x1: v.x1, y1: v.y1 };
+    this.bg?.destroy();
+    this.bg = bakeBackground(this.scene, w, v).setDepth(0); this.addW(this.bg);
+    // HUD : en haut, bords gauche/droit de l'écran ; bouton PIQUER en bas à droite
+    HOME.x = v.VW - 82; MUTE.x = v.VW - 34;
+    BTN.x = v.VW - 88; BTN.y = v.VH - 92;
+  }
+
   /* ================= Frame ================= */
   draw() {
     const w = this.w, cam = this.scene.cameras.main;
-    const s = w.shake > 0.5 ? w.shake : 0;
-    cam.setScroll(s ? Math.round(rand(-s, s)) : 0, s ? Math.round(rand(-s, s)) : 0);
+    const s = w.shake > 0.5 ? w.shake : 0, v = this.v;
+    cam.setScroll(-v.OX + (s ? Math.round(rand(-s, s)) : 0), -v.OY + (s ? Math.round(rand(-s, s)) : 0));
 
     for (const p of [this.floorImg, this.overImg, this.mosImg, this.throwImg, this.hudImg]) p.begin();
     for (const p of [this.overTxt, this.fxTxt, this.hudTxt]) p.begin();
@@ -74,8 +92,8 @@ export class Renderer {
     for (const p of w.people) this.drawPerson(p);
 
     const lit = w.light > 0 ? Math.min(1, w.light / 0.4) * (w.light > 2.9 ? (Math.random() < 0.5 ? 0.6 : 1) : 1) : 0;
-    this.gDark.fillStyle(C.night, 0.62 * (1 - lit)).fillRect(-40, -40, W + 80, H + 80);
-    if (lit > 0) this.gDark.fillStyle(0xffe696, 0.12 * lit).fillRect(-40, -40, W + 80, H + 80);
+    this.gDark.fillStyle(C.night, 0.62 * (1 - lit)).fillRect(v.x0 - 40, v.y0 - 40, v.VW + 80, v.VH + 80);
+    if (lit > 0) this.gDark.fillStyle(0xffe696, 0.12 * lit).fillRect(v.x0 - 40, v.y0 - 40, v.VW + 80, v.VH + 80);
 
     for (const p of w.people) if (p.pose !== 'lying') this.drawStanding(p);
     this.drawTorch();
@@ -84,10 +102,10 @@ export class Renderer {
     for (const q of w.parts) { const r = Math.max(3, Math.round(q.r)); this.gOver.rect(q.x - r / 2, q.y - r / 2, r, r, q.c, q.life / q.max); }
     this.drawMos();
     this.drawThrows();
-    for (const t of w.texts) this.fxTxt.get(t.t, clamp(t.x, 90, W - 90), t.y, t.big ? 26 : 17, t.c, { alpha: Math.min(1, t.life / t.max * 2) });
+    for (const t of w.texts) this.fxTxt.get(t.t, clamp(t.x, v.x0 + 90, v.x1 - 90), t.y, t.big ? 26 : 17, t.c, { alpha: Math.min(1, t.life / t.max * 2) });
     if (lit > 0) {
-      this.fxTxt.get('LUMIÈRE ! Cache-toi !', 316, 160, 20, T.lamp);
-      this.overImg.get('bulb', 170, 160, 1);
+      this.fxTxt.get('LUMIÈRE ! Cache-toi !', 316, 180, 20, T.lamp);
+      this.overImg.get('bulb', 170, 180, 1);
     }
     this.drawHUD();
 
@@ -323,8 +341,8 @@ export class Renderer {
 
   /* ================= HUD ================= */
   private drawHUD() {
-    const w = this.w, m = w.m, L = w.L, P = this.gHud, I = this.hudImg, X = this.hudTxt;
-    P.rect(0, 0, W, 90, 0x0c0a1c, 0.94); P.rect(0, 90, W, 3, C.border); P.rect(0, 93, W, 48, 0x0c0a1c, 0.55);
+    const w = this.w, m = w.m, L = w.L, P = this.gHud, I = this.hudImg, X = this.hudTxt, VW = this.v.VW, cx = VW / 2;
+    P.rect(0, 0, VW, 90, 0x0c0a1c, 0.94); P.rect(0, 90, VW, 3, C.border); P.rect(0, 93, VW, 48, 0x0c0a1c, 0.55);
     for (let i = 0; i < 3; i++) I.get(i < m.lives ? 'life' : 'life_off', 30 + i * 44, 27, 1);
     I.get('drop', 22, 63, 1);
     P.rect(39, 51, 156, 22, INK); P.rect(42, 54, 150, 16, 0x2a2244);
@@ -332,16 +350,16 @@ export class Renderer {
     if (m.blood < 25 && Math.floor(w.t * 4) % 2) X.get("Pique quelqu'un !", 204, 62, 14, T.rose, { ox: 0 });
     if (L.infinite) {
       const sec = Math.floor(w.t), mm = Math.floor(sec / 60), ss = sec % 60;
-      X.get(mm + ':' + (ss < 10 ? '0' : '') + ss, 318, 32, 32, T.gold);
-      I.get('infinity', 262, 32, 1);
-      X.get('Difficulté x' + w.nightFactor().toFixed(1), 300, 68, 14, T.dim);
+      X.get(mm + ':' + (ss < 10 ? '0' : '') + ss, cx + 18, 32, 32, T.gold);
+      I.get('infinity', cx - 38, 32, 1);
+      X.get('Difficulté x' + w.nightFactor().toFixed(1), cx, 68, 14, T.dim);
     } else {
       const mins = Math.floor(Math.min(1, w.t / w.dur) * 360), hh = Math.floor(mins / 60), mm = mins % 60;
-      X.get('0' + hh + ':' + (mm < 10 ? '0' : '') + mm, 300, 32, 34, T.gold);
-      X.get(L.name, 300, 68, 14, T.dim);
+      X.get('0' + hh + ':' + (mm < 10 ? '0' : '') + mm, cx, 32, 34, T.gold);
+      X.get(L.name, cx, 68, 14, T.dim);
     }
-    X.get(Math.floor(w.score).toLocaleString('fr-FR'), W - 16, 30, 28, T.white, { ox: 1 });
-    if (w.combo > 1) X.get('COMBO x' + w.combo, W - 16, 64, 16, '#ff8a5c', { ox: 1 });
+    X.get(Math.floor(w.score).toLocaleString('fr-FR'), VW - 16, 30, 28, T.white, { ox: 1 });
+    if (w.combo > 1) X.get('COMBO x' + w.combo, VW - 16, 64, 16, '#ff8a5c', { ox: 1 });
     X.get(L.objText(w), 14, 118, 16, T.gold, { ox: 0 });
     P.box(HOME.x - 20, HOME.y - 18, 40, 36, 6, C.panel2, INK, 0.9); I.get('home', HOME.x, HOME.y, 1);
     P.box(MUTE.x - 20, MUTE.y - 18, 40, 36, 6, C.panel2, INK, 0.9); I.get(sfx.muted ? 'speaker_off' : 'speaker', MUTE.x, MUTE.y, 1);
@@ -352,5 +370,6 @@ export class Renderer {
     P.circle(BTN.x, BTN.y, r - 3, can ? C.blood : 0x3c2850, can ? 1 : 0.85);
     I.get('drop', BTN.x, BTN.y - 14, 2);
     X.get('PIQUER', BTN.x, BTN.y + 26, 17, T.white);
+    if (!this.v.touch) X.get('Espace ou clic droit', BTN.x - BTN.r - 16, BTN.y, 15, T.dim, { ox: 1 });
   }
 }
