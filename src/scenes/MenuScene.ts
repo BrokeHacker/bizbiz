@@ -59,12 +59,12 @@ export class MenuScene extends Phaser.Scene {
 
     // Maladex (en haut à gauche)
     const mv0 = view(this), found = DEX.filter(dz => save.dex[dz.id]).length;
-    const dexBtn = this.add.image(mv0.x0 + 36, mv0.y0 + 36, 'dex').setScale(1.1).setInteractive({ useHandCursor: true });
-    text(this, mv0.x0 + 64, mv0.y0 + 36, `${found}/${DEX.length}`, 16, T.green).setOrigin(0, 0.5);
+    const dexBtn = this.add.image(mv0.x0 + 106, mv0.y0 + 36, 'dex').setScale(1.1).setInteractive({ useHandCursor: true });
+    text(this, mv0.x0 + 134, mv0.y0 + 36, `${found}/${DEX.length}`, 16, T.green).setOrigin(0, 0.5);
     dexBtn.on('pointerup', () => { sfx.unlock(); sfx.play('click'); this.scene.start('Dex'); });
 
     // Profil (avatar rond) : point rose si le joueur n'a pas encore de compte
-    const px = mv0.x0 + 150, py = mv0.y0 + 36, pg = this.add.graphics(), pp = new Painter(pg);
+    const px = mv0.x0 + 40, py = mv0.y0 + 36, pg = this.add.graphics(), pp = new Painter(pg);
     pp.circle(px, py, 28, C.ink); pp.circle(px, py, 25, C.gold); pp.circle(px, py, 22, C.panel2);
     this.add.image(px, py, mosKey('a', 2, avatarOf())).setScale(0.85);
     if (!account.me) { pp.circle(px + 20, py - 20, 8, C.ink); pp.circle(px + 20, py - 20, 6, C.pink); }
