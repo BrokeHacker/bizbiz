@@ -90,8 +90,6 @@ export class GameScene extends Phaser.Scene {
       sfx.buzz(w.buzzVol, w.buzzFreq);
     }
     this.rend.draw();
-    // Plan à plusieurs pièces : la caméra bouge sous le doigt, on revise la cible à chaque image.
-    if (w.plan && this.steer !== null) { const p = this.input.manager.pointers.find(q => q.id === this.steer); if (p?.isDown) this.aim(p); }
     if (w.over && !this.ended) {
       this.ended = true; sfx.buzz(0);
       // Seconde chance (missions de campagne) : on propose de reprendre contre des Bzz.

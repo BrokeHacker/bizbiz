@@ -309,14 +309,58 @@ const DEFS: Def[][] = [
   ],
 ];
 
+/* ---------- Partie 2 de chaque chapitre : plusieurs pièces ----------
+ * Le lieu du niveau est dupliqué en 2 à 4 pièces ; les personnages sont répartis entre elles
+ * (même place, dans leur pièce). Portes : toujours ouverte (6-7), courant d'air (8-9),
+ * et au boss une porte qui ne s'ouvre que quand un dormeur précis craque.
+ */
+const ROOM_NAMES: Record<string, string[]> = {
+  room: ['Chambre', 'Chambre d’ami', 'Bureau', 'Grenier'], living: ['Salon', 'Véranda', 'Salle à manger', 'Bibliothèque'], parents: ['Chambre des parents', 'Chambre des enfants', 'Couloir', 'Dressing'],
+  teen: ['Chambre', 'Salle de jeux', 'Débarras', 'Grenier'], beach: ['Plage nord', 'Plage sud', 'Crique', 'Dunes'], train: ['Voiture 11', 'Voiture 12', 'Voiture 13', 'Voiture 14'],
+  colo: ['Dortoir des grands', 'Dortoir des petits', 'Dortoir des moyens', 'Infirmerie'], library: ['Salle de lecture', 'Réserve', 'Archives', 'Salle d’étude'],
+  bus: ['Car n°1', 'Car n°2', 'Car n°3', 'Car n°4'], classroom: ['Classe A', 'Classe B', 'Classe C', 'Permanence'], office: ['Open space', 'Salle de réunion', 'Bureau du chef', 'Cafétéria'],
+  restaurant: ['Grande salle', 'Salon privé', 'Terrasse', 'Mezzanine'], cinema: ['Salle 1', 'Salle 2', 'Salle 3', 'Salle 4'], plane: ['Cabine avant', 'Cabine arrière', 'Classe affaires', 'Première'],
+};
+const LAYOUT: Record<number, [number, number][]> = { 2: [[0, 0], [1, 0]], 3: [[0, 0], [1, 0], [0, 1]], 4: [[0, 0], [1, 0], [0, 1], [1, 1]] };
+function multiRoom(L: Level): Level {
+  if (L.map || (L.num ?? 0) <= 5) return L;
+  const want = L.num === 10 ? 4 : L.num === 9 ? 3 : 2, k = Math.max(2, Math.min(want, L.people.length));
+  // Niveau 8 : deux pièces l'une sous l'autre (on défile en hauteur) ; sinon côte à côte d'abord.
+  const cells = k === 2 && L.num === 8 ? [[0, 0], [0, 1]] as [number, number][] : LAYOUT[k];
+  const off = (i: number) => ({ x: cells[i][0] * (600 + GAP), y: cells[i][1] * (960 + GAP) });
+  const names = ROOM_NAMES[L.scene] || ROOM_NAMES.room;
+  const rooms = cells.map(([c, r], i) => ({ c, r, scene: L.scene, name: names[i % names.length] }));
+  const people = L.people.map((p, i) => { const o = off(i % k); return { ...p, x: p.x + o.x, y: p.y + o.y }; });
+  // Portes : on relie chaque pièce à une voisine.
+  const link = (a: number, b: number) => { const [ca, ra] = cells[a], [cb, rb] = cells[b]; return ra === rb ? { a, b, at: 560 } : { a, b, at: 300 }; };
+  const doors: NonNullable<Level['map']>['doors'] = [];
+  if (k === 2) doors.push({ ...link(0, 1), ...(L.num! >= 8 ? { cycle: [7, 4] as [number, number] } : {}) });
+  else if (k === 3) doors.push(link(0, 1), { ...link(0, 2), cycle: [6, 4] });
+  else {
+    doors.push(link(0, 1), { ...link(0, 2), cycle: [6, 4] });
+    const key = people.findIndex((p, i) => i % k === 0 && !p.protect && !p.awake);
+    doors.push(key >= 0 ? { ...link(1, 3), by: key } : { ...link(1, 3), cycle: [5, 5, 2] });
+  }
+  const g4 = doors.find(d => d.by !== undefined);
+  // Surveillants, lampes et ventilos : copiés dans les pièces (sauf la dernière, où l'on souffle).
+  const guardRooms = k === 2 ? [0] : cells.slice(0, k - 1).map((_, i) => i);
+  const guards = L.guards?.flatMap(gd => guardRooms.map(i => ({ ...gd, path: gd.path.map(([x, y]) => [x + off(i).x, y + off(i).y] as [number, number]) })));
+  const lamps = L.lamps?.flatMap(l => cells.map((_, i) => ({ ...l, x: l.x + off(i).x, y: l.y + off(i).y })));
+  const fans = L.fans?.flatMap(f => cells.map((_, i) => ({ ...f, x: f.x + off(i).x, y: f.y + off(i).y })));
+  const extra = ` · ${k} pièces : tu ne passes que par les portes ouvertes` + (k >= 3 ? ', l’une claque avec le courant d’air (elle tremble avant)' : L.num! >= 8 ? ' et celle-ci claque avec le courant d’air' : '')
+    + (g4 ? `. La ${rooms[3].name.toLowerCase()} ne s’ouvre que quand ${people[g4.by!].name} a craqué.` : '.');
+  return { ...L, map: { cols: Math.max(...cells.map(c => c[0])) + 1, rows: Math.max(...cells.map(c => c[1])) + 1, rooms, doors },
+    people, guards, lamps, fans, dur: L.dur + 20 * (k - 1), rule: L.rule + extra };
+}
+
 /** Tous les niveaux de campagne, dans l'ordre, avec leurs identifiants. */
 export const CAMPAIGN: Level[] = DEFS.flatMap((ch, ci) => ch.map((d, li) => {
   const keep = d as Level;
   const id = keep.id && ['n1', 'n2', 'n3'].includes(keep.id) ? keep.id : `c${ci + 1}_${li + 1}`;
-  return {
+  return multiRoom({
     icon: 'drop', ammo: 3, ...d, throws: d.throws || TH[d.scene] || ['slipper'],
     exit: d.exit || PLACES[d.scene]?.exit, id, ch: ci + 1, num: li + 1,
-  } as Level;
+  } as Level);
 }));
 
 EXTRA.push(...CAMPAIGN);

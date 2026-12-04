@@ -557,7 +557,7 @@ export class World {
     this.float(p.x, p.y - 80, 'IL S’EN VA !', '#7dffa8', true);
   }
   updLeave(p: Person, dt: number) {
-    const e = this.L.exit || { x: 300, y: H + 60 };
+    const e0 = this.L.exit || { x: 300, y: H + 60 }, bx = this.box(p), e = { x: e0.x + bx.x0, y: e0.y + bx.y0 };
     const dx = e.x - p.sx, dy = e.y - p.sy, L = Math.hypot(dx, dy);
     if (L < 16) { p.out = true; return; }
     const st = Math.min(L, 170 * dt); p.sx += dx / L * st; p.sy += dy / L * st; p.walk += dt * 13; p.face = Math.atan2(dy, dx);
