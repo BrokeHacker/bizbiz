@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">BzzBzz</string>
+    <string name="title_activity_main">BzzBzz</string>
+    <string name="package_name">fr.alexgirerd.bzzbzz</string>
+    <string name="custom_url_scheme">fr.alexgirerd.bzzbzz</string>
+</resources>

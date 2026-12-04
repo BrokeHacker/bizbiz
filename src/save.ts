@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core';
+import { Preferences } from '@capacitor/preferences';
 /** Sauvegarde locale (navigateur du joueur). */
 export interface Strain { d: string; g: number; n: string[]; s: number }
 export interface SaveData {
@@ -51,7 +53,20 @@ function load(): SaveData {
 export const save: SaveData = load();
 
 export function persist() {
-  try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ignore */ }
+  const raw = JSON.stringify(save);
+  try { localStorage.setItem(KEY, raw); } catch { /* ignore */ }
+  // Dans l'app (iOS/Android), copie aussi dans le stockage natif : le système peut vider celui du navigateur.
+  if (Capacitor.isNativePlatform()) Preferences.set({ key: KEY, value: raw }).catch(() => {});
+}
+
+/** Au lancement de l'app : récupère la sauvegarde native si elle existe. */
+export async function restoreNative() {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    const { value } = await Preferences.get({ key: KEY });
+    if (value) { localStorage.setItem(KEY, value); Object.assign(save, load()); }
+    else persist();
+  } catch { /* on garde la sauvegarde du navigateur */ }
 }
 
 export function discover(id: string) {

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { save } from './save';
+import { save, restoreNative } from './save';
 import '@fontsource/pixelify-sans/400.css';
 import '@fontsource/pixelify-sans/700.css';
 import '@fontsource/lilita-one/400.css';
@@ -28,6 +28,7 @@ class BootScene extends Phaser.Scene {
 }
 
 async function start() {
+  await restoreNative();
   // La police pixel doit être prête avant que Phaser ne dessine du texte.
   try { await Promise.all([document.fonts.load('400 20px "Pixelify Sans"'), document.fonts.load('700 20px "Pixelify Sans"'), document.fonts.load('400 20px "Lilita One"'), document.fonts.load('800 20px "Nunito"'), document.fonts.load('900 20px "Nunito"')]); } catch { /* police de secours */ }
   const game = new Phaser.Game({
