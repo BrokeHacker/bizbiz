@@ -80,3 +80,10 @@ $$;
 
 revoke all on function public.add_friend(text), public.remove_friend(uuid), public.delete_me() from public, anon;
 grant execute on function public.add_friend(text), public.remove_friend(uuid), public.delete_me() to authenticated;
+
+-- Droits d'accès via l'API (les nouveaux projets Supabase ne les donnent plus automatiquement)
+grant usage on schema public to anon, authenticated;
+grant select on public.profiles to anon, authenticated;
+grant insert, update on public.profiles to authenticated;
+grant select, insert, update, delete on public.saves to authenticated;
+grant select on public.friends to authenticated;

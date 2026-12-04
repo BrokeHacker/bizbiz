@@ -159,7 +159,8 @@ const FR: [RegExp, string][] = [
 const fr = (e: unknown) => {
   const m = (e as { message?: string })?.message || String(e);
   for (const [re, s] of FR) if (re.test(m)) return new NetError(s);
-  return new NetError('Oups, le serveur ne répond pas. Réessaie.');
+  console.error('[compte]', e);
+  return new NetError(`Oups, le serveur a refusé (${m.slice(0, 80)}).`);
 };
 
 async function makeSupabase(): Promise<Backend> {
