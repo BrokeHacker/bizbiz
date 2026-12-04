@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import { resolveLevel, mulberry, type LvData } from '../data/levels';
 import { World } from '../game/world';
-import { Renderer, BTN, HOME, MUTE } from '../game/render';
+import { Renderer, BTN, HOME, MUTE, BOOST_BTN } from '../game/render';
+import { use, count, LIVE, GEMS_PER_STAR, CONTINUE_PRICE, type BId } from '../boosters';
+import { openShop } from './ShopScene';
 import { sfx } from '../audio';
 import { music } from '../music';
 import { save, persist, discover } from '../save';
@@ -28,6 +30,9 @@ export class GameScene extends Phaser.Scene {
     this.world = new World(L);
     this.world.onDiscover = id => discover(id);
     this.world.onSfx = n => sfx.play(n);
+    // Bonus de départ choisis au briefing : consommés maintenant.
+    const pre = (data.boost || []).filter(id => use(id as BId));
+    this.world.applyPre(pre);
     this.rend = new Renderer(this, this.world);
     this.steer = null; this.ended = false;
     sfx.unlock(); music.stop();
@@ -42,11 +47,17 @@ export class GameScene extends Phaser.Scene {
     // Dès qu'un vrai toucher a eu lieu, on ignore donc la souris.
     let touchSeen = false;
     const isMouse = (p: Phaser.Input.Pointer) => !p.wasTouch && !(p.event as PointerEvent | undefined)?.pointerType?.match(/touch|pen/);
-    const overHud = (p: Phaser.Input.Pointer) => hit(p, BTN, 24) || hit(p, HOME, 10) || hit(p, MUTE, 10);
+    const overHud = (p: Phaser.Input.Pointer) => hit(p, BTN, 24) || hit(p, HOME, 10) || hit(p, MUTE, 10) || BOOST_BTN.some(b => hit(p, b, 8));
+    const boost = (id: BId) => {
+      if (this.world.over || this.world.pending) return;
+      if (count(id) <= 0) { openShop(this, 'boosters'); return; }
+      if (this.world.useBooster(id)) use(id);
+    };
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (!isMouse(p)) touchSeen = true; else if (touchSeen) return;
       sfx.unlock();
+      const bb = BOOST_BTN.find(b => hit(p, b, 6)); if (bb) { boost(bb.id); return; }
       if (!isMouse(p) && hit(p, BTN)) { this.world.tryBite(); return; }
       if (hit(p, HOME, 6)) { sfx.play('click'); this.quit(); return; }
       if (hit(p, MUTE, 6)) { sfx.toggleMute(); return; }
@@ -63,6 +74,7 @@ export class GameScene extends Phaser.Scene {
     this.input.mouse?.disableContextMenu();
     this.input.keyboard?.on('keydown-SPACE', () => this.world.tryBite());
     this.input.keyboard?.on('keydown-ESC', () => this.quit());
+    this.input.keyboard?.on('keydown', (e: KeyboardEvent) => { const b = LIVE.find(l => l.key === e.key); if (b && BOOST_BTN.some(x => x.id === b.id)) boost(b.id); });
 
     onResize(this, () => this.rend.layout());
     this.events.once('shutdown', () => { sfx.buzz(0); this.rend.destroy(); });
@@ -79,8 +91,26 @@ export class GameScene extends Phaser.Scene {
     this.rend.draw();
     if (w.over && !this.ended) {
       this.ended = true; sfx.buzz(0);
+      // Seconde chance (missions de campagne) : on propose de reprendre contre des Globules.
+      const L0 = w.L;
+      if (w.result && w.result !== 'win' && !L0.infinite && !L0.epidemic && w.continues < CONTINUE_PRICE.length) {
+        const TT: Record<string, [string, string]> = { splat: ['SPLAT !', 'Une claque bien placée.'], timeout: ['Temps écoulé…', 'Il te manquait quelques secondes.'], baby: ['OUINNNN !', 'Le bébé s’est réveillé.'], protect: ['RATÉ !', 'Il ne fallait pas le toucher.'], spotted: ['REPÉRÉ !', 'On t’a vu une fois de trop.'] };
+        const [title, sub] = L0.fail?.[w.result] || TT[w.result] || ['Raté…', ''];
+        this.scene.launch('Continue', { title, sub, left: L0.objText(w), n: w.continues, timeout: w.result === 'timeout',
+          onYes: () => { w.revive(); this.ended = false; this.scene.resume(); },
+          onNo: () => { this.scene.resume(); this.finish(); } });
+        this.scene.pause();
+        return;
+      }
+      this.finish();
+    }
+  }
+
+  private finish() {
+    const w = this.world;
+    {
       const L = w.L, score = Math.floor(w.score);
-      let stars: boolean[] = [], record = false;
+      let stars: boolean[] = [], record = false, gemsWon = 0;
       const infected = w.people.filter(p => p.dz).length;
       if (L.infinite) { if (score > save.best) { save.best = score; record = true; persist(); } }
       else if (L.epidemic) {
@@ -101,6 +131,8 @@ export class GameScene extends Phaser.Scene {
         if (w.result === 'win') save.done[L.id] = true;
         // Les étoiles se cumulent d'une partie à l'autre : chaque défi n'a besoin d'être réussi qu'une fois.
         const bits = stars.reduce((b, on, i) => b | (on ? 1 << i : 0), save.sbits[L.id] || 0);
+        const fresh = [0, 1, 2].filter(i => (bits & (1 << i)) && !((save.sbits[L.id] || 0) & (1 << i))).length;
+        gemsWon = fresh * GEMS_PER_STAR; save.gems += gemsWon;
         save.sbits[L.id] = bits;
         save.stars[L.id] = Math.max(save.stars[L.id] || 0, [0, 1, 2].filter(i => bits & (1 << i)).length);
         persist();
@@ -108,7 +140,7 @@ export class GameScene extends Phaser.Scene {
       this.time.delayedCall(450, () => this.scene.start('End', {
         ...this.lv, result: w.result, score, record, stars, t: w.t,
         cracks: w.cracks, bites: w.bites, livesLost: w.livesLost,
-        infected, mutations: w.mutations, strain: (w.m.germ || { id: L.germ || '' }).id,
+        infected, mutations: w.mutations, gemsWon, boost: undefined, strain: (w.m.germ || { id: L.germ || '' }).id,
       }));
     }
   }

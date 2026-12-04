@@ -9,7 +9,7 @@ import { save } from '../save';
 import { music } from '../music';
 import { text, panel, button, starfield, fadeIn, keys, divider, SECONDARY } from '../ui';
 
-interface EndData extends LvData { infected: number; mutations: number; strain: string; result: string; score: number; record: boolean; stars: boolean[]; t: number; cracks: number; bites: number; livesLost: number }
+interface EndData extends LvData { infected: number; mutations: number; strain: string; result: string; score: number; gemsWon?: number; record: boolean; stars: boolean[]; t: number; cracks: number; bites: number; livesLost: number }
 
 const TITLE: Record<string, [string, string]> = {
   win: ['NUIT RÉUSSIE !', T.green],
@@ -88,6 +88,10 @@ export class EndScene extends Phaser.Scene {
         text(this, 178, y, label, 18, on ? T.white : '#6b6596').setOrigin(0, 0.5);
       });
     }
+    if (d.gemsWon) {
+      const gw = text(this, W / 2 + 14, 548, `+${d.gemsWon} Globules`, 18, T.gold); this.add.image(W / 2 - gw.width / 2 - 6, 548, 'globule');
+      this.tweens.add({ targets: gw, scale: 1.12, duration: 380, yoyo: true, repeat: 2, delay: 900 });
+    }
     divider(this, 572);
 
     /* 3. Score (compte à rebours animé) */
@@ -111,7 +115,7 @@ export class EndScene extends Phaser.Scene {
     };
 
     /* Boutons */
-    const replay = () => this.scene.start('Game', { ...d, seed: L.daily ? d.seed : epi ? Math.floor(Math.random() * 1e9) : undefined });
+    const replay = () => L.ch ? this.scene.start('Brief', { id: L.id }) : this.scene.start('Game', { ...d, boost: undefined, seed: L.daily ? d.seed : epi ? Math.floor(Math.random() * 1e9) : undefined });
     const menu = () => L.ch ? this.scene.start('Map', { ch: L.ch }) : this.scene.start('Menu');
     if (hasNext) {
       const next = () => this.scene.start('Brief', { id: nxt!.id });

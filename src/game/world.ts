@@ -68,6 +68,9 @@ export class World {
   gust = { t: 0, on: 0, x: 0, y: 0 };
   flashT = 0; flashing = 0;
   /* Suivi des missions */
+  /** Bonus actifs : multiplicateurs de départ et minuteurs des bonus en partie. */
+  boost = { speed: 1, drain: 1, panne: 0, trompe: 0, berceuse: 0 };
+  continues = 0;
   sucked = 0; zoneBites: Record<string, number> = {}; left = 0; maxCombo = 1; woke = 0; protectMax = 0;
 
   constructor(L: Level) {
@@ -161,7 +164,7 @@ export class World {
     const p = b.p, m = this.m, Z = ZONES[b.zone] || ZONES.bras;
     this.sucked += Math.min(Z.bl, 100 - m.blood); this.zoneBites[b.zone] = (this.zoneBites[b.zone] || 0) + 1;
     m.blood = Math.min(100, m.blood + Z.bl);
-    const pts = Z.pts * this.combo; this.score += pts; this.bites++;
+    const pts = Z.pts * this.combo * (this.boost.trompe > 0 ? 2 : 1); this.score += pts; this.bites++;
     const hs = p.headset > 0;
     p.annoy = Math.min(100, p.annoy + Z.an * (hs ? 0.4 : 1)); p.alert += Z.al * p.alertMul; p.itch = hs ? 2 : 7;
     this.onSfx('bite');
@@ -380,7 +383,7 @@ export class World {
     if (m.dead > 0) { m.vy += 900 * dt; m.y = Math.min(this.bounds.y1 - 24, m.y + m.vy * dt); return; }
     if (m.bite) {
       const b = m.bite; b.t += dt; const k = Math.min(1, dt * 20); m.x += (b.x - m.x) * k; m.y += (b.y - m.y) * k; m.vx = 0; m.vy = 0;
-      if (b.t >= 0.7) { this.finishBite(b); m.bite = null; }
+      if (b.t >= (this.boost.trompe > 0 ? 0.15 : 0.7)) { this.finishBite(b); m.bite = null; }
       return;
     }
     if (m.blow > 0) {
@@ -388,13 +391,13 @@ export class World {
       m.x = clamp(m.x + m.vx * dt, this.bounds.x0 + 8, this.bounds.x1 - 8); m.y = clamp(m.y + m.vy * dt, this.bounds.y0 + 98, this.bounds.y1 - 8);
       m.ang += dt * 25; return;
     }
-    const ax = (m.tx - m.x) * 28 - m.vx * 7.5, ay = (m.ty - m.y) * 28 - m.vy * 7.5;
+    const ac = 28 * this.boost.speed * this.boost.speed, ax = (m.tx - m.x) * ac - m.vx * 7.5, ay = (m.ty - m.y) * ac - m.vy * 7.5;
     m.vx += ax * dt; m.vy += ay * dt;
     const wt = this.t * 7; m.vx += Math.sin(wt * 1.3) * 380 * dt; m.vy += Math.cos(wt * 1.7) * 380 * dt;
-    const sp = Math.hypot(m.vx, m.vy), MAX = 470; if (sp > MAX) { m.vx *= MAX / sp; m.vy *= MAX / sp; }
+    const sp = Math.hypot(m.vx, m.vy), MAX = 470 * this.boost.speed; if (sp > MAX) { m.vx *= MAX / sp; m.vy *= MAX / sp; }
     m.x = clamp(m.x + m.vx * dt, this.bounds.x0 + 8, this.bounds.x1 - 8); m.y = clamp(m.y + m.vy * dt, this.bounds.y0 + 98, this.bounds.y1 - 8);
     if (sp > 40) { let da = Math.atan2(m.vy, m.vx) - m.ang; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283; m.ang += da * Math.min(1, dt * 10); }
-    m.blood -= 2.3 * dt; if (m.blood <= 0) { m.blood = 55; this.loseLife('ÉPUISÉ !'); }
+    m.blood -= 2.3 * this.boost.drain * dt; if (m.blood <= 0) { m.blood = 55; this.loseLife('ÉPUISÉ !'); }
   }
 
   updPerson(p: Person, dt: number) {
@@ -489,7 +492,7 @@ export class World {
 
   /** Repéré (garde, lampe, explosion…) : tout le monde se réveille un peu. */
   spot(x: number, y: number, txt: string, src?: Person) {
-    if (this.spotCd > 0 || this.m.dead > 0) return;
+    if (this.spotCd > 0 || this.m.dead > 0 || this.boost.panne > 0) return;
     this.spotted++; this.spotCd = 2.2; this.onSfx('spot'); this.float(x, y - 34, txt, '#ffe08a', true);
     for (const q of this.people) if (q.state !== 'rage' && !q.out) q.alert = Math.min(100, q.alert + (q === src ? 100 : 45));
     if (this.L.maxSpotted !== undefined && this.spotted > this.L.maxSpotted && !this.pending) { this.pending = 'spotted'; this.endT = 1.4; }
@@ -519,7 +522,7 @@ export class World {
     }
   }
 
-  lampOn(l: NonNullable<Level['lamps']>[number]) { if (!l.on) return true; const T = l.on + (l.off || 0); return ((this.t + (l.ph || 0)) % T) < l.on; }
+  lampOn(l: NonNullable<Level['lamps']>[number]) { if (this.boost.panne > 0) return false; if (!l.on) return true; const T = l.on + (l.off || 0); return ((this.t + (l.ph || 0)) % T) < l.on; }
   updEnv(dt: number) {
     const m = this.m, L = this.L;
     if (this.spotCd > 0) this.spotCd -= dt;
@@ -569,7 +572,7 @@ export class World {
     const t = this.torch; if (!t) return;
     const p = this.people[t.owner], g = this.geo(p), m = this.m;
     if (t.spotCd > 0) t.spotCd -= dt;
-    if (p.state === 'rage') { t.on = 0; return; }
+    if (p.state === 'rage' || this.boost.panne > 0) { t.on = 0; return; }
     if (t.on > 0) {
       t.on -= dt; const el = 4 - t.on; t.ang = t.base + Math.sin(el * 1.5 - 1.2) * 1.15;
       const d = dist(m.x, m.y, g.hx, g.hy);
@@ -591,9 +594,59 @@ export class World {
     if (b.alert >= 100 && !this.pending) { b.cry = true; this.onSfx('cry'); this.shake = 14; this.float(b.x, b.y - 80, 'OUINNNNN !!!', '#9be7ff', true); this.pending = 'baby'; this.endT = 1.4; }
   }
 
+  /* ---------- Bonus ---------- */
+  /** Bonus de départ, appliqués avant la première image. */
+  applyPre(ids: string[]) {
+    if (ids.includes('vie')) this.m.lives = 4;
+    if (ids.includes('turbo')) this.boost.speed = 1.3;
+    if (ids.includes('panse')) { this.boost.drain = 0.5; this.m.blood = 100; }
+  }
+
+  /** Bonus déclenché en partie. Renvoie false s'il ne peut pas servir maintenant. */
+  useBooster(id: string): boolean {
+    const m = this.m; if (this.pending || this.over || m.dead > 0) return false;
+    if (id === 'berceuse') {
+      for (const p of this.people) {
+        if (p.out || p.leaving || p.state === 'rage') continue;
+        p.alert = 0; p.annoy *= 0.3; p.hand = null; p.throwing = null; p.itch = 0;
+        if (p.state === 'awake' && !p.awake) { p.state = 'sleep'; if (p.pose === 'standing' || p.pose === 'rising') p.pose = 'returning'; this.say(p, '…zzz'); }
+      }
+      if (this.baby) this.baby.alert = 0;
+      if (this.torch) this.torch.on = 0;
+      this.light = 0; this.boost.berceuse = 2.5;
+      for (let i = 0; i < 14; i++) this.float(rand(80, 520), rand(260, 860), 'z', '#c9b8ec');
+      this.float(300, 420, 'BERCEUSE… zzz', '#c9b8ec', true);
+    } else if (id === 'panne') {
+      this.boost.panne = 10; this.lampT = 0; if (this.torch) this.torch.on = 0; this.flashing = 0;
+      for (const g of this.guards) { g.bubble = 'Qui a éteint ?!'; g.bubT = 1.8; }
+      this.float(300, 420, 'COUPURE DE COURANT !', '#ffe08a', true);
+    } else if (id === 'trompe') {
+      this.boost.trompe = 10;
+      this.float(m.x, m.y - 40, 'TROMPE TURBO !', '#ffb36e', true);
+    } else return false;
+    this.shake = Math.max(this.shake, 6); this.onSfx('power');
+    return true;
+  }
+
+  /** Seconde chance : annule l'échec et reprend la partie là où elle s'est arrêtée. */
+  revive() {
+    const m = this.m, r = this.result;
+    if (r === 'splat') { m.dead = 0; m.lives = 2; m.inv = 3; m.blood = Math.max(m.blood, 80); m.vx = 0; m.vy = 0; m.y = Math.max(this.bounds.y0 + 200, m.y - 260); m.tx = m.x; m.ty = m.y; }
+    else if (r === 'timeout') this.dur += 20;
+    else if (r === 'baby' && this.baby) { this.baby.cry = false; this.baby.alert = 15; }
+    else if (r === 'protect') { for (const p of this.people) if (p.protect) { p.alert = 0; p.annoy = Math.min(p.annoy, 20); if (p.state === 'awake') p.state = 'sleep'; } }
+    else if (r === 'spotted') this.spotted = this.L.maxSpotted ?? 0;
+    for (const p of this.people) { p.hand = null; p.throwing = null; if (p.state !== 'rage') p.alert = Math.min(p.alert, 30); }
+    this.proj = []; this.clouds = []; this.light = 0;
+    this.over = false; this.result = null; this.pending = null; this.endT = 0; this.continues++;
+    m.inv = Math.max(m.inv, 2.5);
+    this.float(300, 440, r === 'timeout' ? '+20 SECONDES !' : 'SECONDE CHANCE !', '#7dffa8', true);
+  }
+
   update(dt: number) {
     if (this.over) return;
     this.t += dt;
+    for (const k of ['panne', 'trompe', 'berceuse'] as const) if (this.boost[k] > 0) this.boost[k] = Math.max(0, this.boost[k] - dt);
     this.updMos(dt);
     for (const p of this.people) this.updPerson(p, dt);
     this.updProj(dt); this.updTorch(dt); this.updBaby(dt); this.updEnv(dt);

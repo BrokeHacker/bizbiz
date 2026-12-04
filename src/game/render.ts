@@ -9,12 +9,15 @@ import { ImgPool, TxtPool } from './pools';
 import { INDOOR, bakeBackground } from './backgrounds';
 import { view, type View } from '../view';
 import type { World, Person } from './world';
+import { LIVE, isUnlocked, count, type BId } from '../boosters';
 
 /** Zones tactiles du HUD (partagées avec la scène pour l'entrée). */
 /** Positions en coordonnées écran ; recalculées à chaque changement de taille (voir layout()). */
 export const BTN = { x: 512, y: 868, r: 62 };
 export const HOME = { x: W - 82, y: 118, r: 22 };
 export const MUTE = { x: W - 34, y: 118, r: 22 };
+/** Boutons des bonus en partie (bas gauche). */
+export const BOOST_BTN: { id: BId; x: number; y: number; r: number }[] = [];
 
 const INK = 0x1a1530;
 
@@ -77,6 +80,8 @@ export class Renderer {
     // HUD : en haut, bords gauche/droit de l'écran ; bouton PIQUER en bas à droite
     HOME.x = v.VW - 82; MUTE.x = v.VW - 34;
     BTN.x = v.VW - 88; BTN.y = v.VH - 92;
+    BOOST_BTN.length = 0;
+    if (!w.L.infinite && !w.L.epidemic) LIVE.filter(b => isUnlocked(b.id)).forEach((b, i) => BOOST_BTN.push({ id: b.id, x: 52 + i * 80, y: v.VH - 62, r: 32 }));
   }
 
   /* ================= Frame ================= */
@@ -95,7 +100,7 @@ export class Renderer {
     for (const p of w.people) if (!p.out) this.drawPerson(p);
 
     const lit = w.light > 0 ? Math.min(1, w.light / 0.4) * (w.light > 2.9 ? (Math.random() < 0.5 ? 0.6 : 1) : 1) : 0;
-    this.gDark.fillStyle(C.night, (w.L.day ? 0.08 : 0.5) * (1 - lit)).fillRect(v.x0 - 40, v.y0 - 40, v.VW + 80, v.VH + 80);
+    this.gDark.fillStyle(C.night, Math.min(0.85, (w.L.day ? 0.08 : 0.5) + (w.boost.panne > 0 ? 0.25 : 0)) * (1 - lit)).fillRect(v.x0 - 40, v.y0 - 40, v.VW + 80, v.VH + 80);
     if (lit > 0) this.gDark.fillStyle(0xffe696, 0.12 * lit).fillRect(v.x0 - 40, v.y0 - 40, v.VW + 80, v.VH + 80);
 
     for (const p of w.people) if (p.pose !== 'lying' && !p.out) this.drawStanding(p);
@@ -106,6 +111,7 @@ export class Renderer {
     for (const q of w.parts) { const r = Math.max(3, Math.round(q.r)); this.gOver.rect(q.x - r / 2, q.y - r / 2, r, r, q.c, q.life / q.max); }
     this.drawMos();
     this.drawThrows();
+    if (w.boost.trompe > 0 && w.m.dead <= 0) { const k = 0.5 + 0.5 * Math.sin(w.t * 18); this.gThrow.ring(w.m.x, w.m.y, 30 + k * 6, 3, 0xffb36e, 0.7); }
     for (const t of w.texts) this.fxTxt.get(t.t, clamp(t.x, v.x0 + 90, v.x1 - 90), t.y, t.big ? 26 : 17, t.c, { alpha: Math.min(1, t.life / t.max * 2) });
     if (lit > 0 && !w.L.day) {
       this.fxTxt.get('LUMIÈRE ! Cache-toi !', 316, 180, 20, T.lamp);
@@ -400,7 +406,7 @@ export class Renderer {
   private drawHUD() {
     const w = this.w, m = w.m, L = w.L, P = this.gHud, I = this.hudImg, X = this.hudTxt, VW = this.v.VW, cx = VW / 2;
     P.rect(0, 0, VW, 90, 0x0c0a1c, 0.94); P.rect(0, 90, VW, 3, C.border); P.rect(0, 93, VW, 48, 0x0c0a1c, 0.55);
-    for (let i = 0; i < 3; i++) I.get(i < m.lives ? 'life' : 'life_off', 30 + i * 44, 27, 1);
+    for (let i = 0; i < Math.max(3, m.lives); i++) I.get(i < m.lives ? 'life' : 'life_off', 30 + i * 40, 27, 1);
     I.get('drop', 22, 63, 1);
     P.rect(39, 51, 156, 22, INK); P.rect(42, 54, 150, 16, 0x2a2244);
     P.rect(42, 54, 150 * (m.blood / 100), 16, m.blood < 25 ? 0xff3355 : C.blood);
@@ -424,6 +430,16 @@ export class Renderer {
     P.box(HOME.x - 20, HOME.y - 18, 40, 36, 6, C.panel2, INK, 0.9); I.get('home', HOME.x, HOME.y, 1);
     P.box(MUTE.x - 20, MUTE.y - 18, 40, 36, 6, C.panel2, INK, 0.9); I.get(sfx.muted ? 'speaker_off' : 'speaker', MUTE.x, MUTE.y, 1);
 
+    // Bonus en partie : icône, stock (ou + pour en acheter), minuteur de l'effet en cours
+    for (const b of BOOST_BTN) {
+      const n = count(b.id), act = b.id === 'panne' ? w.boost.panne / 10 : b.id === 'trompe' ? w.boost.trompe / 10 : b.id === 'berceuse' ? w.boost.berceuse / 2.5 : 0;
+      P.circle(b.x, b.y + 5, b.r, INK, 0.6); P.circle(b.x, b.y, b.r + 3, act > 0 ? 0xffd166 : C.border); P.circle(b.x, b.y, b.r - 1, 0x221d40, 0.95);
+      if (act > 0) P.shape(b.x - b.r, b.y - b.r, b.x + b.r, b.y + b.r, (x, y) => { const d = Math.hypot(x - b.x, y - b.y); const a = (Math.atan2(x - b.x, -(y - b.y)) + 2 * Math.PI) % (2 * Math.PI); return d < b.r - 1 && a < act * 2 * Math.PI; }, 0xffd166, 0.35);
+      I.get('b_' + b.id, b.x, b.y, 1);
+      if (n > 0) { P.circle(b.x + 22, b.y - 22, 12, INK); P.circle(b.x + 22, b.y - 22, 10, C.gold); X.get(String(n), b.x + 22, b.y - 22, 14, '#1a1530'); }
+      else { P.circle(b.x + 22, b.y - 22, 12, INK); P.circle(b.x + 22, b.y - 22, 10, 0x7dffa8); X.get('+', b.x + 22, b.y - 23, 17, '#1a1530'); }
+      if (!this.v.touch) X.get(LIVE.find(l => l.id === b.id)!.key!, b.x - 24, b.y + 24, 13, T.dim);
+    }
     const can = !m.bite && !!w.findBiteSpot();
     if (!this.v.touch) {
       // Souris : pas de bouton à aller chercher (le moustique suivrait le curseur jusqu'en bas à droite).

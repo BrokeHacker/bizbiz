@@ -16,12 +16,19 @@ export interface SaveData {
   pseudo: string;
   /** Dernière souche reçue par lien. */
   received: Strain | null;
+  /** Monnaie premium (Globules) et stock de bonus. */
+  gems: number;
+  inv: Record<string, number>;
+  /** Bonus débloqués (et déjà offerts), packs achetés, dernier jour de roue. */
+  gift: Record<string, boolean>;
+  bought: Record<string, number>;
+  wheel: number;
 }
 
 const KEY = 'bizzbizz_save_v1';
 
 function load(): SaveData {
-  const base: SaveData = { best: 0, stars: {}, done: {}, sbits: {}, muted: false, dex: {}, daily: { n: 0, best: 0, stars: 0, inf: 0 }, epiBest: 0, pseudo: '', received: null };
+  const base: SaveData = { best: 0, stars: {}, done: {}, sbits: {}, muted: false, dex: {}, daily: { n: 0, best: 0, stars: 0, inf: 0 }, epiBest: 0, pseudo: '', received: null, gems: 20, inv: {}, gift: {}, bought: {}, wheel: 0 };
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {

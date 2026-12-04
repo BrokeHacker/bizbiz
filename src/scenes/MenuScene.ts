@@ -10,6 +10,8 @@ import { sfx } from '../audio';
 import { Painter } from '../pixel/painter';
 import { text, starfield, fadeIn, logo, button, panel, SECONDARY } from '../ui';
 import { music } from '../music';
+import { wallet, openShop } from './ShopScene';
+import { wheelReady } from '../boosters';
 
 export class MenuScene extends Phaser.Scene {
   constructor() { super('Menu'); }
@@ -36,6 +38,12 @@ export class MenuScene extends Phaser.Scene {
     this.card(Y0 + 3 * DY, { ...epi, icon: 'germ' }, { id: 'daily' }, `Souche du jour #${n}`, played ? 'Même partie pour tout le monde. Bats tes potes.' : 'Nouvelle souche ! Même partie pour tous.', true, -1, 'pink',
       played ? ['Ton score', save.daily.best.toLocaleString('fr-FR')] : ['', 'NOUVEAU'], !played);
 
+    // Boutique et roue du jour
+    button(this, W / 2 - 128, 790, 'Boutique', () => openShop(this, 'gems'), { w: 230, h: 54, size: 19, ...SECONDARY, icon: 'globule', iconScale: 0.9 });
+    const ready = wheelReady();
+    const wb = button(this, W / 2 + 128, 790, ready ? 'Roue du jour !' : 'Roue du jour', () => { this.scene.launch('Wheel', { from: 'Menu' }); this.scene.pause(); }, ready ? { w: 230, h: 54, size: 19, fill: 0xff5d73, shadow: 0xa8304a, color: '#fdf6e3' } : { w: 230, h: 54, size: 19, ...SECONDARY });
+    if (ready) this.tweens.add({ targets: wb, scale: 1.06, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    this.events.on('shopClosed', () => { if (ready && !wheelReady()) this.scene.restart(); });
     text(this, W / 2, 896, view(this).touch ? 'Glisse pour voler · PIQUER pour piquer' : 'La souris guide le moustique · Clic (ou Espace) pour piquer', 15, T.dim);
 
     // Maladex (en haut à gauche)
@@ -49,6 +57,7 @@ export class MenuScene extends Phaser.Scene {
 
     const mv = view(this);
     const mute = this.add.image(mv.x1 - 36, mv.y0 + 36, sfx.muted ? 'speaker_off' : 'speaker').setScale(1.2).setInteractive({ useHandCursor: true });
+    wallet(this, mv.x1 - 150, mv.y0 + 36);
     mute.on('pointerup', () => { sfx.unlock(); sfx.toggleMute(); mute.setTexture(sfx.muted ? 'speaker_off' : 'speaker'); });
   }
 

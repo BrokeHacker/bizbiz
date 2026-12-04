@@ -3,6 +3,8 @@ import '@fontsource/pixelify-sans/400.css';
 import '@fontsource/pixelify-sans/700.css';
 import { W, H } from './config';
 import { makeTextures } from './pixel/sprites';
+import { makeBoosterTextures } from './boosters';
+import { ShopScene, ContinueScene, WheelScene } from './scenes/ShopScene';
 import { MenuScene } from './scenes/MenuScene';
 import { BriefScene } from './scenes/BriefScene';
 import { GameScene } from './scenes/GameScene';
@@ -15,7 +17,7 @@ import { ChaptersScene, MapScene } from './scenes/MapScene';
 class BootScene extends Phaser.Scene {
   constructor() { super('Boot'); }
   create() {
-    makeTextures(this);
+    makeTextures(this); makeBoosterTextures(this);
     document.getElementById('loading')?.remove();
     this.scene.start('Landing');
   }
@@ -32,7 +34,7 @@ async function start() {
     pixelArt: true,
     scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 3 },
-    scene: [BootScene, LandingScene, MenuScene, BriefScene, GameScene, EndScene, DexScene, ChaptersScene, MapScene],
+    scene: [BootScene, LandingScene, MenuScene, BriefScene, GameScene, EndScene, DexScene, ChaptersScene, MapScene, ShopScene, ContinueScene, WheelScene],
   });
   (window as any).__game = game; // pratique pour déboguer depuis la console
 }

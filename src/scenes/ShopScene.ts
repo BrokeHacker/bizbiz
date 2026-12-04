@@ -1,0 +1,196 @@
+import Phaser from 'phaser';
+import { W, T, C } from '../config';
+import { centerCam, view } from '../view';
+import { save, persist } from '../save';
+import { sfx } from '../audio';
+import { Painter } from '../pixel/painter';
+import { text, panel, button, SECONDARY } from '../ui';
+import { BOOSTERS, PACKS, WHEEL, CONTINUE_PRICE, purchase, buyBooster, bundlePrice, isUnlocked, count, spend, give, today, wheelReady, type BId } from '../boosters';
+
+/* ======================================================================
+ * Fenêtres posées par-dessus une autre scène (qui est mise en pause) :
+ * boutique, seconde chance, roue du jour. Petit utilitaire « porte-monnaie ».
+ * ==================================================================== */
+
+/** Pastille Globules cliquable (ouvre la boutique). Renvoie une fonction de mise à jour. */
+export function wallet(scene: Phaser.Scene, x: number, y: number) {
+  const c = scene.add.container(x, y);
+  const g = scene.add.graphics(); const p = new Painter(g);
+  const t = text(scene, 6, 0, '', 18, T.white).setOrigin(0, 0.5);
+  const draw = () => {
+    t.setText(String(save.gems)); const w = t.width + 76;
+    g.clear(); p.rrect(-w / 2 - 3, -21, w + 6, 42, 20, C.ink); p.rrect(-w / 2, -18, w, 36, 17, C.panel2);
+    ic.x = -w / 2 + 20; t.x = ic.x + 18; plus.x = w / 2 - 17; pg.clear(); new Painter(pg).circle(plus.x, 0, 12, 0x7dffa8);
+  };
+  const ic = scene.add.image(0, 0, 'globule');
+  const pg = scene.add.graphics();
+  const plus = text(scene, 0, -1, '+', 20, '#1a1530', { stroke: undefined, strokeThickness: 0, fontStyle: 'bold' });
+  c.add([g, ic, t, pg, plus]); draw();
+  c.setSize(150, 42).setInteractive({ useHandCursor: true });
+  c.on('pointerup', () => { sfx.unlock(); sfx.play('click'); openShop(scene, 'gems'); });
+  scene.events.on('shopClosed', draw);
+  return draw;
+}
+
+/** Ouvre la boutique par-dessus la scène courante (mise en pause). */
+export function openShop(scene: Phaser.Scene, tab: 'gems' | 'boosters' = 'gems', need = 0) {
+  scene.scene.launch('Shop', { from: scene.scene.key, tab, need });
+  scene.scene.pause();
+}
+
+function veil(scene: Phaser.Scene, a = 0.86) {
+  const v = view(scene);
+  const g = scene.add.graphics(); new Painter(g).rect(v.x0, v.y0, v.VW, v.VH, 0x05040c, a);
+  scene.add.zone(v.x0, v.y0, v.VW, v.VH).setOrigin(0).setInteractive(); // bloque les clics dessous
+  return v;
+}
+
+export class ShopScene extends Phaser.Scene {
+  constructor() { super('Shop'); }
+  private from = ''; private tab: 'gems' | 'boosters' = 'gems'; private need = 0;
+  private body: Phaser.GameObjects.Container | null = null;
+  private bal!: Phaser.GameObjects.Text;
+
+  create(d: { from: string; tab: 'gems' | 'boosters'; need: number }) {
+    this.from = d.from; this.tab = d.tab; this.need = d.need || 0;
+    centerCam(this); veil(this);
+    panel(this, 40, 60, W - 80, 840, C.panel, C.gold);
+    text(this, W / 2, 104, 'BOUTIQUE', 32, T.gold);
+    this.add.image(W / 2 - 40, 146, 'globule');
+    this.bal = text(this, W / 2 - 20, 146, '', 20, T.white).setOrigin(0, 0.5);
+    const tabs: ['gems' | 'boosters', string][] = [['gems', 'GLOBULES'], ['boosters', 'BONUS']];
+    tabs.forEach(([k, label], i) => button(this, W / 2 - 100 + i * 200, 196, label, () => { this.tab = k; this.render(); }, { w: 180, h: 44, size: 18, ...(this.tab === k ? {} : SECONDARY) }));
+    button(this, W / 2, 858, 'Fermer', () => this.close(), { w: 200, h: 48, size: 18, ...SECONDARY });
+    this.input.keyboard?.once('keydown-ESC', () => this.close());
+    this.render();
+  }
+
+  private close() {
+    this.scene.stop();
+    const f = this.scene.get(this.from); this.scene.resume(this.from); f.events.emit('shopClosed');
+  }
+
+  private render() {
+    this.body?.destroy(); const c = this.body = this.add.container(0, 0);
+    this.bal.setText(`${save.gems} Globules`);
+    const add = <O extends Phaser.GameObjects.GameObject>(o: O) => { c.add(o); return o; };
+    const row = (y: number, h = 76) => { const g = add(this.add.graphics()); const p = new Painter(g); p.rrect(64, y - h / 2, W - 128, h, 12, C.panel2); return p; };
+    if (this.tab === 'gems') {
+      if (this.need > save.gems) add(text(this, W / 2, 248, `Il te manque ${this.need - save.gems} Globules`, 16, T.rose));
+      let y = 290;
+      for (const pk of PACKS) {
+        if (pk.once && save.bought[pk.id]) continue;
+        const big = pk.id === 'starter', h = big ? 116 : 72;
+        const p = row(y + (big ? 20 : 0), h); if (big) p.rrect(64, y + 20 - h / 2, 8, h, 4, C.gold);
+        add(this.add.image(108, y, 'globule').setScale(pk.gems >= 140 ? 1.7 : pk.gems >= 65 ? 1.4 : 1.15));
+        add(text(this, 140, y - 14, pk.name, 19, T.white).setOrigin(0, 0.5));
+        add(text(this, 140, y + 14, `${pk.gems} Globules`, 16, T.gold).setOrigin(0, 0.5));
+        if (pk.tag) add(text(this, W - 210, y - 26, pk.tag, 12, '#1a1530', { backgroundColor: '#ffd166', padding: { x: 6, y: 2 }, stroke: undefined, strokeThickness: 0 }));
+        if (big) { const ids = Object.keys(pk.items!) as BId[]; ids.forEach((id, i) => add(this.add.image(150 + i * 44, y + 52, 'b_' + id).setScale(0.75))); add(text(this, 150 + ids.length * 44 + 4, y + 52, '×2', 16, T.white).setOrigin(0, 0.5)); }
+        add(button(this, W - 132, y + 4, pk.price, async () => {
+          if (await purchase(pk)) { sfx.play('coin'); this.toast(`+${pk.gems} Globules !`); this.render(); }
+        }, { w: 120, h: 46, size: 18, fill: 0x7dffa8, shadow: 0x3fae6a }));
+        y += big ? 150 : 84;
+      }
+      add(text(this, W / 2, 806, 'Démo : les achats sont simulés, rien n’est débité.', 13, T.dim));
+    } else {
+      let y = 280;
+      for (const b of BOOSTERS) {
+        row(y, 84);
+        const ok = isUnlocked(b.id);
+        add(this.add.image(106, y, 'b_' + b.id).setAlpha(ok ? 1 : 0.35));
+        add(text(this, 140, y - 18, b.name, 18, ok ? T.white : '#6b6596').setOrigin(0, 0.5));
+        add(text(this, 140, y + 6, ok ? b.short : `Débloqué après ${b.need} missions`, 13, ok ? T.dim : '#6b6596', { wordWrap: { width: 230 } }).setOrigin(0, 0.5));
+        if (ok) add(text(this, 140, y + 28, `En stock : ${count(b.id)}${b.kind === 'pre' ? ' · au départ' : ' · en partie'}`, 12, T.ice).setOrigin(0, 0.5));
+        if (ok) for (const [n, dx] of [[1, -100], [3, -28]] as const) {
+          const price = bundlePrice(b.id, n);
+          add(button(this, W - 120 + dx, y, `×${n}  ${price}`, () => {
+            if (buyBooster(b.id, n)) { sfx.play('coin'); this.toast(`+${n} ${b.name}`); this.render(); }
+            else { this.need = price; this.tab = 'gems'; this.render(); }
+          }, { w: 66, h: 56, size: 14, ...(n === 3 ? { fill: C.gold } : SECONDARY) }));
+        }
+        y += 92;
+      }
+      add(text(this, W / 2, 800, 'Prix en Globules · ×3 = une gratuite et demie', 13, T.dim));
+    }
+  }
+
+  private toast(s: string) {
+    const t = text(this, W / 2, 470, s, 28, T.green).setDepth(5);
+    this.tweens.add({ targets: t, y: 420, alpha: 0, duration: 1100, ease: 'Cubic.out', onComplete: () => t.destroy() });
+  }
+}
+
+/** Seconde chance après un échec : on paie en Globules pour reprendre la partie. */
+export class ContinueScene extends Phaser.Scene {
+  constructor() { super('Continue'); }
+  create(d: { title: string; sub: string; left: string; n: number; timeout: boolean; onYes: () => void; onNo: () => void }) {
+    centerCam(this); veil(this, 0.78);
+    panel(this, 60, 230, W - 120, 520, 0x2a1220, C.pink);
+    text(this, W / 2, 290, d.title, 36, T.pink);
+    text(this, W / 2, 334, d.sub, 16, T.dim, { wordWrap: { width: W - 180 } });
+    text(this, W / 2, 392, 'Si près du but…', 18, T.white);
+    text(this, W / 2, 428, d.left, 18, T.gold, { wordWrap: { width: W - 180 } }).setOrigin(0.5, 0);
+    const price = CONTINUE_PRICE[Math.min(d.n, CONTINUE_PRICE.length - 1)];
+    text(this, W / 2, 528, d.timeout ? '+20 secondes pour finir' : 'Reprends là où tu en étais, avec 2 vies', 16, T.ice);
+    const yes = () => {
+      if (spend(price)) { sfx.play('power'); this.scene.stop(); d.onYes(); }
+      else { this.scene.launch('Shop', { from: 'Continue', tab: 'gems', need: price }); this.scene.pause(); }
+    };
+    button(this, W / 2, 600, `CONTINUER · ${price}`, yes, { w: 320, h: 62, size: 24, fill: 0x7dffa8, shadow: 0x3fae6a, icon: 'globule', iconScale: 1 });
+    text(this, W / 2, 650, `Tu as ${save.gems} Globules`, 14, T.dim);
+    this.events.on('shopClosed', () => this.scene.restart(d));
+    button(this, W / 2, 704, 'Abandonner', () => { this.scene.stop(); d.onNo(); }, { w: 200, h: 46, size: 17, ...SECONDARY });
+  }
+}
+
+/** Roue du jour : un tirage gratuit par jour (bonus ou Globules). */
+export class WheelScene extends Phaser.Scene {
+  constructor() { super('Wheel'); }
+  create(d: { from: string }) {
+    centerCam(this); veil(this);
+    panel(this, 50, 120, W - 100, 740, C.panel, C.gold);
+    text(this, W / 2, 168, 'ROUE DU JOUR', 32, T.gold);
+    text(this, W / 2, 206, 'Un tour gratuit par jour', 16, T.dim);
+    const cx = W / 2, cy = 470, R = 190, n = WHEEL.length;
+    const wheel = this.add.container(cx, cy);
+    const g = this.add.graphics(); const p = new Painter(g); wheel.add(g);
+    p.circle(0, 0, R + 8, C.ink);
+    WHEEL.forEach((s, i) => {
+      p.shape(-R, -R, R, R, (x, y) => { if (x * x + y * y > R * R) return false; const a = (Math.atan2(y, x) + Math.PI * 2.5) % (Math.PI * 2); return Math.floor(a / (Math.PI * 2 / n)) === i; }, s.c);
+      const a = (i + 0.5) * (Math.PI * 2 / n) - Math.PI / 2, rx = Math.cos(a), ry = Math.sin(a);
+      const ic = this.add.image(rx * R * 0.68, ry * R * 0.68, s.id ? 'b_' + s.id : 'globule').setScale(s.id ? 0.9 : 1.3).setRotation(a + Math.PI / 2);
+      const t = text(this, rx * R * 0.4, ry * R * 0.4, s.gems ? '×' + s.gems : '', 18, T.white).setRotation(a + Math.PI / 2);
+      wheel.add([ic, t]);
+    });
+    p.circle(0, 0, 30, C.ink); p.circle(0, 0, 26, C.gold);
+    const ptr = this.add.graphics(); new Painter(ptr).shape(cx - 22, cy - R - 30, cx + 22, cy - R + 14, (x, y) => Math.abs(x - cx) < (cy - R + 14 - y) * 0.5, C.white);
+    const close = () => { this.scene.stop(); this.scene.resume(d.from); this.scene.get(d.from).events.emit('shopClosed'); };
+    const msg = text(this, W / 2, 712, '', 22, T.green);
+    if (!wheelReady()) {
+      const left = (today() + 1) * 86400000 + new Date().getTimezoneOffset() * 60000 - Date.now();
+      msg.setText(`Prochain tour dans ${Math.floor(left / 3600000)} h ${Math.floor(left / 60000) % 60} min`).setColor(T.dim).setFontSize(17);
+      button(this, W / 2, 800, 'Fermer', close, { w: 200, h: 50, size: 18, ...SECONDARY });
+      return;
+    }
+    let spun = false;
+    const spin = button(this, W / 2, 790, 'TOURNER !', () => {
+      if (spun) return; spun = true; spin.setVisible(false);
+      const k = Math.floor(Math.random() * n), seg = Math.PI * 2 / n;
+      const end = -(k + 0.5) * seg + Math.PI * 2 * 6;
+      save.wheel = today(); persist();
+      let last = 0;
+      this.tweens.add({ targets: wheel, rotation: end, duration: 4200, ease: 'Cubic.out',
+        onUpdate: () => { const s = Math.floor(wheel.rotation / seg); if (s !== last) { last = s; sfx.play('click'); } },
+        onComplete: () => {
+          const r = WHEEL[k]; sfx.play('coin');
+          if (r.gems) { save.gems += r.gems; persist(); msg.setText(`+${r.gems} Globules !`); }
+          else { give(r.id!, r.n); msg.setText(`+${r.n} ${BOOSTERS.find(b => b.id === r.id)!.name} !`); }
+          this.tweens.add({ targets: msg, scale: 1.15, duration: 300, yoyo: true, repeat: 2 });
+          button(this, W / 2, 800, 'Super !', close, { w: 220, h: 54, size: 20 });
+        } });
+    }, { w: 280, h: 62, size: 26 });
+    this.tweens.add({ targets: spin, scale: 1.06, duration: 500, yoyo: true, repeat: -1 });
+    button(this, W - 100, 150, '×', close, { w: 44, h: 40, size: 22, ...SECONDARY });
+  }
+}

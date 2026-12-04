@@ -105,6 +105,8 @@ class Sfx {
         case 'throw': this.tone('sine', 520, 170, 0.2, 0.08); break;
         case 'thud': this.tone('triangle', 150, 55, 0.14, 0.14); break;
         case 'spray': this.noise(0.6, 0.12, 1); break;
+        case 'power': this.tone('sine', 440, 1320, 0.3, 0.1); this.tone('triangle', 660, 1760, 0.35, 0.08, 0.08); break;
+        case 'coin': this.tone('square', 988, 988, 0.07, 0.06); this.tone('square', 1319, 1319, 0.2, 0.06, 0.07); break;
         case 'click': this.tone('square', 660, 880, 0.05, 0.05); break;
       }
     } catch { /* ignore */ }

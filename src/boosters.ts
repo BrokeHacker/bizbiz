@@ -1,0 +1,112 @@
+import Phaser from 'phaser';
+import { Painter } from './pixel/painter';
+import { save, persist } from './save';
+
+/* ======================================================================
+ * Bonus et économie (modèle Candy Crush) :
+ *  - bonus de DÉPART choisis au briefing (consommés au lancement) ;
+ *  - bonus EN PARTIE déclenchés d'un tap (barre en bas à gauche) ;
+ *  - SECONDE CHANCE payante quand la mission échoue (prix croissant) ;
+ *  - monnaie premium : les Globules (packs payants, étoiles, roue du jour).
+ * Chaque bonus se débloque au fil de la campagne, avec 3 exemplaires offerts.
+ * ==================================================================== */
+
+export type BId = 'berceuse' | 'vie' | 'trompe' | 'panne' | 'turbo' | 'panse';
+export interface Booster { id: BId; name: string; short: string; desc: string; kind: 'pre' | 'live'; price: number; need: number; key?: string }
+
+export const BOOSTERS: Booster[] = [
+  { id: 'berceuse', name: 'Berceuse', short: 'Tout le monde se rendort', desc: 'Une petite musique douce : tous les dormeurs se rendorment, les réveillés aussi. Les jauges d’alerte retombent à zéro.', kind: 'live', price: 12, need: 3, key: '1' },
+  { id: 'vie', name: 'Vie bonus', short: '4 vies au lieu de 3', desc: 'Tu démarres la mission avec une 4e vie.', kind: 'pre', price: 8, need: 5 },
+  { id: 'trompe', name: 'Trompe turbo', short: 'Piqûres éclair ×2 pendant 10 s', desc: 'Pendant 10 s, chaque piqûre est instantanée et rapporte deux fois plus de points.', kind: 'live', price: 12, need: 8, key: '2' },
+  { id: 'panne', name: 'Coupure de courant', short: 'Lampes, torches et gardes aveugles 10 s', desc: 'Pendant 10 s, plus aucune lumière : impossible d’être repéré par une lampe, une torche, un garde ou un flash.', kind: 'live', price: 12, need: 11, key: '3' },
+  { id: 'turbo', name: 'Ailes turbo', short: '+30 % de vitesse', desc: 'Tu voles 30 % plus vite pendant toute la mission. Idéal pour esquiver les claques.', kind: 'pre', price: 8, need: 14 },
+  { id: 'panse', name: 'Panse pleine', short: 'Ventre plein, se vide 2× moins vite', desc: 'Tu commences le ventre plein, et il se vide deux fois moins vite.', kind: 'pre', price: 8, need: 18 },
+];
+export const B = Object.fromEntries(BOOSTERS.map(b => [b.id, b])) as Record<BId, Booster>;
+export const LIVE = BOOSTERS.filter(b => b.kind === 'live');
+export const PRE = BOOSTERS.filter(b => b.kind === 'pre');
+
+/** Prix de la seconde chance selon le nombre déjà achetées dans la même partie. */
+export const CONTINUE_PRICE = [9, 15, 25];
+/** Globules gagnés par nouvelle étoile. */
+export const GEMS_PER_STAR = 2;
+
+/** Packs payants. Les prix sont indicatifs : le paiement réel passera par l’App Store / Google Play. */
+export interface Pack { id: string; name: string; gems: number; price: string; tag?: string; items?: Partial<Record<BId, number>>; once?: boolean }
+export const PACKS: Pack[] = [
+  { id: 'starter', name: 'Pack Débutant', gems: 30, price: '1,99 €', tag: 'UNE SEULE FOIS', items: { berceuse: 2, trompe: 2, panne: 2, vie: 2, turbo: 2, panse: 2 }, once: true },
+  { id: 'g12', name: 'Une goutte', gems: 12, price: '0,99 €' },
+  { id: 'g65', name: 'Une fiole', gems: 65, price: '4,99 €', tag: '+8 %' },
+  { id: 'g140', name: 'Une poche', gems: 140, price: '9,99 €', tag: 'POPULAIRE' },
+  { id: 'g300', name: 'La banque du sang', gems: 300, price: '19,99 €', tag: 'MEILLEUR PRIX' },
+];
+
+export const doneCount = () => Object.keys(save.done).length;
+export const isUnlocked = (id: BId) => !!save.gift[id];
+export const count = (id: BId) => save.inv[id] || 0;
+
+/** Débloque les bonus atteints (3 offerts chacun). Renvoie les nouveaux, pour les présenter. */
+export function unlockNew(): Booster[] {
+  const out: Booster[] = [];
+  for (const b of BOOSTERS) if (!save.gift[b.id] && doneCount() >= b.need) { save.gift[b.id] = true; save.inv[b.id] = (save.inv[b.id] || 0) + 3; out.push(b); }
+  if (out.length) persist();
+  return out;
+}
+
+export function spend(gems: number) { if (save.gems < gems) return false; save.gems -= gems; persist(); return true; }
+export function use(id: BId) { if (count(id) <= 0) return false; save.inv[id]--; persist(); return true; }
+export function give(id: BId, n = 1) { save.inv[id] = count(id) + n; persist(); }
+export function buyBooster(id: BId, n: number) { const cost = B[id].price * (n === 3 ? 2.5 : 1); if (!spend(Math.round(cost))) return false; give(id, n); return true; }
+export const bundlePrice = (id: BId, n: number) => Math.round(B[id].price * (n === 3 ? 2.5 : 1));
+
+/**
+ * Achat d'un pack. Ici, version de démonstration : l’achat est simulé.
+ * Dans l’app, cette fonction appellera le module de paiement du store (ex. RevenueCat)
+ * et ne créditera qu’après confirmation du reçu.
+ */
+export async function purchase(pack: Pack): Promise<boolean> {
+  if (pack.once && save.bought[pack.id]) return false;
+  save.gems += pack.gems;
+  for (const [id, n] of Object.entries(pack.items || {})) save.inv[id as BId] = (save.inv[id as BId] || 0) + (n as number);
+  save.bought[pack.id] = (save.bought[pack.id] || 0) + 1;
+  persist();
+  return true;
+}
+
+/* ---------- Roue du jour ---------- */
+export const WHEEL: { label: string; gems?: number; id?: BId; n?: number; c: number }[] = [
+  { label: '3', gems: 3, c: 0xd0142f }, { label: 'Berceuse', id: 'berceuse', n: 1, c: 0x5b4bb7 },
+  { label: '5', gems: 5, c: 0xff5d73 }, { label: 'Trompe', id: 'trompe', n: 1, c: 0xd46a2f },
+  { label: '2', gems: 2, c: 0xd0142f }, { label: 'Panne', id: 'panne', n: 1, c: 0x2f5a7a },
+  { label: '20', gems: 20, c: 0xffd166 }, { label: 'Vie', id: 'vie', n: 1, c: 0x2f8a4a },
+];
+export const today = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
+export const wheelReady = () => save.wheel !== today();
+
+/* ---------- Icônes ---------- */
+export function makeBoosterTextures(scene: Phaser.Scene) {
+  const mk = (key: string, s: number, draw: (p: Painter) => void) => {
+    const g = scene.make.graphics({}, false); draw(new Painter(g)); g.generateTexture(key, s, s); g.destroy();
+  };
+  const O = 0x1a1530;
+  mk('globule', 30, p => { p.circle(15, 15, 14, O); p.circle(15, 15, 12, 0xd0142f); p.circle(15, 15, 6, 0x8a0a1f); p.circle(10, 10, 3, 0xff8a9a); });
+  mk('b_berceuse', 48, p => {
+    p.circle(22, 26, 17, O); p.circle(22, 26, 15, 0xffd166); p.circle(29, 21, 13, O); p.circle(30, 20, 12, 0x5b4bb7);
+    p.rect(33, 6, 12, 3, 0xf4f1ff); p.rect(39, 9, 3, 3, 0xf4f1ff); p.rect(36, 12, 3, 3, 0xf4f1ff); p.rect(33, 15, 12, 3, 0xf4f1ff);
+  });
+  mk('b_vie', 48, p => {
+    const heart = (c: number, k: number) => p.shape(4, 4, 44, 44, (x, y) => { const X = (x - 24) / (k * 18), Y = -(y - 26) / (k * 18); return (X * X + Y * Y - 0.6) ** 3 - X * X * Y ** 3 * 1.2 < 0; }, c);
+    heart(O, 1.15); heart(0xff5d73, 1); p.rect(14, 16, 4, 4, 0xffb3c0);
+    p.rect(30, 30, 16, 16, O); p.rect(33, 36, 10, 4, 0xffffff); p.rect(36, 33, 4, 10, 0xffffff);
+  });
+  mk('b_trompe', 48, p => { p.circle(24, 24, 20, O); p.circle(24, 24, 18, 0xd46a2f); p.shape(8, 6, 40, 42, (x, y) => (y < 25 && x > 24 - (25 - y) * 0.1 - 2 && x < 31 - y * 0.25 + 2 && x > 26 - y * 0.25 - 4) || (y >= 22 && y < 26 && x > 16 && x < 33) || (y >= 25 && x > 17 + (y - 25) * 0.25 && x < 24 + (y - 25) * 0.25 - 1 && y < 42), 0xffd166); });
+  mk('b_panne', 48, p => {
+    p.circle(24, 20, 14, O); p.circle(24, 20, 12, 0xfff2b0); p.rect(18, 32, 12, 10, O); p.rect(20, 32, 8, 8, 0x9aa3b0);
+    p.line(8, 8, 40, 40, 7, O); p.line(8, 8, 40, 40, 4, 0xff5d73);
+  });
+  mk('b_turbo', 48, p => {
+    p.ellipse(28, 18, 17, 9, O, 1, -0.5); p.ellipse(28, 18, 15, 7, 0x9be7ff, 1, -0.5); p.ellipse(28, 30, 17, 9, O, 1, 0.5); p.ellipse(28, 30, 15, 7, 0x7fb8ff, 1, 0.5);
+    for (const y of [12, 24, 36]) p.rect(2, y, 12, 3, 0xffffff);
+  });
+  mk('b_panse', 48, p => { p.circle(24, 26, 18, O); p.circle(24, 26, 16, 0xd0142f); p.shape(6, 2, 42, 14, (x, y) => Math.abs(x - 24) < (y - 2) * 0.7, O); p.shape(8, 4, 40, 14, (x, y) => Math.abs(x - 24) < (y - 4) * 0.6, 0xd0142f); p.circle(17, 20, 4, 0xff8a9a); p.rect(28, 30, 8, 3, 0x8a0a1f); });
+}

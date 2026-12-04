@@ -218,7 +218,7 @@ export const ALL_LEVELS = [...LEVELS, INFINITE];
 export const EXTRA: Level[] = [];
 
 /** Ce qui circule entre Brief → Game → End pour rejouer exactement la même partie. */
-export interface LvData { id: string; seed?: number; germ?: string; gen?: number; chain?: string[] }
+export interface LvData { id: string; seed?: number; germ?: string; gen?: number; chain?: string[]; boost?: string[] }
 
 /** Prépare les paramètres d'une partie (tire la graine d'une Épidémie libre). */
 export function prepare(d: LvData): LvData {
