@@ -4,14 +4,17 @@ import { LEVELS, INFINITE, unlocked, type Level } from '../data/levels';
 import { save } from '../save';
 import { sfx } from '../audio';
 import { Painter } from '../pixel/painter';
-import { text, starfield } from '../ui';
+import { text, starfield, fadeIn } from '../ui';
+import { music } from '../music';
 
 export class MenuScene extends Phaser.Scene {
   constructor() { super('Menu'); }
 
   create() {
     sfx.buzz(0);
-    starfield(this);
+    fadeIn(this); starfield(this); music.play();
+    // Les navigateurs n'autorisent le son qu'après un premier contact
+    this.input.once('pointerdown', () => sfx.unlock());
 
     const mos = this.add.image(W / 2, 120, 'mosq_a2').setScale(4);
     this.tweens.add({ targets: mos, y: 104, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });

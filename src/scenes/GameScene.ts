@@ -3,6 +3,7 @@ import { ALL_LEVELS, LEVELS } from '../data/levels';
 import { World } from '../game/world';
 import { Renderer, BTN, HOME, MUTE } from '../game/render';
 import { sfx } from '../audio';
+import { music } from '../music';
 import { save, persist } from '../save';
 import { dist } from '../util';
 
@@ -20,7 +21,8 @@ export class GameScene extends Phaser.Scene {
     this.world.onSfx = n => sfx.play(n);
     this.rend = new Renderer(this, this.world);
     this.steer = null; this.ended = false;
-    sfx.unlock();
+    sfx.unlock(); music.stop();
+    this.cameras.main.fadeIn(180, 11, 13, 26);
 
     // Le doigt cache le moustique : sur tactile, on vise un peu au-dessus du doigt.
     const aim = (p: Phaser.Input.Pointer) => this.world.setTarget(p.x, p.y - (p.wasTouch ? 56 : 0));

@@ -41,7 +41,8 @@ export function button(scene: Phaser.Scene, x: number, y: number, label: string,
   draw(false);
   c.setSize(w, h + 6).setInteractive({ useHandCursor: true });
   c.on('pointerdown', () => { draw(true); });
-  c.on('pointerout', () => draw(false));
+  c.on('pointerover', () => scene.tweens.add({ targets: c, scale: 1.04, duration: 90 }));
+  c.on('pointerout', () => { draw(false); scene.tweens.add({ targets: c, scale: 1, duration: 90 }); });
   c.on('pointerup', () => { draw(false); sfx.unlock(); sfx.play('click'); onClick(); });
   return c;
 }
@@ -56,3 +57,21 @@ export function starfield(scene: Phaser.Scene) {
   }
   return g;
 }
+
+/** Fondu d'entrée commun à tous les écrans. */
+export function fadeIn(scene: Phaser.Scene) { scene.cameras.main.fadeIn(180, 11, 13, 26); }
+
+/** Raccourcis clavier : Entrée = action principale, Échap = retour. */
+export function keys(scene: Phaser.Scene, enter?: () => void, esc?: () => void) {
+  const k = scene.input.keyboard; if (!k) return;
+  if (enter) k.once('keydown-ENTER', () => { sfx.play('click'); enter(); });
+  if (esc) k.once('keydown-ESC', () => { sfx.play('click'); esc(); });
+}
+
+/** Trait de séparation discret. */
+export function divider(scene: Phaser.Scene, y: number, w = 360) {
+  const g = scene.add.graphics(); new Painter(g).rect(300 - w / 2, y, w, 3, C.border); return g;
+}
+
+/** Bouton secondaire (discret, violet). */
+export const SECONDARY: ButtonOpts = { fill: C.border, shadow: 0x26214a, color: '#f4f1ff' };

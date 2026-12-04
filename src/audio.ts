@@ -10,11 +10,16 @@ class Sfx {
   private buzzG: GainNode | null = null;
 
   get muted() { return save.muted; }
+  /** Contexte audio (null tant que le joueur n'a pas touché l'écran). */
+  get ctx() { return this.ac; }
+  onUnlock: (() => void) | null = null;
+  onMute: ((muted: boolean) => void) | null = null;
 
   toggleMute() {
     save.muted = !save.muted;
     persist();
     if (save.muted) this.buzz(0);
+    this.onMute?.(save.muted);
   }
 
   unlock() {
@@ -34,6 +39,7 @@ class Sfx {
       } catch { this.ac = null; }
     }
     if (this.ac && this.ac.state === 'suspended') this.ac.resume();
+    this.onUnlock?.();
   }
 
   buzz(vol: number, freq?: number) {

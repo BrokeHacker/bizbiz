@@ -2,66 +2,91 @@ import Phaser from 'phaser';
 import { W, T, C } from '../config';
 import { ALL_LEVELS, LEVELS, rankOf } from '../data/levels';
 import { save } from '../save';
-import { text, panel, button, starfield } from '../ui';
+import { music } from '../music';
+import { text, panel, button, starfield, fadeIn, keys, divider, SECONDARY } from '../ui';
 
 interface EndData { id: string; result: string; score: number; record: boolean; stars: boolean[]; t: number; cracks: number; bites: number; livesLost: number }
 
-const TITLES: Record<string, [string, string]> = {
+const TITLE: Record<string, [string, string]> = {
   win: ['NUIT RÉUSSIE !', T.green],
-  splat: ['SPLAT', T.pink],
-  baby: ['OUINNNN', T.sky],
-  timeout: ['6h00… raté', T.gold],
+  splat: ['SPLAT !', T.pink],
+  baby: ['OUINNNN !', T.sky],
+  timeout: ['6 h 00… raté', T.gold],
+};
+const SUB: Record<string, string> = {
+  splat: "Une claque bien placée. C'était beau pourtant.",
+  baby: 'Le bébé est réveillé. Toute la maison est debout.',
+  timeout: "Le réveil sonne, l'objectif n'est pas atteint.",
 };
 
+/**
+ * Écran de fin. Mise en page en trois blocs fixes, sans chevauchement possible :
+ *   1. verdict (icône, titre, phrase)   y 140 → 300
+ *   2. résultat (étoiles ou rang)       y 330 → 560
+ *   3. score                            y 580 → 660
+ *   + boutons ancrés en bas             y 740 / 822
+ */
 export class EndScene extends Phaser.Scene {
   constructor() { super('End'); }
 
   create(d: EndData) {
     const L = ALL_LEVELS.find(l => l.id === d.id)!, idx = LEVELS.indexOf(L);
-    starfield(this);
-    panel(this, 50, 120, W - 100, 720, C.panel);
-    const icon = d.result === 'win' ? L.icon : d.result === 'baby' ? 'baby' : 'splat';
-    this.add.image(W / 2, 200, icon).setScale(2.4);
+    const won = d.result === 'win', hasNext = won && idx >= 0 && idx < LEVELS.length - 1;
+    fadeIn(this); starfield(this);
+    this.time.delayedCall(won ? 700 : 300, () => music.play());
+    panel(this, 40, 70, W - 80, 820, C.panel);
 
-    let y = 280;
+    /* 1. Verdict */
+    const icon = won ? L.icon : d.result === 'baby' ? 'baby' : 'splat';
+    const ic = this.add.image(W / 2, 150, icon).setScale(0.5);
+    this.tweens.add({ targets: ic, scale: 2.2, duration: 320, ease: 'Back.out' });
+    const [title, col] = L.infinite ? ['SPLAT !', T.pink] : TITLE[d.result] || ['Fin', T.white];
+    text(this, W / 2, 222, title, 40, col);
+    const s = Math.floor(d.t);
+    const sub = L.infinite ? `Tu as tenu ${Math.floor(s / 60)} min ${s % 60} s.` : won ? L.win || '' : SUB[d.result] || '';
+    text(this, W / 2, 268, sub, 17, T.dim, { wordWrap: { width: W - 180 }, lineSpacing: 4 }).setOrigin(0.5, 0);
+
+    /* 2. Résultat */
     if (L.infinite) {
-      text(this, W / 2, y, 'SPLAT', 46, T.pink); y += 56;
-      const s = Math.floor(d.t);
-      text(this, W / 2, y, `Tu as tenu ${Math.floor(s / 60)} min ${s % 60} s.`, 19, T.white); y += 70;
-      text(this, W / 2, y, d.score.toLocaleString('fr-FR'), 56, T.gold); y += 52;
-      if (d.record) { text(this, W / 2, y, 'NOUVEAU RECORD !', 20, T.green); y += 36; }
-      text(this, W / 2, y, rankOf(d.score), 22, T.rose); y += 54;
-      text(this, W / 2, y, `Craquages : ${d.cracks} · Piqûres : ${d.bites}`, 17, T.dim); y += 30;
-      text(this, W / 2, y, `Record : ${save.best.toLocaleString('fr-FR')}`, 17, T.dim);
+      text(this, W / 2, 390, rankOf(d.score), 26, T.rose);
+      if (d.record) {
+        const r = text(this, W / 2, 440, 'NOUVEAU RECORD !', 20, T.green);
+        this.tweens.add({ targets: r, scale: 1.12, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      } else text(this, W / 2, 440, `Record : ${save.best.toLocaleString('fr-FR')}`, 18, T.dim);
+      text(this, W / 2, 500, `${d.cracks} craquage${d.cracks > 1 ? 's' : ''} · ${d.bites} piqûre${d.bites > 1 ? 's' : ''}`, 16, T.dim);
     } else {
-      const [title, col] = TITLES[d.result] || ['Fin', T.white];
-      text(this, W / 2, y, title, 42, col); y += 50;
-      const subs: Record<string, string> = {
-        win: L.win || '', splat: "Une claque bien placée. C'était beau pourtant.",
-        baby: 'Le bébé est réveillé. Toute la maison est debout.', timeout: "Le réveil sonne et l'objectif n'est pas atteint.",
-      };
-      const sub = text(this, W / 2, y, subs[d.result] || '', 18, T.white, { wordWrap: { width: W - 160 } }).setOrigin(0.5, 0);
-      y += sub.height + 46;
       d.stars.forEach((on, i) => {
-        const st = this.add.image(W / 2 - 70 + i * 70, y, on ? 'star' : 'star_off').setScale(0.1);
-        this.tweens.add({ targets: st, scale: 1.6, duration: 260, delay: 200 + i * 220, ease: 'Back.out' });
+        const st = this.add.image(W / 2 - 84 + i * 84, 360, on ? 'star' : 'star_off').setScale(0);
+        this.tweens.add({ targets: st, scale: 1.7, duration: 280, delay: 250 + i * 200, ease: 'Back.out' });
       });
-      y += 60;
-      L.stars!.forEach((s, i) => {
-        text(this, 100, y + i * 32, d.stars[i] ? 'OK' : '—', 16, d.stars[i] ? T.green : T.pink).setOrigin(0, 0.5);
-        text(this, 140, y + i * 32, s, 17, d.stars[i] ? T.white : T.dim).setOrigin(0, 0.5);
+      L.stars!.forEach((label, i) => {
+        const y = 436 + i * 38, on = d.stars[i];
+        this.add.image(150, y, on ? 'star' : 'star_off').setScale(0.6);
+        text(this, 178, y, label, 18, on ? T.white : '#6b6596').setOrigin(0, 0.5);
       });
-      y += 3 * 32 + 26;
-      text(this, W / 2, y, d.score.toLocaleString('fr-FR'), 40, T.gold); y += 40;
-      text(this, W / 2, y, `Craquages : ${d.cracks} · Piqûres : ${d.bites} · Vies perdues : ${d.livesLost}`, 15, T.dim);
     }
+    divider(this, 572);
 
-    let by = 700;
-    if (d.result === 'win' && idx >= 0 && idx < LEVELS.length - 1) {
-      button(this, W / 2, 640, 'Nuit suivante', () => this.scene.start('Brief', { id: LEVELS[idx + 1].id }), { w: 320, h: 58, size: 22, fill: 0x7dffa8, shadow: 0x3fae6a });
-      by = 718;
+    /* 3. Score (compte à rebours animé) */
+    text(this, W / 2, 604, 'SCORE', 15, T.dim);
+    const sc = text(this, W / 2, 646, '0', 46, T.gold);
+    const counter = { v: 0 };
+    this.tweens.add({ targets: counter, v: d.score, duration: 700, delay: 200, ease: 'Cubic.out', onUpdate: () => sc.setText(Math.round(counter.v).toLocaleString('fr-FR')) });
+    if (!L.infinite) text(this, W / 2, 688, `${d.cracks} craquage${d.cracks > 1 ? 's' : ''} · ${d.bites} piqûre${d.bites > 1 ? 's' : ''} · ${d.livesLost} vie${d.livesLost > 1 ? 's' : ''} perdue${d.livesLost > 1 ? 's' : ''}`, 15, T.dim);
+
+    /* Boutons */
+    const replay = () => this.scene.start('Game', { id: L.id });
+    const menu = () => this.scene.start('Menu');
+    if (hasNext) {
+      const next = () => this.scene.start('Brief', { id: LEVELS[idx + 1].id });
+      button(this, W / 2, 752, 'NUIT SUIVANTE', next, { w: 400, h: 62, size: 24, fill: 0x7dffa8, shadow: 0x3fae6a });
+      button(this, W / 2 - 104, 834, 'Rejouer', replay, { w: 192, h: 48, size: 18, ...SECONDARY });
+      button(this, W / 2 + 104, 834, 'Menu', menu, { w: 192, h: 48, size: 18, ...SECONDARY });
+      keys(this, next, menu);
+    } else {
+      button(this, W / 2, 752, 'REJOUER', replay, { w: 400, h: 62, size: 24 });
+      button(this, W / 2, 834, 'Menu', menu, { w: 192, h: 48, size: 18, ...SECONDARY });
+      keys(this, replay, menu);
     }
-    button(this, W / 2, by, 'Rejouer', () => this.scene.start('Game', { id: L.id }), { w: 320, h: 58, size: 22 });
-    button(this, W / 2, by + 80, 'Menu', () => this.scene.start('Menu'), { w: 200, h: 46, size: 18, fill: C.border, shadow: 0x26214a, color: T.white });
   }
 }
