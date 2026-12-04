@@ -90,17 +90,29 @@ export class MapScene extends Phaser.Scene {
         const st = save.stars[L.id] || 0, bits = save.sbits[L.id] || 0;
         const isCur = lo && !dn && !current;
         if (isCur) current = L;
-        if (isCur) { p.rrect(x + 16, ry - 22, w - 32, 44, 10, C.gold); p.rrect(x + 19, ry - 19, w - 38, 38, 8, 0x3b3216); }
-        p.circle(x + 50, ry, 19, C.ink);
-        p.circle(x + 50, ry, 17, !lo ? 0x2a2648 : dn ? ch.color : C.gold);
+        // Fond de ligne : doré pour le niveau à jouer, léger au survol
+        const hg = this.add.graphics(), hp = new Painter(hg);
+        const bg = (hover: boolean) => {
+          hg.clear();
+          if (isCur) { hp.rrect(x + 16, ry - 22, w - 32, 44, 10, C.gold); hp.rrect(x + 19, ry - 19, w - 38, 38, 8, hover ? 0x4a3f1c : 0x3b3216); }
+          else if (hover) hp.rrect(x + 16, ry - 22, w - 32, 44, 10, 0x2f2860);
+        };
+        bg(false);
+        const cp = new Painter(this.add.graphics());
+        cp.circle(x + 50, ry, 19, C.ink);
+        cp.circle(x + 50, ry, 17, !lo ? 0x2a2648 : dn ? ch.color : C.gold);
         if (lo) text(this, x + 50, ry, boss ? '★' : String(L.num), 18, dn ? T.white : '#1a1530', { fontFamily: NUM, stroke: undefined, strokeThickness: 0 });
         else this.add.image(x + 50, ry, 'lock').setScale(0.7).setAlpha(0.7);
         if (boss && lo) this.add.image(x + 50, ry - 22, 'crown');
         text(this, x + 82, ry, L.name.replace(/^BOSS( FINAL)? · /, ''), 17, !lo ? '#55507a' : T.white).setOrigin(0, 0.5);
-        if (isCur) text(this, x + w - 30, ry, 'JOUER ▶', 16, T.gold, { fontStyle: 'bold' }).setOrigin(1, 0.5);
-        else if (lo) for (let j = 0; j < 3; j++) this.add.image(x + w - 86 + j * 26, ry, (bits ? bits & (1 << j) : j < st) ? 'star' : 'star_off').setScale(0.5);
         if (!lo) return;
+        // Étoiles (3 étoiles vides et pâles si jamais joué) ; « JOUER » les remplace au survol
+        const stars = [0, 1, 2].map(j => this.add.image(x + w - 86 + j * 26, ry, (bits ? bits & (1 << j) : j < st) ? 'star' : 'star_off').setScale(0.5));
+        if (!dn) stars.forEach(i => i.setTintFill(0xd8d2f5).setAlpha(0.3));
+        const play = text(this, x + w - 30, ry, 'JOUER ▶', 16, T.gold, { fontStyle: 'bold' }).setOrigin(1, 0.5).setVisible(false);
+        const hover = (on: boolean) => { bg(on); stars.forEach(i => i.setVisible(!on)); play.setVisible(on); };
         const z = this.add.zone(x + 16, ry - 22, w - 32, 44).setOrigin(0).setInteractive({ useHandCursor: true });
+        z.on('pointerover', () => hover(true)); z.on('pointerout', () => hover(false));
         z.on('pointerup', () => { sfx.unlock(); sfx.play('click'); this.scene.start('Brief', { id: L.id }); });
       });
       // Partie fermée : voile + explication
