@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { W, T, C } from '../config';
-import { CHAPTERS, chapterLevels, chapterOpen, levelOpen, starsTotal, CAMPAIGN } from '../data/campaign';
+import { CHAPTERS, chapterLevels, chapterOpen, levelOpen, starsTotal, CAMPAIGN, partStars, partOpen, PART_NEED } from '../data/campaign';
 import { responsiveMenu } from '../view';
 import { save } from '../save';
 import { sfx } from '../audio';
@@ -37,7 +37,7 @@ export class ChaptersScene extends Phaser.Scene {
       const tex = this.textures.get(open ? ch.icon : 'lock').getSourceImage() as HTMLCanvasElement;
       this.add.image(x + 50, y + h / 2, open ? ch.icon : 'lock').setScale(Math.min(1.8, 48 / Math.max(tex.width, tex.height))).setAlpha(open ? 1 : 0.6);
       text(this, x + 100, y + 28, `${ch.id}. ${ch.name}`, 23, open ? T.white : '#6b6596').setOrigin(0, 0.5);
-      text(this, x + 100, y + 58, open ? ch.sub : `${ch.need} étoiles + boss du chapitre ${ch.id - 1}`, 15, open ? T.dim : '#55507a').setOrigin(0, 0.5);
+      text(this, x + 100, y + 58, open ? ch.sub : `${PART_NEED} ★ dans la partie 2 du chapitre ${ch.id - 1} (${partStars(ch.id - 1, 2)}/${PART_NEED})`, 15, open ? T.dim : '#55507a').setOrigin(0, 0.5);
       if (open) {
         this.add.image(x + w - 92, y + 40, 'star').setScale(0.7);
         text(this, x + w - 20, y + 40, `${got}/30`, 18, T.gold).setOrigin(1, 0.5);
@@ -64,10 +64,18 @@ export class MapScene extends Phaser.Scene {
     text(this, W / 2, 80, `CHAPITRE ${ch.id}`, 15, T.dim);
     text(this, W / 2, 112, ch.name, 32, T.gold);
 
-    const pos = lv.map((_, i) => ({ x: Math.round(300 + Math.sin(i * 1.25 + 0.3) * 150), y: 190 + i * 70 }));
+    const pos = lv.map((_, i) => ({ x: Math.round(300 + Math.sin(i * 1.25 + 0.3) * 150), y: 206 + i * 63 + (i >= 5 ? 40 : 0) }));
     const g = this.add.graphics(); const p = new Painter(g);
     for (let i = 0; i < pos.length - 1; i++) p.dashed(pos[i].x, pos[i].y, pos[i + 1].x, pos[i + 1].y, 5, ch.color, 0.8, 12);
 
+    // Séparateur entre les deux parties du chapitre
+    {
+      const by = (pos[4].y + pos[5].y) / 2, o2 = partOpen(ch.id, 2), got = partStars(ch.id, 1);
+      const gb = this.add.graphics(); new Painter(gb).rrect(60, by - 19, W - 120, 38, 12, C.ink);
+      new Painter(gb).rrect(63, by - 16, W - 126, 32, 10, o2 ? 0x2b2552 : 0x1a1530);
+      if (o2) text(this, W / 2, by, `PARTIE 2 · débloquée avec ${got} ★`, 17, T.green);
+      else { const t = text(this, W / 2 + 14, by, `PARTIE 2 : ${PART_NEED} ★ requises · ${got}/${PART_NEED}`, 17, T.gold); this.add.image(t.x - t.width / 2 - 16, by, 'lock').setScale(0.8); }
+    }
     let firstOpenUndone = -1;
     lv.forEach((L, i) => {
       const { x, y } = pos[i], open = levelOpen(L, save.stars), st = save.stars[L.id] || 0, dn = !!save.done[L.id], bits = save.sbits[L.id] || 0, boss = i === 9;
@@ -89,8 +97,10 @@ export class MapScene extends Phaser.Scene {
     });
     if (firstOpenUndone >= 0) {
       const { x, y } = pos[firstOpenUndone];
-      const m = this.add.image(x, y - 46, 'mosq_a2').setScale(2);
-      this.tweens.add({ targets: m, y: y - 56, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      // Le moustique se pose du côté opposé au nom du niveau
+      const mx = x < 300 ? x - 62 : x + 62;
+      const m = this.add.image(mx, y - 4, 'mosq_a2').setScale(2).setFlipX(x >= 300);
+      this.tweens.add({ targets: m, y: y - 14, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     }
 
     const back = () => this.scene.start('Chapters');

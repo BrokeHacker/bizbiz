@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { lives } from '../lives';
 import { W, T, C, NUM } from '../config';
 import { LEVELS, rankOf, resolveLevel, type LvData } from '../data/levels';
-import { nextLevel, levelOpen } from '../data/campaign';
+import { nextLevel, levelOpen, partOf, partStars, PART_NEED } from '../data/campaign';
 import { dzFromId, dzName, dzCss, dzColor } from '../data/diseases';
 import { strainLink, ensurePseudo, shareText } from '../share';
 import { responsiveMenu } from '../view';
@@ -134,6 +134,9 @@ export class EndScene extends Phaser.Scene {
       button(this, W / 2 + 104, 834, L.ch ? 'Carte' : 'Menu', menu, { w: 192, h: 48, size: 18, ...SECONDARY });
       keys(this, replay, menu);
     } else {
+      if (won && nxt && !levelOpen(nxt, save.stars)) {
+        text(this, W / 2, 708, `Suite verrouillée : ${PART_NEED} ★ requises sur cette partie (${partStars(L.ch!, partOf(L))}/${PART_NEED})`, 15, T.gold);
+      }
       button(this, W / 2, 752, 'REJOUER', replay, { w: 400, h: 62, size: 24 });
       button(this, W / 2 - 104, 834, 'Partager', share, { w: 192, h: 48, size: 18, ...SECONDARY });
       button(this, W / 2 + 104, 834, L.ch ? 'Carte' : 'Menu', menu, { w: 192, h: 48, size: 18, ...SECONDARY });
