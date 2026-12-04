@@ -11,9 +11,11 @@ import { text, starfield, fadeIn, logo, button } from '../ui';
  * et un seul bouton ENTRER qui mène au menu. Le premier contact débloque aussi le son.
  */
 export class LandingScene extends Phaser.Scene {
+  private leaving = false;
   constructor() { super('Landing'); }
 
   create() {
+    this.leaving = false;
     responsiveMenu(this); fadeIn(this); starfield(this);
     const v = view(this);
     const g = this.add.graphics(); const p = new Painter(g);
@@ -51,6 +53,7 @@ export class LandingScene extends Phaser.Scene {
       f++; hero.setTexture(f % 2 ? 'hero_b' : 'hero_a');
       hero.x = W / 2 - 10 + Math.sin(f * 0.07) * 26; hero.y = 430 + Math.sin(f * 0.13) * 14;
       hero.angle = Math.sin(f * 0.07) * 4;
+      if (sfx.ctx && !this.leaving) sfx.buzz(0.045 + 0.025 * Math.sin(f * 0.13), 520 + Math.sin(f * 0.07) * 70);
       pts.push({ x: hero.x + 170, y: hero.y + 40 }); if (pts.length > 18) pts.shift();
       trail.clear(); const tp = new Painter(trail);
       pts.forEach((q, i) => { if (i % 2 === 0) tp.rect(q.x + (pts.length - i) * 9, q.y, 6, 6, 0x9be7ff, i / pts.length * 0.5); });
@@ -60,7 +63,19 @@ export class LandingScene extends Phaser.Scene {
     // Titre et bouton
     logo(this, W / 2, 640, 11);
     text(this, W / 2, 712, 'Tu es un moustique. Ils veulent dormir.', 21, T.dim);
+    // Son : actif dès le premier contact n'importe où sur l'écran
+    const hint = text(this, W / 2, 880, 'Touche l\'écran pour le son', 17, T.gold);
+    this.tweens.add({ targets: hint, alpha: 0.3, duration: 600, yoyo: true, repeat: -1 });
+    const mute = this.add.image(v.x1 - 36, v.y0 + 36, sfx.muted ? 'speaker_off' : 'speaker').setScale(1.4).setDepth(5).setInteractive({ useHandCursor: true });
+    const sound = () => { sfx.unlock(); music.play(); hint.destroy(); };
+    if (sfx.ctx) sound();
+    let first = false;
+    this.input.on('pointerdown', () => { if (hint.active) { first = true; sound(); } });
+    mute.on('pointerup', () => { if (first) { first = false; if (!sfx.muted) return; } sfx.unlock(); sfx.toggleMute(); mute.setTexture(sfx.muted ? 'speaker_off' : 'speaker'); });
+    this.events.once('shutdown', () => sfx.buzz(0));
+
     const go = () => {
+      this.leaving = true; sfx.buzz(0);
       sfx.unlock(); music.play(); sfx.play('click');
       this.cameras.main.fadeOut(220, 11, 13, 26);
       this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Menu'));

@@ -39,7 +39,29 @@ class Sfx {
       } catch { this.ac = null; }
     }
     if (this.ac && this.ac.state === 'suspended') this.ac.resume();
+    this.iosUnmute();
     this.onUnlock?.();
+  }
+
+  /**
+   * Sur iPhone, le son WebAudio est coupé quand le bouton silencieux est activé.
+   * On déclare une session « lecture » et on joue un fichier muet en boucle,
+   * ce qui fait passer le jeu sur le canal média comme une vidéo.
+   */
+  private silent: HTMLAudioElement | null = null;
+  private iosUnmute() {
+    try { const as = (navigator as any).audioSession; if (as) as.type = 'playback'; } catch { /* navigateur ancien */ }
+    if (this.silent) { this.silent.play().catch(() => {}); return; }
+    try {
+      const n = 4410, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+      const str = (o: number, t: string) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+      str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+      v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 44100, true);
+      v.setUint32(28, 88200, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 2, true);
+      const a = new Audio(URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })));
+      a.loop = true; a.setAttribute('playsinline', ''); a.volume = 0.01;
+      a.play().catch(() => {}); this.silent = a;
+    } catch { /* pas grave */ }
   }
 
   buzz(vol: number, freq?: number) {
