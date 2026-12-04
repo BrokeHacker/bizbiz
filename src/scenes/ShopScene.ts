@@ -79,7 +79,7 @@ export class ShopScene extends Phaser.Scene {
   private tabsC?: Phaser.GameObjects.Container; private drawTabs = () => {}; private from = ''; private tab: ShopTab = 'gems'; private need = 0;
   private kind: Kind = 'skin'; private sel: Item | null = null;
   private body: Phaser.GameObjects.Container | null = null;
-  private bal!: Phaser.GameObjects.Text;
+  private bal!: Phaser.GameObjects.Text; private balIc!: Phaser.GameObjects.Image;
 
   create(d: { from: string; tab: ShopTab; need: number; kind?: Kind }) {
     if (d.kind) this.kind = d.kind;
@@ -88,7 +88,7 @@ export class ShopScene extends Phaser.Scene {
     centerCam(this); veil(this);
     panel(this, 40, 60, W - 80, 840, C.panel, C.gold);
     text(this, W / 2, 104, 'BOUTIQUE', 32, T.gold);
-    this.add.image(W / 2 - 40, 146, 'globule');
+    this.balIc = this.add.image(W / 2 - 40, 146, 'globule');
     this.bal = text(this, W / 2 - 20, 146, '', 22, T.white, { fontFamily: NUM }).setOrigin(0, 0.5);
     const tabs: [ShopTab, string][] = [['gems', 'BZZ'], ['boosters', 'BONUS'], ['style', 'STYLE'], ['offers', 'OFFRES']];
     this.drawTabs = () => { this.tabsC?.destroy(); this.tabsC = this.add.container(0, 0);
@@ -106,30 +106,31 @@ export class ShopScene extends Phaser.Scene {
 
   private render() {
     this.drawTabs(); this.body?.destroy(); const c = this.body = this.add.container(0, 0);
-    this.bal.setText(`${save.gems} Bzz`);
+    this.bal.setText(this.tab === 'gems' && this.need > save.gems ? `${save.gems} Bzz · il t’en manque ${this.need - save.gems}` : `${save.gems} Bzz`).setColor(this.tab === 'gems' && this.need > save.gems ? T.rose : T.white);
+    this.bal.x = W / 2 - this.bal.width / 2 + 16; this.balIc.x = this.bal.x - 22;
     const add = <O extends Phaser.GameObjects.GameObject>(o: O) => { c.add(o); return o; };
     const row = (y: number, h = 76) => { const g = add(this.add.graphics()); const p = new Painter(g); p.rrect(64, y - h / 2, W - 128, h, 12, C.panel2); return p; };
     if (this.tab === 'style') return this.renderStyle(add);
     if (this.tab === 'offers') return this.renderOffers(add);
     if (this.tab === 'gems') {
-      if (this.need > save.gems) add(text(this, W / 2, 242, `Il te manque ${this.need - save.gems} Bzz`, 18, T.rose));
-      let y = 282;
+      // Rangées avec un vrai espace entre elles : l'étiquette (« POPULAIRE »…) se pose dans cet espace, jamais sur la carte du dessus.
+      let top = 256;
       for (const pk of PACKS) {
         if (pk.once && save.bought[pk.id]) continue;
-        const big = pk.id === 'starter', h = big ? 118 : 72, cy = y + (big ? 22 : 0);
+        const big = pk.id === 'starter', h = big ? 108 : 64, cy = top + h / 2, y = big ? top + 34 : cy;
         const p = row(cy, h); if (big || pk.items) p.rrect(64, cy - h / 2, 8, h, 4, C.gold);
-        add(this.add.image(104, y, 'globule').setScale(pk.gems >= 1000 ? 2 : pk.gems >= 300 ? 1.8 : pk.gems >= 140 ? 1.6 : pk.gems >= 60 ? 1.4 : 1.2));
-        add(text(this, 132, y - 13, `${pk.gems} Bzz`, 26, T.gold, { fontFamily: NUM }).setOrigin(0, 0.5));
+        add(this.add.image(104, y, 'globule').setScale(pk.gems >= 1000 ? 1.8 : pk.gems >= 300 ? 1.6 : pk.gems >= 140 ? 1.5 : pk.gems >= 60 ? 1.3 : 1.15));
+        add(text(this, 132, y - 12, `${pk.gems} Bzz`, 24, T.gold, { fontFamily: NUM }).setOrigin(0, 0.5));
         const extra = pk.once ? pk.name : [pk.bonus ? `+${pk.bonus} offerts` : pk.name, pk.items ? `+${Object.values(pk.items)[0]} de chaque bonus`.replace(' bonus', pk.bonus! >= 400 ? '' : ' bonus') : ''].filter(Boolean).join(' · ');
-        add(text(this, 132, y + 16, extra, 16, pk.bonus ? T.green : T.dim, { ...(pk.bonus ? { fontFamily: NUM } : {}), wordWrap: { width: 250 } }).setOrigin(0, 0.5));
-        if (pk.tag) add(text(this, W - 72, cy - h / 2 - 2, pk.tag, 15, '#1a1530', { fontFamily: NUM, backgroundColor: '#ffd166', padding: { x: 7, y: 3 }, stroke: undefined, strokeThickness: 0, fontStyle: 'normal' }).setOrigin(1, 0.5));
-        if (big) { const ids = Object.keys(pk.items!) as BId[]; ids.forEach((id, i) => add(this.add.image(146 + i * 42, y + 60, 'b_' + id).setScale(0.72))); add(text(this, 146 + ids.length * 42 - 6, y + 60, '×2', 20, T.white, { fontFamily: NUM }).setOrigin(0, 0.5)); }
-        add(button(this, W - 142, y + 2, pk.price, async () => {
+        add(text(this, 132, y + 14, extra, 15, pk.bonus ? T.green : T.dim, { ...(pk.bonus ? { fontFamily: NUM } : {}), wordWrap: { width: 240 }, align: 'left' }).setOrigin(0, 0.5));
+        if (pk.tag) add(text(this, W - 72, top - 10, pk.tag, 13, '#1a1530', { fontFamily: NUM, backgroundColor: '#ffd166', padding: { x: 6, y: 2 }, stroke: undefined, strokeThickness: 0, fontStyle: 'normal' }).setOrigin(1, 0.5));
+        if (big) { const ids = Object.keys(pk.items!) as BId[]; ids.forEach((id, i) => add(this.add.image(146 + i * 38, top + 84, 'b_' + id).setScale(0.62))); add(text(this, 146 + ids.length * 38 - 8, top + 84, '×2', 18, T.white, { fontFamily: NUM }).setOrigin(0, 0.5)); }
+        add(button(this, W - 136, y, pk.price, async () => {
           if (await purchase(pk)) { sfx.play('coin'); this.toast(`+${pk.gems} Bzz !`); this.render(); }
-        }, { w: 140, h: 54, size: 26, fill: 0x7dffa8, shadow: 0x3fae6a, font: NUM }));
-        y += big ? 140 : 82;
+        }, { w: 132, h: 48, size: 24, fill: 0x7dffa8, shadow: 0x3fae6a, font: NUM }));
+        top += h + 22;
       }
-      add(text(this, W / 2, 812, 'Démo : les achats sont simulés, rien n’est débité.', 14, T.dim));
+      add(text(this, W / 2, 818, 'Démo : les achats sont simulés, rien n’est débité.', 13, T.dim));
     } else {
       let y = 276;
       for (const b of BOOSTERS) {
