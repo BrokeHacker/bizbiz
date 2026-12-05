@@ -92,11 +92,13 @@ export class BriefScene extends Phaser.Scene {
     let ly = y + 92;
     if (L.germ) {
       const gm = dzFromId(L.germ)!, gg = this.add.graphics();
-      gg.fillStyle(0xd0142f, 0.22).fillRoundedRect(ix + 14, ly, lw - 28, 34, 12);
-      this.add.image(ix + 32, ly + 17, 'germ').setScale(0.75);
-      const t1 = hd(this, ix + 50, ly + 17, dzName(gm), 16, dzCss(gm)).setOrigin(0, 0.5);
-      tx(this, ix + 58 + t1.width, ly + 17, data.chain?.length ? `de ${data.chain[data.chain.length - 1]} · gén. ${data.gen}` : dzDesc(gm), 12, '#e4def9').setOrigin(0, 0.5).setCrop(0, 0, lw - 90 - t1.width, 40);
-      ly += 44;
+      // Germe : nom sur une ligne, effet en dessous (jamais rogné ni superposé)
+      gg.fillStyle(0xd0142f, 0.22).fillRoundedRect(ix + 14, ly, lw - 28, 46, 12);
+      this.add.image(ix + 34, ly + 23, 'germ').setScale(0.8);
+      hd(this, ix + 56, ly + 14, 'GERME · ' + dzName(gm).toUpperCase(), 14, dzCss(gm)).setOrigin(0, 0.5);
+      const gd = tx(this, ix + 56, ly + 32, data.chain?.length ? `de ${data.chain[data.chain.length - 1]} · gén. ${data.gen}` : dzDesc(gm), 13, '#e4def9').setOrigin(0, 0.5);
+      if (gd.width > lw - 84) gd.setScale((lw - 84) / gd.width);
+      ly += 56;
     }
     const pre = camp ? PRE.filter(b => isUnlocked(b.id)) : [];
     const lBot = y + lH - (pre.length ? 78 : 14);
@@ -117,20 +119,22 @@ export class BriefScene extends Phaser.Scene {
     const rg = this.add.graphics(); well(rg, rx, y, rw, rowH, 18);
     // Contenu centré verticalement dans le cadre (coffre et/ou lancers)
     const nT = L.throws.length && !L.epidemic ? L.throws.length : 0, tsz = nT ? Math.min(64, (rw - 32 - (nT - 1) * 12) / nT) : 0;
-    const hC = camp ? 122 : 0, hT = nT ? 26 + tsz : 0, fitsT = nT > 0 && hC + 80 < rowH; // même seuil qu’avant
+    const hC = camp ? 128 : 0, hT = nT ? 26 + tsz : 0, fitsT = nT > 0 && hC + 80 < rowH; // même seuil qu’avant
     let ry = y + Math.max(10, (rowH - hC - (fitsT ? hT : 0)) / 2);
     if (camp) {
-      const got = !!save.chests?.[L.id], tier = chestTier(L), info = TIERS_INFO[tier];
+      const got = !!save.chests?.[L.id], tier = chestTier(L), info0 = TIERS_INFO[tier], info = got ? info0 : { ...info0, glow: 0xb69cff, name: 'Coffre mystère', css: '#e4d6ff' };
       const cx0 = rx + rw / 2, cy0 = ry + 50;
       rg.fillStyle(info.glow, got ? 0.08 : 0.25).fillCircle(cx0, cy0, 42);
       const rays = this.add.graphics();
       for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5; rays.fillStyle(info.glow, 0.12).slice(0, 0, 60, a, a + Math.PI / 10).fillPath(); }
       rays.setPosition(cx0, cy0); if (!got) this.tweens.add({ targets: rays, rotation: Math.PI * 2, duration: 14000, repeat: -1 }); else rays.setVisible(false);
-      const cg = this.add.graphics(); drawChest(cg, cx0, cy0 - 4, 1.35, equipped('chest'), tier, got ? 1 : 0, 0, got ? 0.5 : 1);
-      const nm = hd(this, cx0, cy0 + 44, got ? 'Déjà récupéré' : info.name, 22, got ? '#b9b2e0' : info.css);
+      const cg = this.add.graphics(); drawChest(cg, cx0, cy0 - 4, 1.35, equipped('chest'), got ? tier : 'bois', got ? 1 : 0, 0, got ? 0.5 : 1);
+      if (!got) { cg.fillStyle(0x1a1550, 0.55).fillRoundedRect(cx0 - 34, cy0 - 30, 68, 50, 10); const q = hd(this, cx0, cy0 - 6, '?', 34, '#ffe27a'); this.tweens.add({ targets: q, scale: 1.15, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); }
+      const nm = hd(this, cx0, cy0 + 40, got ? 'Déjà récupéré' : info.name, 22, got ? '#b9b2e0' : info.css);
       if (nm.width > rw - 24) nm.setScale((rw - 24) / nm.width);
+      if (!got) tx(this, cx0, cy0 + 59, 'S’ouvre 2 fois, 3 s chacune', 11, '#d9d3ff').setOrigin(0.5);
       if (!got) { const tg = this.add.graphics(); bevel(tg, cx0 - 46, ry + 2, 92, 20, 10, PAL.yellow, 3, 2); hd(this, cx0, ry + 11, 'À GAGNER', 12); }
-      ry += 122;
+      ry += 128;
     }
     if (fitsT) {
       hd(this, rx + rw / 2, ry + 8, 'ILS TE LANCENT', 14, '#c8c0ff'); ry += 26;

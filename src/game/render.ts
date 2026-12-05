@@ -184,8 +184,13 @@ export class Renderer {
     for (const f of w.floor) this.item(this.floorImg, f.type, f.x, f.y, f.rot, 30, Math.min(1, f.life / 3) * 0.9);
     this.drawBaby();
     const ch = w.chest, chSkin = equipped('chest');
-    if (ch) drawChest(this.gPeople.g, ch.x, ch.y, 1.6, chSkin, ch.tier as Tier, ch.open, w.t);
-    if (ch && ch.open <= 0) this.drawChestStars(ch.x, ch.y, ch.tier as Tier, w.t);
+    if (ch) {
+      // Préavis : le coffre tremble ; ouvert : il sautille un peu.
+      const nx = w.chestNext(), warn = ch.win <= 0 && nx !== null && nx - w.t < 2.5, jig = warn ? Math.sin(w.t * 40) * 2 : ch.win > 0 ? Math.abs(Math.sin(w.t * 9)) * -3 : 0;
+      drawChest(this.gPeople.g, ch.x + (warn ? jig : 0), ch.y + (ch.win > 0 ? jig : 0), 1.6, chSkin, ch.tier as Tier, ch.open, w.t);
+      if (ch.open <= 0) this.drawChestLock(ch, nx, warn);
+    }
+    if (ch && ch.open <= 0 && ch.win > 0) this.drawChestStars(ch.x, ch.y, ch.tier as Tier, w.t);
     for (const p of w.people) if (!p.out) this.drawPerson(p);
 
     const lit = w.light > 0 ? Math.min(1, w.light / 0.4) * (w.light > 2.9 ? (Math.random() < 0.5 ? 0.6 : 1) : 1) : 0;
@@ -249,7 +254,6 @@ export class Renderer {
       const k = (w.t % 1.6) / 1.6, a = Math.sin(k * Math.PI);
       this.gOver.rect(ch.x + 16 - 1, ch.y - 30 - 6 * a, 3, 12 * a, 0xfff6c8, a); this.gOver.rect(ch.x + 16 - 6 * a, ch.y - 25, 12 * a, 3, 0xfff6c8, a);
       if (ch.opening) this.gMos.ring(ch.x, ch.y - 4, 44, 6, 0xffd166, 1, 0, 0, Math.PI * 2 * Math.min(1, ch.t / 1.1));
-      else if (dist(w.m.x, w.m.y, ch.x, ch.y) < 90) this.fxTxt.get('PIQUE POUR OUVRIR', ch.x, ch.y + 44, 14, '#ffd166');
     }
     if (w.brawl) this.drawBrawl();
     this.drawMos();
@@ -710,6 +714,26 @@ export class Renderer {
     });
   }
 
+  /** Coffre verrouillé (cadenas + compte à rebours) ou fenêtre ouverte (anneau qui se vide). */
+  private drawChestLock(c: NonNullable<World['chest']>, nx: number | null, warn: boolean) {
+    const w = this.w, G = this.gOver, x = c.x, y = c.y - 14;
+    if (c.win > 0) {
+      const f = c.win / 3, pu = 0.5 + 0.5 * Math.sin(w.t * 14);
+      G.circle(x, y, 64, 0xffd166, 0.1 + 0.08 * pu);
+      G.ring(x, y, 62, 5, 0x1a1530, 0.6); G.ring(x, y, 62, 5, f > 0.34 ? 0xffd166 : 0xff5d73, 1, 0, -Math.PI / 2, Math.PI * 2 * f);
+      this.overTxt.get('PIQUE-LE ! ' + c.win.toFixed(1), x, y - 82, 18, f > 0.34 ? '#ffd166' : '#ff5d73');
+      return;
+    }
+    // Chaînes en croix + cadenas
+    G.line(x - 34, y - 18, x + 34, y + 22, 5, 0x5a5466, 0.95); G.line(x + 34, y - 18, x - 34, y + 22, 5, 0x5a5466, 0.95);
+    G.line(x - 34, y - 18, x + 34, y + 22, 2, 0xa9a3b8, 0.9); G.line(x + 34, y - 18, x - 34, y + 22, 2, 0xa9a3b8, 0.9);
+    G.rect(x - 11, y - 2, 22, 18, 0x1a1530); G.rect(x - 9, y, 18, 14, 0xffcc33); G.ring(x, y - 3, 7, 3, 0x1a1530); G.rect(x - 1, y + 4, 2, 6, 0x1a1530);
+    if (nx === null) { this.overTxt.get('Refermé', x, y - 60, 14, '#9a94b8'); return; }
+    const left = Math.max(0, nx - w.t), mm = Math.floor(left / 60), ss = Math.ceil(left % 60) === 60 ? 59 : Math.ceil(left % 60);
+    if (warn) this.overTxt.get(String(Math.ceil(left)), x, y - 66, 26 + Math.round((1 - (left % 1)) * 10), '#ffd166');
+    else { this.overTxt.get(`S'ouvre dans ${mm}:${ss < 10 ? '0' : ''}${ss}`, x, y - 66, 14, '#ffe27a'); this.overTxt.get(c.wins.length > 1 ? '2 chances de 3 s' : 'dernière chance', x, y - 49, 11, '#d9d3ff'); }
+  }
+
   /** Étoiles autour du coffre fermé : six qui scintillent sur place, d'autres qui s'envolent. Au-dessus de la nuit. */
   private drawChestStars(x: number, y: number, tier: Tier, t: number) {
     // Couleur = rareté ; plus le coffre est rare, plus il y a d'étoiles.
@@ -743,7 +767,8 @@ export class Renderer {
       return;
     }
     const c = w.chest; if (!c || c.open > 0) return;
-    this.pointAt(c.x, c.y, 0xffd166, 'COFFRE');
+    const nx = w.chestNext(); if (c.win <= 0 && (nx === null || nx - w.t > 6)) return;
+    this.pointAt(c.x, c.y, 0xffd166, c.win > 0 ? 'COFFRE OUVERT !' : 'COFFRE BIENTÔT');
   }
   private pointAt(x: number, y: number, col: number, label: string) {
     const w = this.w, c = { x, y };

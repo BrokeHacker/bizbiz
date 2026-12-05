@@ -1,6 +1,8 @@
 import { TEAM_CSS, TEAM_NAME, FESTIN_GOAL, ROI_GOAL } from '../data/brawl';
 import Phaser from 'phaser';
-import { ribbon, PAL } from '../ui3';
+import { ribbon, PAL, hd, card3, gbtn, gbar, fit, backdrop, softTex } from '../ui3';
+
+const DW = 844, DH = 390;
 import { lives } from '../lives';
 import { W, T, C, NUM } from '../config';
 import { LEVELS, rankOf, resolveLevel, type LvData } from '../data/levels';
@@ -45,114 +47,166 @@ const SUB: Record<string, string> = {
  */
 export class EndScene extends Phaser.Scene {
   landscapeReady = true;
+  root?: Phaser.GameObjects.Container;
   constructor() { super('End'); }
 
   create(d: EndData) {
     const L = resolveLevel(d), idx = LEVELS.indexOf(L), epi = !!L.epidemic;
     const nxt = L.ch ? nextLevel(L) : undefined;
     const won = d.result === 'win', hasNext = won && !!nxt && levelOpen(nxt, save.stars);
-    responsiveMenu(this, d); fadeIn(this); starfield(this);
+    responsiveMenu(this, d); fadeIn(this);
     this.time.delayedCall(won ? 700 : 300, () => music.play(d.net ? (L.brawl ? 'brawl' : 'coop') : 'campagne'));
-    // Paysage : à gauche le verdict et le score, à droite le résultat (étoiles…) et les boutons.
-    const v = view(this), pw = Math.min(v.VW - 36, 1060), px = W / 2 - pw / 2, py = v.y0 + 34, ph = v.VH - 48;
-    const lw = Math.round(pw * 0.48), lx = px + lw / 2, rx0 = px + lw, rw = pw - lw, rx = rx0 + rw / 2, Y = py, B = py + ph;
-    panel(this, px, py, pw, ph, C.panel);
-    ribbon(this, px + pw / 2, py + 2, Math.min(480, pw - 180), 50, d.result === 'win' ? PAL.green : PAL.red, L.ch ? `Niveau ${L.num} · ${L.name.replace(/^BOSS( FINAL)? · /, '')}` : L.name, 26);
-    new Painter(this.add.graphics()).rect(rx0, py + 18, 3, ph - 36, C.border);
+    const v = view(this);
+    softTex(this);
+    backdrop(this, v, won ? 0x4b3fc9 : d.result === 'draw' || d.result === 'timeout' ? 0x6a3fa8 : 0x7a2f6a);
+    // Repère de maquette 844 × 390, centré et mis à l'échelle (comme Champions)
+    const k = Math.min(v.VW / DW, v.VH / DH), ox = v.x0 + (v.VW - DW * k) / 2, oy = v.y0 + (v.VH - DH * k) / 2;
+    const first = this.children.list.length;
+    const ADD = Phaser.BlendModes.ADD;
 
-    /* 1. Verdict */
-    const icon = won ? L.icon : d.result === 'baby' ? 'baby' : d.result === 'protect' ? 'shield' : d.result === 'spotted' ? 'flashlight' : d.result === 'draw' ? 'crown' : 'splat';
-    if (won) celebrate(this, lx, Y + 90, 3);
-    else { const ic = this.add.image(lx, Y + 84, icon).setScale(0.5); this.tweens.add({ targets: ic, scale: 2.2, duration: 320, ease: 'Back.out' }); }
-    if (d.unlockedNow?.length) {
-      // Défi réussi : bandeau par-dessus tout, quelques secondes.
-      const b = text(this, W / 2, Y + 4, `DÉFI RÉUSSI ! ${d.unlockedNow.join(', ')} débloqué`, 18, '#1a1530', { fontFamily: NUM, backgroundColor: '#7dffa8', padding: { x: 12, y: 6 }, stroke: undefined, strokeThickness: 0, wordWrap: { width: W - 80 } }).setDepth(20).setScale(0);
-      this.tweens.add({ targets: b, scale: 1, duration: 300, delay: 900, ease: 'Back.out' });
-    }
-    if (d.passXP) {
-      // Bzz Pass : XP gagnée et progression vers le palier suivant.
-      const tier = passTier(), max = tier >= TIERS.length, into = max ? XP_PER_TIER : passState().xp - tier * XP_PER_TIER;
-      const bx = px + 18, by = B - 72, g = this.add.graphics();
-      g.fillStyle(0x1a1530, 0.85).fillRoundedRect(bx, by, 132, 52, 10).lineStyle(2, 0xff5d73, 1).strokeRoundedRect(bx, by, 132, 52, 10);
-      g.fillStyle(0x2a2346, 1).fillRect(bx + 10, by + 36, 112, 8);
-      const bar = this.add.graphics(); const k0 = Math.max(0, (into - d.passXP) / XP_PER_TIER);
-      const o = { k: d.passUp ? 0 : k0 };
-      this.tweens.add({ targets: o, k: into / XP_PER_TIER, duration: 700, delay: 400, onUpdate: () => bar.clear().fillStyle(0xff5d73, 1).fillRect(bx + 10, by + 36, 112 * Math.min(1, o.k), 8) });
-      text(this, bx + 66, by + 16, `PASS +${d.passXP} XP`, 15, '#ff8a9a', { fontFamily: NUM });
-      if (d.passUp) { const up = text(this, bx + 200, by + 26, `PALIER ${tier} !`, 16, T.gold, { fontFamily: NUM }); this.tweens.add({ targets: up, scale: 1.15, duration: 380, yoyo: true, repeat: 3 }); }
-    }
+    /* Titre */
     const FAIL: Record<string, [string, string]> = { protect: ['RATÉ !', 'Il ne fallait pas le toucher.'], spotted: ['REPÉRÉ !', 'On t’a vu une fois de trop.'], ...(L.fail || {}) };
-    if (L.clock) { TITLE.timeout = ['Temps écoulé…', T.gold]; SUB.timeout = 'La mission n’est pas remplie à temps.'; TITLE.win = ['MISSION RÉUSSIE !', T.green]; }
-    else { TITLE.timeout = ['6 h 00… raté', T.gold]; SUB.timeout = "Le réveil sonne, l'objectif n'est pas atteint."; TITLE.win = ['NUIT RÉUSSIE !', T.green]; }
+    if (L.clock) { TITLE.timeout = ['TEMPS ÉCOULÉ…', T.gold]; SUB.timeout = 'La mission n’est pas remplie à temps.'; TITLE.win = ['MISSION RÉUSSIE !', T.green]; }
+    else { TITLE.timeout = ['6 H 00… RATÉ', T.gold]; SUB.timeout = "Le réveil sonne, l'objectif n'est pas atteint."; TITLE.win = ['NUIT RÉUSSIE !', T.green]; }
     if (L.brawl) TITLE.win = ['VICTOIRE !', T.green];
-    for (const k of Object.keys(FAIL)) { TITLE[k] = [FAIL[k][0], k === 'draw' ? T.gold : T.pink]; SUB[k] = FAIL[k][1]; }
-    const [title, col] = L.infinite ? ['SPLAT !', T.pink] : epi ? (won ? ['IMMEUBLE CONTAMINÉ !', T.green] : d.result === 'timeout' ? ['BILAN', T.gold] : TITLE[d.result] || ['Fin', T.white]) : TITLE[d.result] || ['Fin', T.white];
-    text(this, lx, Y + 176, title, 36, col, { wordWrap: { width: lw - 30 } });
+    for (const key of Object.keys(FAIL)) { TITLE[key] = [FAIL[key][0], key === 'draw' ? T.gold : T.pink]; SUB[key] = FAIL[key][1]; }
+    const [title, col] = L.infinite ? ['SPLAT !', T.pink] : epi ? (won ? ['IMMEUBLE CONTAMINÉ !', T.green] : d.result === 'timeout' ? ['BILAN', T.gold] : TITLE[d.result] || ['FIN', T.white]) : TITLE[d.result] || ['FIN', T.white];
     const s = Math.floor(d.t);
     const sub = L.infinite ? `Tu as tenu ${Math.floor(s / 60)} min ${s % 60} s.` : won ? L.win || '' : epi && d.result === 'timeout' ? 'Le réveil sonne. Voici les dégâts.' : SUB[d.result] || '';
-    text(this, lx, Y + 210, sub, 15, T.dim, { wordWrap: { width: lw - 60 }, lineSpacing: 3 }).setOrigin(0.5, 0);
+    const pal = won ? PAL.green : d.result === 'draw' || d.result === 'timeout' ? PAL.yellow : PAL.red;
+    const accent = won ? 0x7dffa8 : d.result === 'draw' || d.result === 'timeout' ? 0xffd166 : 0xff5d73;
+    ribbon(this, DW / 2, 30, 440, 40, pal, L.ch ? `Niveau ${L.num} · ${L.name.replace(/^BOSS( FINAL)? · /, '')}` : L.name, 20);
 
-    /* 2. Résultat */
+    /* ---------- Colonne gauche : héros, verdict, score ---------- */
+    const LX = 206, HY = 128;
+    const glow = this.add.image(LX, HY, 'ch_glow').setTint(accent).setDisplaySize(380, 300).setAlpha(0.5).setBlendMode(ADD);
+    this.tweens.add({ targets: glow, alpha: 0.3, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    if (won) {
+      const rays = this.add.image(LX, HY, 'ch_rays').setTint(accent).setDisplaySize(420, 420).setAlpha(0.35).setBlendMode(ADD);
+      this.tweens.add({ targets: rays, angle: 360, duration: 40000, repeat: -1 });
+    }
+    // Socle : ellipse d'ombre sous le héros
+    this.add.graphics().fillStyle(0x000000, 0.3).fillEllipse(LX, HY + 52, 150, 22);
+    const icon = won ? L.icon : d.result === 'baby' ? 'baby' : d.result === 'protect' ? 'shield' : d.result === 'spotted' ? 'flashlight' : d.result === 'draw' ? 'crown' : 'splat';
+    if (!won) {
+      const ic = this.add.image(LX, HY, icon).setScale(0.4);
+      this.tweens.add({ targets: ic, scale: 2.4, duration: 360, ease: 'Back.out' });
+      this.tweens.add({ targets: ic, angle: { from: -6, to: 6 }, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 360 });
+    }
+    const tt = hd(this, LX, 210, title, 34, col);
+    if (tt.width > 380) tt.setScale(380 / tt.width);
+    const ts = tt.scale; tt.setScale(ts * 2.2).setAlpha(0);
+    this.tweens.add({ targets: tt, scale: ts, alpha: 1, duration: 300, delay: 150, ease: 'Back.out', onComplete: () => { if (won) this.cameras.main.shake(140, 0.006); } });
+    text(this, LX, 238, sub, 13, '#d9d3ff', { wordWrap: { width: 360 }, lineSpacing: 2 }).setOrigin(0.5, 0);
+
+    // Carte score
+    const SX = 40, SY = 274, SW = 332, SH = 86, sg = this.add.graphics();
+    card3(sg, SX, SY, SW, SH, PAL.yellow, { face: 0x2c2470 });
+    text(this, SX + 22, SY + 22, L.brawl ? (L.brawl === 'roi' ? 'TEMPS SUR LE LIT' : 'SANG RAPPORTÉ') : 'SCORE', 12, '#ffe27a').setOrigin(0, 0.5);
+    const sc = hd(this, SX + 22, SY + 50, '0', 36, '#ffd166').setOrigin(0, 0.5);
+    const counter = { v: 0 };
+    this.tweens.add({ targets: counter, v: d.score, duration: 900, delay: 300, ease: 'Cubic.out', onUpdate: () => sc.setText(Math.round(counter.v).toLocaleString('fr-FR')),
+      onComplete: () => this.tweens.add({ targets: sc, scale: 1.15, duration: 160, yoyo: true, ease: 'Back.out' }) });
+    // Petites stats en pastilles, à droite du score
+    const stats: [string, string][] = epi ? [[d.record ? 'RECORD !' : `Record ${(L.daily ? save.daily.best : save.epiBest).toLocaleString('fr-FR')}`, d.record ? '#7dffa8' : '#c9c3ee']]
+      : L.infinite || L.brawl ? [[d.record ? 'NOUVEAU RECORD !' : `Record ${save.best.toLocaleString('fr-FR')}`, d.record ? '#7dffa8' : '#c9c3ee']]
+      : [[`${d.bites} piqûre${d.bites > 1 ? 's' : ''}`, '#ffffff'], [`${d.cracks} craquage${d.cracks > 1 ? 's' : ''}`, '#ffffff'], [`${d.livesLost} vie${d.livesLost > 1 ? 's' : ''} perdue${d.livesLost > 1 ? 's' : ''}`, d.livesLost ? '#ff8a9a' : '#9dffbf']];
+    if (L.brawl) stats.length = 0;
+    stats.forEach(([str, c], i) => {
+      const y = SY + 22 + i * 21 + (stats.length === 1 ? 20 : 0), x1 = SX + SW - 18;
+      const t = text(this, x1 - 8, y, str, 12, c).setOrigin(1, 0.5);
+      sg.fillStyle(0x1a1550, 1).fillRoundedRect(x1 - t.width - 18, y - 9, t.width + 20, 18, 9);
+    });
+    if (d.chestLost) text(this, LX, SY + SH + 18, 'Coffre perdu… son contenu restera un mystère !', 12, T.rose);
+
+    /* ---------- Colonne droite : résultat, récompenses, actions ---------- */
+    const RX = 432, RW = 394, RC = RX + RW / 2, rg = this.add.graphics();
     const dz = dzFromId(d.strain);
+    const CY0 = 68, CH = 130;
+    card3(rg, RX, CY0, RW, CH, won ? PAL.purple : PAL.grey, { face: 0x2c2470 });
     if (L.brawl) {
       const bs = d.bs || [0, 0], me = d.team ?? 0, u = L.brawl === 'roi' ? ' pts' : ' ml';
-      text(this, rx - 110, Y + 50, 'Bleus', 20, TEAM_CSS[0]);
-      text(this, rx + 110, Y + 50, 'Roses', 20, TEAM_CSS[1]);
-      text(this, rx - 110, Y + 98, String(bs[0]), 44, TEAM_CSS[0]); text(this, rx, Y + 98, '–', 30, T.dim); text(this, rx + 110, Y + 98, String(bs[1]), 44, TEAM_CSS[1]);
-      text(this, rx, Y + 156, `Ton équipe : les ${TEAM_NAME[me]}`, 18, TEAM_CSS[me]);
-      text(this, rx, Y + 190, `Mode ${L.name} · objectif ${L.brawl === 'roi' ? ROI_GOAL + u : FESTIN_GOAL + u}`, 15, T.dim);
+      hd(this, RC - 100, CY0 + 30, 'Bleus', 18, TEAM_CSS[0]); hd(this, RC + 100, CY0 + 30, 'Roses', 18, TEAM_CSS[1]);
+      hd(this, RC - 100, CY0 + 68, String(bs[0]), 40, TEAM_CSS[0]); hd(this, RC, CY0 + 68, '–', 28, '#c9c3ee'); hd(this, RC + 100, CY0 + 68, String(bs[1]), 40, TEAM_CSS[1]);
+      text(this, RC, CY0 + 104, `Ton équipe : les ${TEAM_NAME[me]} · objectif ${L.brawl === 'roi' ? ROI_GOAL + u : FESTIN_GOAL + u}`, 13, TEAM_CSS[me]);
     } else if (epi) {
       for (let i = 0; i < 8; i++) {
-        const on = i < d.infected, g = this.add.image(rx - 175 + i * 50, Y + 50, on ? 'germ_w' : 'germ_w').setScale(0);
+        const on = i < d.infected, g = this.add.image(RC - 154 + i * 44, CY0 + 30, 'germ_w').setScale(0);
         if (on && dz) g.setTint(dzColor(dz)); else g.setAlpha(0.18);
-        this.tweens.add({ targets: g, scale: 1.05, duration: 220, delay: 200 + i * 90, ease: 'Back.out' });
+        this.tweens.add({ targets: g, scale: 0.85, duration: 220, delay: 200 + i * 90, ease: 'Back.out' });
       }
-      text(this, rx, Y + 96, `${d.infected}/8 contaminés · ${d.mutations} mutation${d.mutations > 1 ? 's' : ''}`, 20, T.white);
+      hd(this, RC, CY0 + 60, `${d.infected}/8 contaminés · ${d.mutations} mutation${d.mutations > 1 ? 's' : ''}`, 17, '#ffffff');
       L.stars!.forEach((label, i) => {
-        const y = Y + 136 + i * 30, on = d.stars[i];
-        this.add.image(rx0 + 40, y, on ? 'star' : 'star_off').setScale(0.55);
-        text(this, rx0 + 64, y, label, 17, on ? T.white : '#c9c3ee').setOrigin(0, 0.5);
+        const y = CY0 + 84 + i * 17, on = d.stars[i];
+        this.add.image(RX + 30, y, on ? 'star' : 'star_off').setScale(0.36);
+        text(this, RX + 46, y, label, 12, on ? T.white : '#9a94c8').setOrigin(0, 0.5);
       });
-      if (dz) text(this, rx, Y + 236, 'Souche finale : ' + dzName(dz), 17, dzCss(dz));
+      if (dz) text(this, RX + RW - 20, CY0 + 84, dzName(dz), 12, dzCss(dz)).setOrigin(1, 0.5);
     } else if (L.infinite) {
-      text(this, rx, Y + 80, rankOf(d.score), 26, T.rose);
-      if (d.record) {
-        const r = text(this, rx, Y + 130, 'NOUVEAU RECORD !', 20, T.green);
-        this.tweens.add({ targets: r, scale: 1.12, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-      } else text(this, rx, Y + 130, `Record : ${save.best.toLocaleString('fr-FR')}`, 18, T.dim);
-      text(this, rx, Y + 180, `${d.cracks} craquage${d.cracks > 1 ? 's' : ''} · ${d.bites} piqûre${d.bites > 1 ? 's' : ''}`, 16, T.dim);
+      text(this, RC, CY0 + 26, 'TON RANG', 12, '#c9c3ee');
+      hd(this, RC, CY0 + 62, rankOf(d.score), 30, T.rose);
+      text(this, RC, CY0 + 104, `${d.cracks} craquage${d.cracks > 1 ? 's' : ''} · ${d.bites} piqûre${d.bites > 1 ? 's' : ''}`, 13, '#c9c3ee');
     } else {
+      // Trois grandes étoiles qui claquent une par une, puis la liste des défis
+      const got = d.stars.filter(Boolean).length;
       d.stars.forEach((on, i) => {
-        const st = this.add.image(rx - 84 + i * 84, Y + 66, on ? 'star' : 'star_off').setScale(0);
-        this.tweens.add({ targets: st, scale: 1.7, duration: 280, delay: 250 + i * 200, ease: 'Back.out' });
+        const x = RC - 74 + i * 74, y = CY0 + 34 - (i === 1 ? 6 : 0);
+        this.add.image(x, y, 'star_off').setScale(1.25).setAlpha(0.55);
+        if (!on) return;
+        const st = this.add.image(x, y, 'star').setScale(0);
+        const del = 450 + i * 260;
+        this.tweens.add({ targets: st, scale: 1.4, duration: 300, delay: del, ease: 'Back.out', onStart: () => {
+          sfx.play('coin');
+          const b = this.add.graphics(); this.root?.add(b);
+          const o = { t: 0 };
+          this.tweens.add({ targets: o, t: 1, duration: 420, onUpdate: () => {
+            b.clear(); const R = 14 + o.t * 40, a = 1 - o.t;
+            b.lineStyle(4 * a + 1, 0xffe27a, a).strokeCircle(x, y, R);
+            for (let j = 0; j < 8; j++) { const an = j * Math.PI / 4; b.fillStyle(0xfff3b0, a).fillRect(x + Math.cos(an) * R * 1.2 - 2, y + Math.sin(an) * R * 1.2 - 2, 4, 4); }
+          }, onComplete: () => b.destroy() });
+        } });
       });
+      if (got === 3) {
+        const pf = hd(this, RC + 150, CY0 + 22, 'PARFAIT !', 13, '#ffe27a').setAngle(12).setScale(0);
+        this.tweens.add({ targets: pf, scale: 1, duration: 260, delay: 450 + 3 * 260, ease: 'Back.out', onComplete: () => this.tweens.add({ targets: pf, scale: 1.12, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' }) });
+      }
       L.stars!.forEach((label, i) => {
-        const y = Y + 136 + i * 34, on = d.stars[i];
-        this.add.image(rx0 + 40, y, on ? 'star' : 'star_off').setScale(0.6);
-        text(this, rx0 + 66, y, label, 16, on ? T.white : '#c9c3ee').setOrigin(0, 0.5);
+        const y = CY0 + 74 + i * 20, on = d.stars[i];
+        rg.fillStyle(on ? 0x3d3399 : 0x221c5c, 1).fillRoundedRect(RX + 16, y - 9, RW - 32, 18, 9);
+        this.add.image(RX + 30, y, on ? 'star' : 'star_off').setScale(0.34);
+        text(this, RX + 44, y, label, 12, on ? T.white : '#9a94c8').setOrigin(0, 0.5);
+        if (on) hd(this, RX + RW - 30, y, '✓', 12, '#7dffa8');
       });
     }
-    if (d.gemsWon) {
-      const gw = text(this, rx + 14 - (d.lifeLost ? 120 : 0), Y + 260, `+${bz(d.gemsWon)} Bzz`, 26, T.gold, { fontFamily: NUM }); this.add.image(gw.x - gw.width / 2 - 6 - 14, Y + 260, 'globule').setScale(1.2);
-      // Compteur qui défile : le gain se « remplit » sous les yeux du joueur.
-      const n = d.gemsWon, cnt = { v: 0 }; gw.setText('+0 Bzz');
-      this.tweens.add({ targets: cnt, v: n, duration: Math.min(1400, 500 + n * 0.6), delay: 500, ease: 'Cubic.out', onUpdate: () => gw.setText(`+${bz(cnt.v)} Bzz`),
-        onComplete: () => this.tweens.add({ targets: gw, scale: 1.18, duration: 200, yoyo: true, ease: 'Back.out' }) });
-    }
-    if (d.lifeLost) {
-      const lt = text(this, rx + 16 + (d.gemsWon ? 70 : 0), Y + 260, d.gemsWon ? `−1 vie (reste ${lives()})` : `−1 vie · il t'en reste ${lives()}`, 20, T.pink, { fontFamily: NUM }); this.add.image(lt.x - lt.width / 2 - 8 - 16, Y + 260, 'heart');
-    }
 
-    /* 3. Score (compte à rebours animé) */
-    text(this, lx, Y + 290, L.brawl ? (L.brawl === 'roi' ? 'TON TEMPS SUR LE LIT (s)' : 'TON SANG RAPPORTÉ (ml)') : 'SCORE', 15, T.dim);
-    const sc = text(this, lx, Y + 332, '0', 46, T.gold);
-    const counter = { v: 0 };
-    this.tweens.add({ targets: counter, v: d.score, duration: 700, delay: 200, ease: 'Cubic.out', onUpdate: () => sc.setText(Math.round(counter.v).toLocaleString('fr-FR')) });
-    if (epi) text(this, lx, Y + 376, d.record ? (L.daily ? 'Meilleur score du jour !' : 'Nouveau record Épidémie !') : L.daily ? `Ton meilleur aujourd'hui : ${save.daily.best.toLocaleString('fr-FR')}` : `Record : ${save.epiBest.toLocaleString('fr-FR')}`, 15, d.record ? T.green : T.dim);
-    else if (!L.infinite && !L.brawl) text(this, lx, Y + 376, `${d.cracks} craquage${d.cracks > 1 ? 's' : ''} · ${d.bites} piqûre${d.bites > 1 ? 's' : ''} · ${d.livesLost} vie${d.livesLost > 1 ? 's' : ''} perdue${d.livesLost > 1 ? 's' : ''}`, 15, T.dim);
-
-    if (d.chestLost) text(this, lx, Y + 404, 'Coffre perdu… son contenu restera un mystère !', 15, T.rose);
-    if (d.chest) this.time.delayedCall(1100, () => this.reveal(d.chest!.tier as Tier, d.chest!.loot));
+    // Récompenses : tuiles en relief (Bzz, Pass, vie…)
+    type Tile = { w: number; draw: (x: number, y: number, w: number) => void };
+    const tiles: Tile[] = [], TY = CY0 + CH + 22, TH = 44;
+    if (d.gemsWon) tiles.push({ w: 128, draw: (x, y) => {
+      fit(this.add.image(x + 24, y + TH / 2, 'globule'), 26);
+      const gw = hd(this, x + 44, y + TH / 2, '+0', 20, '#ffd166').setOrigin(0, 0.5);
+      const n = d.gemsWon!, cnt = { v: 0 };
+      this.tweens.add({ targets: cnt, v: n, duration: Math.min(1400, 500 + n * 0.6), delay: 900, ease: 'Cubic.out', onUpdate: () => gw.setText(`+${bz(cnt.v)}`),
+        onComplete: () => { sfx.play('coin'); this.tweens.add({ targets: gw, scale: 1.2, duration: 180, yoyo: true, ease: 'Back.out' }); } });
+    } });
+    if (d.passXP) tiles.push({ w: 150, draw: (x, y, w) => {
+      const tier = passTier(), max = tier >= TIERS.length, into = max ? XP_PER_TIER : passState().xp - tier * XP_PER_TIER;
+      hd(this, x + 14, y + 13, `PASS +${d.passXP} XP`, 12, '#ff9fab').setOrigin(0, 0.5);
+      const bar = this.add.graphics(), k0 = Math.max(0, (into - d.passXP!) / XP_PER_TIER), o = { k: d.passUp ? 0 : k0 };
+      const draw = () => { bar.clear(); gbar(bar, x + 14, y + 26, w - 28, 9, Math.min(1, o.k), 0xff5d73); };
+      draw(); this.tweens.add({ targets: o, k: into / XP_PER_TIER, duration: 800, delay: 1000, onUpdate: draw });
+      if (d.passUp) { const up = hd(this, x + w - 8, y - 4, `PALIER ${tier} !`, 12, '#ffe27a').setAngle(8); this.tweens.add({ targets: up, scale: 1.15, duration: 380, yoyo: true, repeat: -1 }); }
+    } });
+    if (d.lifeLost) tiles.push({ w: 112, draw: (x, y) => {
+      this.add.image(x + 24, y + TH / 2, 'heart').setScale(0.9);
+      hd(this, x + 44, y + 13, '−1 vie', 14, '#ff8a9a').setOrigin(0, 0.5);
+      text(this, x + 44, y + 31, `reste ${lives()}`, 11, '#d9d3ff').setOrigin(0, 0.5);
+    } });
+    if (tiles.length) {
+      const gap = 10, tot = tiles.reduce((a, t) => a + t.w, 0) + gap * (tiles.length - 1);
+      let x = RC - tot / 2;
+      for (const t of tiles) { card3(rg, x, TY, t.w, TH, PAL.grey, { face: 0x221c5c, r: 12 }); t.draw(x, TY, t.w); x += t.w + gap; }
+    } else if (!L.infinite && !L.brawl && !epi) text(this, RC, TY + TH / 2, won ? 'Pas de récompense cette fois.' : 'Retente ta chance !', 13, '#9a94c8');
 
     /* Partage : résultat + lien qui transmet la souche */
     const share = () => {
@@ -166,35 +220,48 @@ export class EndScene extends Phaser.Scene {
       shareText(this, `${head}\n${body}\nJe t'ai refilé : ${dz ? dzName(dz) : 'un hoquet'} 🦠${chain}\nRiposte 👉 ${strainLink(st)}`);
     };
 
-    /* Boutons */
+    /* Boutons : une grande action, puis trois secondaires de même taille */
     const replay = () => L.ch ? this.scene.start('Brief', { id: L.id }) : this.scene.start('Game', { ...d, boost: undefined, seed: L.daily ? d.seed : epi ? Math.floor(Math.random() * 1e9) : undefined });
     const menu = () => L.ch ? this.scene.start('Map', { ch: L.ch }) : this.scene.start('Menu');
+    const BY = 300, BY2 = 352;
+    let main: ReturnType<typeof gbtn>;
+    const row = (list: [string, () => void][]) => {
+      const gap = 10, w = (RW - gap * (list.length - 1)) / list.length;
+      list.forEach(([l, f], i) => gbtn(this, RX + w / 2 + i * (w + gap), BY2, w, 36, l, PAL.blue, f, 16));
+    };
     if (d.net) {
       const back = () => this.scene.start('Online');
-      button(this, rx, B - 116, 'RETOUR AU SALON', back, { w: Math.min(400, rw - 40), h: 62, size: 24, fill: 0x9be7ff, shadow: 0x4f8fb0 });
-      button(this, rx, B - 44, 'Partager', share, { w: 192, h: 48, size: 18, ...SECONDARY });
-      keys(this, back, back);
+      main = gbtn(this, RC, BY, RW, 50, 'RETOUR AU SALON', PAL.blue, back, 22);
+      row([['Partager', share]]); keys(this, back, back);
     } else if (hasNext) {
       const next = () => this.scene.start('Brief', { id: nxt!.id });
-      button(this, rx, B - 116, nxt!.ch !== L.ch ? 'CHAPITRE SUIVANT' : 'NIVEAU SUIVANT', next, { w: Math.min(400, rw - 40), h: 62, size: 24, fill: 0x7dffa8, shadow: 0x3fae6a });
-      button(this, rx - 154, B - 44, 'Rejouer', replay, { w: 144, h: 48, size: 17, ...SECONDARY });
-      button(this, rx, B - 44, 'Partager', share, { w: 144, h: 48, size: 17, ...SECONDARY });
-      button(this, rx + 154, B - 44, L.ch ? 'Carte' : 'Menu', menu, { w: 144, h: 48, size: 17, ...SECONDARY });
-      keys(this, next, menu);
+      main = gbtn(this, RC, BY, RW, 50, nxt!.ch !== L.ch ? 'CHAPITRE SUIVANT ▶' : 'NIVEAU SUIVANT ▶', PAL.green, next, 22);
+      row([['Rejouer', replay], ['Partager', share], [L.ch ? 'Carte' : 'Menu', menu]]); keys(this, next, menu);
     } else if (epi) {
-      button(this, rx, B - 116, 'PARTAGER & CONTAMINER', share, { w: Math.min(440, rw - 40), h: 62, size: 22, fill: 0x8bc34a, shadow: 0x557a2b, icon: 'germ', iconScale: 0.7 });
-      button(this, rx - 104, B - 44, 'Rejouer', replay, { w: 192, h: 48, size: 18, ...SECONDARY });
-      button(this, rx + 104, B - 44, L.ch ? 'Carte' : 'Menu', menu, { w: 192, h: 48, size: 18, ...SECONDARY });
-      keys(this, replay, menu);
+      main = gbtn(this, RC, BY, RW, 50, 'PARTAGER & CONTAMINER', PAL.green, share, 20);
+      row([['Rejouer', replay], [L.ch ? 'Carte' : 'Menu', menu]]); keys(this, replay, menu);
     } else {
-      if (won && nxt && !levelOpen(nxt, save.stars)) {
-        text(this, rx, B - 168, `Suite verrouillée : ${PART_NEED} ★ requises sur cette partie (${partStars(L.ch!, partOf(L))}/${PART_NEED})`, 13, T.gold, { wordWrap: { width: rw - 30 } });
-      }
-      button(this, rx, B - 116, 'REJOUER', replay, { w: Math.min(400, rw - 40), h: 62, size: 24 });
-      button(this, rx - 104, B - 44, 'Partager', share, { w: 192, h: 48, size: 18, ...SECONDARY });
-      button(this, rx + 104, B - 44, L.ch ? 'Carte' : 'Menu', menu, { w: 192, h: 48, size: 18, ...SECONDARY });
-      keys(this, replay, menu);
+      if (won && nxt && !levelOpen(nxt, save.stars)) text(this, RC, BY - 34, `Suite verrouillée : ${PART_NEED} ★ requises (${partStars(L.ch!, partOf(L))}/${PART_NEED})`, 11, T.gold);
+      main = gbtn(this, RC, BY, RW, 50, 'REJOUER', won ? PAL.green : PAL.yellow, replay, 22);
+      row([['Partager', share], [L.ch ? 'Carte' : 'Menu', menu]]); keys(this, replay, menu);
     }
+    // L'action principale respire, pour guider le pouce
+    main.c.setScale(0);
+    this.tweens.add({ targets: main.c, scale: 1, duration: 320, delay: 700, ease: 'Back.out', onComplete: () => this.tweens.add({ targets: main.c, scale: 1.04, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' }) });
+
+    // Tout ce qui a été créé passe dans le repère mis à l'échelle
+    const made = this.children.list.slice(first);
+    this.root = this.add.container(ox, oy).setScale(k);
+    this.root.add(made as Phaser.GameObjects.GameObject[]);
+    // Le héros vivant (célébration) est posé hors repère : ses effets créent des objets plus tard
+    if (won) celebrate(this, ox + LX * k, oy + HY * k, 3 * k);
+
+    if (d.unlockedNow?.length) {
+      const b = text(this, v.x0 + v.VW / 2, v.y0 + 70, `DÉFI RÉUSSI ! ${d.unlockedNow.join(', ')} débloqué`, 18, '#1a1530', { fontFamily: NUM, backgroundColor: '#7dffa8', padding: { x: 12, y: 6 }, stroke: undefined, strokeThickness: 0, wordWrap: { width: v.VW - 80 } }).setDepth(20).setScale(0);
+      this.tweens.add({ targets: b, scale: 1, duration: 300, delay: 900, ease: 'Back.out' });
+      this.tweens.add({ targets: b, alpha: 0, duration: 400, delay: 4200 });
+    }
+    if (d.chest) this.time.delayedCall(1100, () => this.reveal(d.chest!.tier as Tier, d.chest!.loot));
   }
 
   /**

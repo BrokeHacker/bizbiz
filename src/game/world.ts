@@ -71,7 +71,9 @@ export class World {
   clouds: { x: number; y: number; r: number; t: number; max: number }[] = [];
   floor: { x: number; y: number; type: string; rot: number; life: number }[] = [];
   /** Coffre caché (campagne) : on le « pique » pour l'ouvrir. Contenu gagné si la mission réussit. */
-  chest: { x: number; y: number; room: number; tier: string; t: number; opening: boolean; open: number; at: number; items: { label: string; icon: string; css: string }[] } | null = null;
+  chest: { x: number; y: number; room: number; tier: string; t: number; opening: boolean; open: number; at: number; items: { label: string; icon: string; css: string }[];
+    /** Fenêtres d'ouverture : instants de début (s), fenêtre en cours (temps restant), fenêtres manquées. */
+    wins: number[]; win: number; missed: number } | null = null;
   /** Dernier dormeur qui a craqué (effets cosmétiques). */
   lastCrack: Person | null = null;
   bites = 0; cracks = 0; livesLost = 0; spotted = 0; babyMax = 0;
@@ -257,8 +259,12 @@ export class World {
     if (!cands.length) cands.push({ x: r.x0 + W / 2, y: r.y0 + 560 });
     const ok = cands.filter(c => far(c) > 190);
     const c = ok.length ? ok[(seed >>> 0) % ok.length] : cands.sort((a, b) => far(b) - far(a))[0];
-    this.chest = { x: c.x, y: c.y, room, tier, t: 0, opening: false, open: 0, at: 0, items: [] };
+    // Deux fenêtres de 3 s pendant la mission (vers 30 % puis 65 % du temps) : on ne peut ouvrir le coffre que là.
+    const D = isFinite(this.dur) ? this.dur : 120;
+    this.chest = { x: c.x, y: c.y, room, tier, t: 0, opening: false, open: 0, at: 0, items: [], wins: [Math.round(D * 0.3), Math.round(D * 0.65)], win: 0, missed: 0 };
   }
+  /** Début de la prochaine fenêtre d'ouverture du coffre (null s'il n'y en a plus). */
+  chestNext() { const c = this.chest; return c && c.wins.length ? c.wins[0] : null; }
   /** Ouvrir le coffre fait un peu de bruit : les dormeurs de la pièce s'agitent. */
   private openChest() {
     const c = this.chest!; c.open = 0.01; c.opening = false; c.at = this.t; c.items = this.onChestOpen();
@@ -271,7 +277,11 @@ export class World {
   tryBite() {
     const m = this.m; if (m.bite || m.dead > 0 || m.stun > 0 || this.over) return;
     const c = this.chest;
-    if (c && c.open <= 0 && !c.opening && dist(m.x, m.y, c.x, c.y - 6) < 72) { c.opening = true; c.t = 0; this.onSfx('click'); return; }
+    if (c && c.open <= 0 && !c.opening && dist(m.x, m.y, c.x, c.y - 6) < 72) {
+      if (c.win > 0) { c.opening = true; c.t = 0; this.onSfx('click'); return; }
+      const nx = this.chestNext(); this.onSfx('miss');
+      this.float(c.x, c.y + 46, nx === null ? 'Verrouillé pour de bon…' : `Verrouillé · s'ouvre dans ${Math.ceil(nx - this.t)} s`, '#ffd166'); return;
+    }
     if (c?.opening) return;
     if (this.baby) { const bh = this.babyHead(); if (dist(m.x, m.y, bh.x, bh.y) < 45) { this.float(m.x, m.y - 24, 'Pas le bébé, malheureux !', '#9be7ff'); return; } }
     const s = this.findBiteSpot();
@@ -975,6 +985,15 @@ export class World {
   private updChest(dt: number) {
     if (this.chest) {
       const c = this.chest, m = this.m;
+      // Fenêtres d'ouverture : préavis 2 s (tic-tac), puis 3 s ouvert.
+      if (c.open <= 0 && m === (this.mos[this.me] || this.m)) {
+        const nx = this.chestNext();
+        if (c.win > 0) {
+          c.win -= dt;
+          if (c.win <= 0 && !c.opening) { c.win = 0; c.missed++; this.onSfx('miss'); this.float(c.x, c.y + 50, nx === null ? 'Coffre refermé pour de bon !' : 'Refermé ! Encore une chance', '#ff8a9a', true); }
+        } else if (nx !== null && this.t >= nx) { c.win = 3; c.wins.shift(); this.onSfx('power'); this.shake = Math.max(this.shake, 5); this.float(c.x, c.y + 52, 'COFFRE OUVERT !', '#ffd166', true); }
+        else if (nx !== null && nx - this.t < 2 && Math.floor((nx - this.t) * 2) !== Math.floor((nx - this.t + dt) * 2)) this.onSfx('tick');
+      }
       if (c.opening) {
         if (m.dead > 0 || m.inv > 0 || dist(m.x, m.y, c.x, c.y - 6) > 80) { c.opening = false; this.float(c.x, c.y - 40, 'Ouverture ratée !', '#ffb3c0'); }
         else { c.t += dt; m.vx *= 0.5; m.vy *= 0.5; if (c.t >= 1.1) this.openChest(); }
