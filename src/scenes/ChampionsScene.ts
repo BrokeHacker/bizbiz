@@ -197,94 +197,69 @@ export class ChampionsScene extends Phaser.Scene {
     sfx.unlock(); sfx.play('click'); ChampionsScene.scroll = -1; this.scene.restart({ id: l[j] });
   }
 
-  /** Rareté, nom, rôle, lore (haut gauche) et niveau + Bzzlood (bas gauche). */
+  /** Colonne gauche : rareté, nom, rôle, puis les trois compétences (pour tous les champions). */
   private info(id: string, rar: Rarity) {
-    const p = RP[rar], x = 22, have = hasChamp(id);
+    const p = RP[rar], x = 22, have = hasChamp(id), lvl = level(id), nc = nextCost(id);
     const tg = this.add.graphics(), lab = hd(this, 0, 79, RARITY[rar].label.toUpperCase(), 12).setOrigin(0, 0.5);
     bevel(tg, x, 67, lab.width + 18, 22, 8, p, 4); lab.setX(x + 9); this.children.bringToTop(lab);
-    const n = hd(this, x, 122, champName(id), 40).setOrigin(0, 0.5);
-    if (n.width > 220) n.setScale(220 / n.width);
-    text(this, x + 1, 152, ROLE[id] || 'Équilibré', 14, RARITY[rar].css).setOrigin(0, 0.5);
-
-    const it = item(id, 'skin'), pk = perkOf(id);
-    if (pk) {
-      // Carte « pouvoir signature » : c'est ce qui distingue le champion, on la met en avant.
-      const lvl = level(id), tr = tierOf(lvl), nx = nextTierLvl(lvl), cy = 170, cw = 186, ch = 112, g = this.add.graphics();
-      card3(g, x - 2, cy, cw, ch, PAL.purple, { face: 0x2c2470, r: 14 });
-      g.fillStyle(OUT).fillCircle(x + 24, cy + 26, 17).fillStyle(pk.col).fillCircle(x + 24, cy + 27, 14).fillStyle(0xffffff, 0.35).fillEllipse(x + 24, cy + 19, 16, 6);
-      hd(this, x + 24, cy + 27, pk.icon, 15);
-      text(this, x + 48, cy + 17, 'POUVOIR · ' + pk.fam.toUpperCase(), 9, '#c9c0f5').setOrigin(0, 0.5);
-      hd(this, x + 48, cy + 33, pk.name.toUpperCase(), 16, pk.css).setOrigin(0, 0.5);
-      text(this, x + 12, cy + 50, pk.desc, 12, '#ffffff', { align: 'left', wordWrap: { width: cw - 26 }, lineSpacing: 1 }).setOrigin(0, 0);
-      // Paliers 1 → 4 (niveaux 1 / 3 / 6 / 9)
-      for (let k = 0; k < 4; k++) { const px = x + 12 + k * 14; g.fillStyle(OUT).fillCircle(px + 5, cy + 94, 6).fillStyle(k <= tr && hasChamp(id) ? pk.col : 0x1a1550).fillCircle(px + 5, cy + 94, 4.5); }
-      text(this, x + 70, cy + 94, hasChamp(id) ? (nx ? `Niv. ${nx} : ${pk.tiers[tr + 1]}` : pk.tiers[tr] + ' · max') : pk.tiers[0], 10, '#d9d3ff').setOrigin(0, 0.5);
-    } else if (it?.desc) text(this, x + 1, 176, it.desc, 13, '#e4def9', { align: 'left', wordWrap: { width: 190 }, lineSpacing: 3 }).setOrigin(0, 0);
-    if (!hasChamp(id) && !pk) {
-      const y = 238, g = this.add.graphics(), CW = 174;
-      g.fillStyle(OUT).fillRoundedRect(x - 3, y - 9, CW + 6, 68, 16).fillStyle(0x2a2270).fillRoundedRect(x, y - 6, CW, 62, 14)
-        .fillStyle(Phaser.Display.Color.IntegerToColor(p[1]).darken(25).color).fillRoundedRect(x, y - 6, CW, 58, 14);
-      const lk = fit(this.add.image(x + 26, y + 22, 'lock'), 30);
-      this.tweens.add({ targets: lk, angle: { from: -8, to: 8 }, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-      hd(this, x + 50, y + 13, 'À débloquer', 18, '#ffe27a').setOrigin(0, 0.5);
-      text(this, x + 50, y + 34, 'voir les tuiles à droite', 11, '#d9d3ff').setOrigin(0, 0.5);
-    }
-    void have;
+    const n = hd(this, x, 118, champName(id), 40).setOrigin(0, 0.5);
+    if (n.width > 200) n.setScale(200 / n.width);
+    text(this, x + 1, 147, ROLE[id] || 'Équilibré', 14, RARITY[rar].css).setOrigin(0, 0.5);
+    // Compétences
+    const y = 166, w = 190, h = 82, g = this.add.graphics();
+    card3(g, x - 2, y, w, h, PAL.blue, { face: 0x2c2470, r: 14 });
+    const bx = x + 102, bw = 50;
+    (['spd', 'pow', 'res'] as StatId[]).forEach((s, i) => {
+      const yy = y + 20 + i * 22, cur = stat(id, s), nxt = have && nc ? stat(id, s, lvl + 1) : cur;
+      statIcon(g, s, x + 16, yy, STAT_COL[s]);
+      text(this, x + 33, yy, STAT_NAME[s], 12, '#ffffff').setOrigin(0, 0.5);
+      gbar(g, bx, yy - 5, bw, 10, statFrac(cur), STAT_COL[s]);
+      const fw = bw * statFrac(cur), nw = bw * statFrac(nxt);
+      if (nw > fw + 1) { const gp = this.add.graphics(); gp.fillStyle(0xffffff, 0.9).fillRoundedRect(bx + fw - 5, yy - 5, nw - fw + 5, 10, 5); this.tweens.add({ targets: gp, alpha: 0.25, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); }
+      hd(this, bx + bw + 8, yy, String(cur), 13).setOrigin(0, 0.5);
+    });
   }
 
-  /** Fiche de droite : compétences dans un panneau en relief, puis actions. */
+  /** Colonne droite : pouvoir (ou description), progression, puis actions. */
   private sheet(id: string) {
-    const it = item(id, 'skin'), have = hasChamp(id), lvl = level(id), nc = nextCost(id);
-    const x = DW - 18 - 300, w = 300, y = 64, g = this.add.graphics();
-    // Panneau : compétences, puis (si débloqué) niveau + jauge de Bzzlood
-    const ph = have ? 124 : 88;
-    g.fillStyle(OUT).fillRoundedRect(x - 3, y - 3, w + 6, ph + 11, 20);
-    g.fillStyle(0x2a2270).fillRoundedRect(x, y, w, ph + 5, 18);
-    g.fillStyle(0x7d70ee).fillRoundedRect(x, y, w, ph, 18);
-    g.fillStyle(0x3d3399).fillRoundedRect(x + 4, y + 4, w - 8, ph - 8, 14);
-    const bw = 108;
-    (['spd', 'pow', 'res'] as StatId[]).forEach((s, i) => {
-      const yy = y + 22 + i * 23, cur = stat(id, s), nxt = nc ? stat(id, s, lvl + 1) : cur;
-      statIcon(g, s, x + 22, yy, STAT_COL[s]);
-      hd(this, x + 40, yy, STAT_NAME[s], 13).setOrigin(0, 0.5);
-      const bx = x + 122;
-      g.fillStyle(OUT).fillRoundedRect(bx - 2.5, yy - 8.5, bw + 5, 17, 8.5);
-      g.fillStyle(0x1a1550).fillRoundedRect(bx, yy - 6, bw, 12, 6);
-      const fw = Math.max(12, bw * statFrac(cur)), nw = Math.max(fw, bw * statFrac(nxt));
-      if (have && nc && nw > fw + 1) { // aperçu du gain : segment clair qui clignote
-        const gp = this.add.graphics(); gp.fillStyle(0xffffff, 0.9).fillRoundedRect(bx, yy - 6, nw, 12, 6);
-        this.tweens.add({ targets: gp, alpha: 0.25, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-      }
-      const fg = this.add.graphics();
-      fg.fillStyle(STAT_COL[s]).fillRoundedRect(bx, yy - 6, fw, 12, 6);
-      fg.fillStyle(0xffffff, 0.45).fillRoundedRect(bx + 3, yy - 5, fw - 6, 3.5, 2);
-      for (let t = 1; t < 6; t++) fg.fillStyle(OUT, 0.35).fillRect(bx + (bw * t) / 6, yy - 6, 1.5, 12);
-      hd(this, bx + bw + 8, yy, String(cur), 14).setOrigin(0, 0.5);
-      if (nc && have) hd(this, x + w - 8, yy, `+${nxt - cur}`, 11, '#7dffa8').setOrigin(1, 0.5);
-      if (this.enter) { fg.setScale(0, 1); fg.x = bx; fg.setPosition(bx * (1 - 0) , 0); fg.scaleX = 0; this.tweens.add({ targets: fg, scaleX: 1, x: 0, duration: 600, delay: 200 + i * 90, ease: 'Cubic.out' }); }
-    });
+    const it = item(id, 'skin'), have = hasChamp(id), lvl = level(id), nc = nextCost(id), pk = perkOf(id);
+    const x = DW - 18 - 300, w = 300, y = 64, g = this.add.graphics(), ch = 84;
+    // Carte du haut : le pouvoir signature, ou la description du champion
+    card3(g, x, y, w, ch, pk ? PAL.purple : PAL.blue, { face: 0x2c2470, r: 14 });
+    if (pk) {
+      const tr = tierOf(lvl);
+      g.fillStyle(OUT).fillCircle(x + 30, y + 30, 18).fillStyle(pk.col).fillCircle(x + 30, y + 31, 15).fillStyle(0xffffff, 0.35).fillEllipse(x + 30, y + 22, 16, 6);
+      hd(this, x + 30, y + 31, pk.icon, 16);
+      text(this, x + 56, y + 19, 'POUVOIR · ' + pk.fam.toUpperCase(), 9, '#c9c0f5').setOrigin(0, 0.5);
+      hd(this, x + 56, y + 36, pk.name.toUpperCase(), 17, pk.css).setOrigin(0, 0.5);
+      for (let k = 0; k < 4; k++) { const px = x + w - 66 + k * 13; g.fillStyle(OUT).fillCircle(px, y + 20, 5.5).fillStyle(k <= tr && have ? pk.col : 0x1a1550).fillCircle(px, y + 20, 4); }
+      const nx = nextTierLvl(lvl);
+      text(this, x + w - 14, y + 37, !have ? pk.tiers[0] : nx ? `niv. ${nx} : ${pk.tiers[tr + 1]}` : pk.tiers[tr], 10, '#d9d3ff').setOrigin(1, 0.5);
+      text(this, x + 16, y + 62, pk.desc, 13, '#ffffff').setOrigin(0, 0.5);
+    } else {
+      text(this, x + 16, y + 19, 'À PROPOS', 9, '#c9c0f5').setOrigin(0, 0.5);
+      text(this, x + 16, y + 32, it?.desc || '', 13, '#ffffff', { align: 'left', wordWrap: { width: w - 32 }, lineSpacing: 3 }).setOrigin(0, 0);
+    }
     const vl = have ? vial(id) : null;
     if (have) {
-      // Progression : NIV n → n+1 et jauge de Bzzlood (la prochaine fiole clignote)
-      const py = y + 104;
-      g.fillStyle(0x2a2270).fillRect(x + 16, y + 82, w - 32, 2);
-      bevel(g, x + 12, py - 13, 50, 26, 9, PAL.purple, 3);
-      hd(this, x + 37, py - 1, `NIV ${lvl}`, 13);
-      if (!nc) hd(this, x + 76, py, 'NIVEAU MAX', 16, '#ffe27a').setOrigin(0, 0.5);
+      // Progression : NIV n, puis la jauge de Bzzlood vers le niveau suivant (la prochaine fiole clignote)
+      const py = 172;
+      bevel(g, x, py - 15, 62, 30, 10, PAL.purple, 4);
+      hd(this, x + 31, py - 1, `NIV ${lvl}`, 14);
+      if (!nc) hd(this, x + 80, py, 'NIVEAU MAX', 18, '#ffe27a').setOrigin(0, 0.5);
       else {
-        hd(this, x + 72, py - 1, `→ ${lvl + 1}`, 13, '#7dffa8').setOrigin(0, 0.5);
-        const bx = x + 124, bw2 = w - 124 - 18, n2 = frags(id), ready = n2 >= nc.frags, bh = 16;
+        const bx = x + 84, bw2 = w - 84, n2 = frags(id), ready = n2 >= nc.frags, bh = 20;
         gbar(g, bx, py - bh / 2, bw2, bh, n2 / nc.frags, ready ? 0x5fd63b : 0xe8283c);
         if (vl) {
           const f0 = Math.min(1, n2 / nc.frags), f1 = Math.min(1, (n2 + vl.n) / nc.frags), gp = this.add.graphics();
-          gp.fillStyle(0xffffff, 0.85).fillRoundedRect(bx + bw2 * f0, py - bh / 2, Math.max(6, bw2 * (f1 - f0)), bh, bh / 2);
+          gp.fillStyle(0xffffff, 0.85).fillRoundedRect(bx + bw2 * f0, py - bh / 2, Math.max(8, bw2 * (f1 - f0)), bh, bh / 2);
           this.tweens.add({ targets: gp, alpha: 0.2, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
         }
-        hd(this, bx + bw2 / 2 + 6, py - 1, `${n2} / ${nc.frags}`, 12);
-        fit(this.add.image(bx - 2, py, 'drop'), 24);
+        hd(this, bx + bw2 / 2 + 8, py - 1, `${n2} / ${nc.frags}  →  NIV ${lvl + 1}`, 12);
+        fit(this.add.image(bx - 2, py, 'drop'), 28);
       }
     }
-    const by = y + ph + 20;
+    const by = 166;
 
     if (!have) {
       // Où le trouver : trois tuiles
@@ -312,28 +287,28 @@ export class ChampionsScene extends Phaser.Scene {
     }
 
     // Débloqué : une action principale (NOURRIR tant qu'il manque du Bzzlood, sinon AMÉLIORER), puis ÉQUIPER + ⓘ
-    const ay = y + ph + 34;
+    const ay = 220;
     if (vl) {
-      const b = gbtnIco(this, x + w / 2, ay, w - 6, 50, `NOURRIR +${vl.n} · ${bz(vl.price)}`, PAL.red, () => this.feedIt(id), 20);
+      const b = gbtnIco(this, x + w / 2, ay, w - 6, 46, `NOURRIR +${vl.n} · ${bz(vl.price)}`, PAL.red, () => this.feedIt(id), 20);
       this.tweens.add({ targets: b.c, scale: 1.03, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
       if (vl.deal) { const dg = this.add.graphics(), dt = hd(this, 0, -1, '−50 %', 12), dc = this.add.container(x + w - 22, ay - 25, [dg, dt]); dg.fillStyle(OUT).fillRoundedRect(-32, -11, 64, 22, 9).fillStyle(0xffcc33).fillRoundedRect(-30, -9, 60, 18, 7); this.tweens.add({ targets: dc, angle: { from: -6, to: 6 }, duration: 500, yoyo: true, repeat: -1 }); }
     } else if (nc) {
       const why = canUpgrade(id), ok = !why;
-      const b = gbtn(this, x + w / 2, ay, w - 6, 50, `AMÉLIORER · ${bz(nc.bzz)}`, ok ? PAL.green : PAL.grey, () => {
+      const b = gbtn(this, x + w / 2, ay, w - 6, 46, `AMÉLIORER · ${bz(nc.bzz)}`, ok ? PAL.green : PAL.grey, () => {
         if (why === 'bzz') { openShop(this, 'gems', nc.bzz - save.gems); return; }
         if (upgrade(id)) { sfx.play('fanfare'); this.cameras.main.flash(250, 180, 150, 255); this.time.delayedCall(260, () => this.scene.restart({ id })); }
       }, 20);
       this.withBzz(b);
       if (ok) this.tweens.add({ targets: b.c, scale: 1.04, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    } else gbtn(this, x + w / 2, ay, w - 6, 50, 'NIVEAU MAX !', PAL.yellow, () => undefined, 20);
-    const ry = ay + 50, iw = 46, ew = w - iw - 12;
+    } else gbtn(this, x + w / 2, ay, w - 6, 46, 'NIVEAU MAX !', PAL.yellow, () => undefined, 20);
+    const ry = ay + 48, iw = 46, ew = w - iw - 12;
     const eq = id === equipped('skin');
-    gbtn(this, x + 3 + ew / 2, ry, ew, 40, eq ? '✓ ÉQUIPÉ' : 'ÉQUIPER', eq ? PAL.green : PAL.blue, () => {
+    gbtn(this, x + 3 + ew / 2, ry, ew, 38, eq ? '✓ ÉQUIPÉ' : 'ÉQUIPER', eq ? PAL.green : PAL.blue, () => {
       if (eq) return;
       if (id !== 'classique') equip(it); else { save.equip = { ...(save.equip || {}), skin: 'classique' }; persist(); }
       sfx.play('fanfare'); this.scene.restart({ id });
     }, 17);
-    gbtn(this, x + w - 3 - iw / 2, ry, iw, 40, '?', PAL.purple, () => this.bzzloodInfo(), 20);
+    gbtn(this, x + w - 3 - iw / 2, ry, iw, 38, '?', PAL.purple, () => this.bzzloodInfo(), 20);
     void ONLINE_CAP;
   }
 
