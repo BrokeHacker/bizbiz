@@ -423,7 +423,7 @@ export class ShopScene extends Phaser.Scene {
   /** Onglet STYLE (concept S4) : fiche à gauche, objets tenus en éventail au centre, qu'on bat au doigt. */
   private fanPos = 0; private fanDeal = true;
   private fan: null | { list: Item[]; n: number; loop: boolean; cards: { c: Phaser.GameObjects.Container; j: number }[]; fcx: number; R: number; pivot: number; CH: number; SP: number; rect: Phaser.Geom.Rectangle; lay: (p: number, t?: number) => void; tick: number } = null;
-  private fanDrag: null | { x0: number; p0: number; lx: number; lt: number; v: number; moved: boolean } = null;
+  private fanDrag: null | { x0: number; p0: number; moved: boolean; hist: { x: number; t: number }[] } = null;
   private fanTw?: Phaser.Tweens.Tween; private fanWob?: Phaser.Tweens.Tween;
   private wrapO(o: number, n: number) { return ((o % n) + n * 1.5) % n - n / 2; }
   private fanSnap(target: number) {
@@ -431,7 +431,8 @@ export class ShopScene extends Phaser.Scene {
     if (!F.loop) target = Phaser.Math.Clamp(target, 0, F.n - 1);
     this.fanTw?.stop();
     const pr = { v: this.fanPos };
-    this.fanTw = this.tweens.add({ targets: pr, v: target, duration: 300, ease: 'Back.out', onUpdate: () => { this.fanPos = pr.v; F.lay(pr.v); }, onComplete: () => {
+    const dur = Phaser.Math.Clamp(Math.abs(target - this.fanPos) * 140, 160, 420);
+    this.fanTw = this.tweens.add({ targets: pr, v: target, duration: dur, ease: 'Cubic.out', onUpdate: () => { this.fanPos = pr.v; F.lay(pr.v); }, onComplete: () => {
       this.fanPos = target; const idx = ((Math.round(target) % F.n) + F.n) % F.n;
       if (this.fan === F && this.sel !== F.list[idx]) { this.sel = F.list[idx]; this.render(); }
     } });
@@ -439,23 +440,34 @@ export class ShopScene extends Phaser.Scene {
   /** Entrées du doigt pour l'éventail (branchées une seule fois). */
   private fanInput() {
     const wp = (p: Phaser.Input.Pointer) => this.cameras.main.getWorldPoint(p.x, p.y);
+    // Heure de l'événement tactile lui-même (pas celle où le jeu le traite : une image lente fausserait la vitesse)
+    const evT = (p: Phaser.Input.Pointer) => { const e = p.event as Event | undefined; return e && e.timeStamp > 0 ? e.timeStamp : performance.now(); };
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       const F = this.fan; if (this.tab !== 'style' || this.detail || !F) return;
       const q = wp(p); if (!F.rect.contains(q.x, q.y)) return;
-      this.fanTw?.stop(); this.fanWob?.stop(); this.fanDrag = { x0: q.x, p0: this.fanPos, lx: q.x, lt: this.time.now, v: 0, moved: false };
+      this.fanTw?.stop(); this.fanWob?.stop(); this.fanDrag = { x0: q.x, p0: this.fanPos, moved: false, hist: [{ x: q.x, t: evT(p) }] };
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       const F = this.fan, d = this.fanDrag; if (!F || !d || !p.isDown) return;
-      const q = wp(p), dx = q.x - d.x0; if (Math.abs(dx) > 10) d.moved = true;
-      const now = this.time.now, dt = Math.max(1, now - d.lt); d.v = d.v * 0.6 + ((q.x - d.lx) / dt) * 0.4; d.lx = q.x; d.lt = now;
+      const q = wp(p); if (!d.moved && Math.abs(q.x - d.x0) > 10) { d.moved = true; d.x0 += Math.sign(q.x - d.x0) * 10; d.p0 = this.fanPos; } // pas de saut au démarrage
+      // Vitesse mesurée à l'horloge réelle, sur les 100 dernières ms (l'horloge du jeu n'avance qu'à chaque image)
+      const now = evT(p); d.hist.push({ x: q.x, t: now }); while (d.hist.length > 2 && now - d.hist[0].t > 100) d.hist.shift();
+      if (!d.moved) return;
+      const dx = q.x - d.x0;
       let pos = d.p0 - dx / F.SP;
       if (!F.loop) { const lo = 0, hi = F.n - 1; if (pos < lo) pos = lo - (lo - pos) * 0.35; if (pos > hi) pos = hi + (pos - hi) * 0.35; }
       this.fanPos = pos; F.lay(pos);
       const k = Math.round(pos); if (k !== F.tick) { F.tick = k; sfx.play('click'); }
     });
-    this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
+    const up = (p: Phaser.Input.Pointer) => {
       const F = this.fan, d = this.fanDrag; this.fanDrag = null; if (!F || !d) return;
-      if (d.moved) { this.fanSnap(Math.round(this.fanPos - d.v * 4.5)); return; }
+      if (d.moved) {
+        // Lancer : seulement si le doigt bougeait encore au moment de lâcher ; au plus 3 cartes de plus.
+        const now = evT(p), h = d.hist.filter(e => now - e.t < 100), a = h[0], b = h[h.length - 1];
+        const v = a && b && b.t - a.t > 8 && now - b.t < 60 ? (b.x - a.x) / (b.t - a.t) : 0; // px/ms
+        const base = Math.round(this.fanPos), fl = Math.abs(v) < 0.35 ? 0 : -Math.sign(v) * Math.min(3, Math.round(Math.abs(v) * 1.6));
+        this.fanSnap(fl ? base + fl : base); return;
+      }
       // Toucher : la carte sous le doigt
       const q = wp(p), dx = q.x - F.fcx, half = F.CH * 0.36, o = Math.abs(dx) < half ? 0 : Math.sign(dx) * Math.max(1, Math.round((Math.abs(dx) - half) / F.SP + 0.5));
       if (q.y < F.pivot - F.CH * 0.6 && o === 0) return;
@@ -465,7 +477,9 @@ export class ShopScene extends Phaser.Scene {
         else this.openDetail(it);
       }
       else { sfx.play('click'); this.fanSnap(Math.round(this.fanPos) + o); }
-    });
+    };
+    this.input.on('pointerup', up);
+    this.input.on('pointerupoutside', up); // doigt qui sort de l'écran : on se cale quand même
   }
   private renderStyle(add: Add) {
     for (const i of checkQuests()) this.toast('Défi réussi : ' + i.name + ' !');
@@ -498,7 +512,7 @@ export class ShopScene extends Phaser.Scene {
     add(glowAt(this, fcx, selY, SW * 3.2, SH * 1.9, pR[0], 0.9));
     const rays = add(this.add.image(fcx, selY, 'ch_rays').setTint(pR[2]).setDisplaySize(SH * 2.6, SH * 2.6).setAlpha(0.5).setBlendMode(Phaser.BlendModes.ADD));
     this.tweens.add({ targets: rays, angle: 360, duration: 14000, repeat: -1 });
-    const shown: number[] = [], span = loop ? 5 : n;
+    const shown: number[] = [], span = loop ? Math.ceil(n / 2) : n; // toutes les cartes : un long glissé ne tombe jamais dans le vide
     for (let o = -span; o <= span; o++) { const j = loop ? ((si + o) % n + n) % n : si + o; if (j >= 0 && j < n && !shown.includes(j)) shown.push(j); }
     const fanC = add(this.add.container(0, 0));
     const cards = shown.map(j => { const c = this.add.container(0, 0); fanC.add(c); this.card(c, list[j], SW, SH, j === si, list[j].id === eq); return { c, j }; });
@@ -506,7 +520,7 @@ export class ShopScene extends Phaser.Scene {
     const lay = (pos: number, t = 1) => {
       for (const { c, j } of cards) {
         let o = j - pos; if (loop) o = this.wrapO(o, n);
-        const ao = Math.abs(o), vis = ao < 5.2; c.setVisible(vis); if (!vis) continue;
+        const ao = Math.abs(o), vis = ao < 6.2; c.setVisible(vis); if (!vis) continue;
         const w = Math.max(0, 1 - ao), ot = o * t, side = 0;
         const yN = sb - (390 - 300) * V + Math.pow(Math.abs(ot), 1.6) * 10 * V;
         c.setPosition(fcx + ot * SP + side, yN + (selY - yN) * w);
@@ -520,8 +534,8 @@ export class ShopScene extends Phaser.Scene {
     const selC = cards.find(k => k.j === si)!.c;
     if (this.fanDeal) { this.fanDeal = false; const pr = { t: 0 }; this.tweens.add({ targets: pr, t: 1, duration: 620, ease: 'Back.out', onUpdate: () => lay(this.fanPos, pr.t) }); }
     else { // la nouvelle carte saute au visage
-      selC.setScale(0.8); selC.y += 40;
-      this.tweens.add({ targets: selC, scale: 1, y: selY, duration: 340, ease: 'Back.out(2.2)' });
+      selC.setScale(0.9); // petit « pop » sur place, sans déplacer la carte que le doigt vient de poser
+      this.tweens.add({ targets: selC, scale: 1, duration: 260, ease: 'Back.out(2)' });
       for (let k = 0; k < 12; k++) {
         const a = (k / 12) * Math.PI * 2, sp = add(this.add.image(fcx, selY, 'star').setTint(k % 2 ? 0xffe27a : pR[2]).setScale(1.4).setBlendMode(Phaser.BlendModes.ADD));
         this.tweens.add({ targets: sp, x: fcx + Math.cos(a) * SW * 0.95, y: selY + Math.sin(a) * SH * 0.6, scale: 0, angle: 180, duration: 520, ease: 'Cubic.out', onComplete: () => sp.destroy() });
