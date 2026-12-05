@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { PX } from '../config';
+import { refineSprite, css } from './refine';
 
 /**
  * Sprites pixel art définis en texte : 1 caractère = 1 pixel, '.' = transparent.
@@ -243,24 +244,52 @@ def('spray', { k: '#1a1530', G: '#4caf50', w: '#c8f7c5', Y: '#ffd166', R: '#ff5d
 ]);
 
 /* ---------- Icônes d'interface ---------- */
-def('life', { w: '#e8f4ff', W: '#a9c8e8', b: '#4a3426', B: '#2e2018', h: '#3a2a20', R: '#d0142f', p: '#1b120d', l: '#241812' }, [
-  '.w.......',
-  'wWw....l.',
-  '.bbBBhh..',
-  'bRbBBhhpp',
-  '.bbBBhh..',
-  'wWw....l.',
-  '.w.......',
-]);
+def('life', { ...mosqBase, ...mosqHD, R: '#d0142f' }, [
+  '...........................',
+  '...........................',
+  '..WWWW..........l..........',
+  '..WvwwWWW......l...........',
+  '..WWvvvwwWWW..l.....ll.....',
+  '....WwwvvvwwW.l...ll.......',
+  '.....WWWwwvvvWW..ll....l...',
+  '........WWWwwvW.l.....l....',
+  '...BbbBbbB.WWssss..EEll....',
+  '.bbbbRRRRbbbBBBBBBhhh......',
+  'bbRRRRRRRRRRBBBBBBhhhpppppp',
+  '.bbbbRRRRbbbBBBBBBhhh......',
+  '...BbbBbbB.WWBBBB..EEll....',
+  '........WWWwwvW.l.....l....',
+  '.....WWWwwvvvWW..ll....l...',
+  '....WwwvvvwwW.l...ll.......',
+  '..WWvvvwwWWW..l.....ll.....',
+  '..WvwwWWW......l...........',
+  '..WWWW..........l..........',
+  '...........................',
+  '...........................',
+], 3);
 def('life_off', { w: '#3d3762' }, [
-  '.w.......',
-  'www....w.',
-  '.wwwwww..',
-  'wwwwwwwww',
-  '.wwwwww..',
-  'www....w.',
-  '.w.......',
-]);
+  '...........................',
+  '...........................',
+  '..wwww..........w..........',
+  '..wwwwwww......w...........',
+  '..wwwwwwwwww..w.....ww.....',
+  '....wwwwwwwww.w...ww.......',
+  '.....wwwwwwwwww..ww....w...',
+  '........wwwwwww.w.....w....',
+  '...wwwwwww.wwwwww..wwww....',
+  '.wwwwwwwwwwwwwwwwwwww......',
+  'wwwwwwwwwwwwwwwwwwwwwwwwwww',
+  '.wwwwwwwwwwwwwwwwwwww......',
+  '...wwwwwww.wwwwww..wwww....',
+  '........wwwwwww.w.....w....',
+  '.....wwwwwwwwww..ww....w...',
+  '....wwwwwwwww.w...ww.......',
+  '..wwwwwwwwww..w.....ww.....',
+  '..wwwwwww......w...........',
+  '..wwww..........w..........',
+  '...........................',
+  '...........................',
+], 3);
 def('drop', { R: '#d0142f', r: '#ff8a9a' }, [
   '...R...',
   '..RRR..',
@@ -662,6 +691,12 @@ export function makeTextures(scene: Phaser.Scene) {
   for (const [key, { pal, rows, k }] of Object.entries(SPR)) {
     if (scene.textures.exists(key)) continue;
     const w = Math.max(...rows.map(r => r.length)), h = rows.length;
+    if (k === 1 && PX === 3) {
+      // sprite d'origine : affiné automatiquement en HD (1 pixel HD = 1 unité de jeu)
+      const g = refineSprite(rows, pal), tex = scene.textures.createCanvas(key, w * PX, h * PX)!, ctx = tex.getContext();
+      g.forEach((row, y) => row.forEach((c, x) => { if (c) { ctx.fillStyle = css(c); ctx.fillRect(x, y, 1, 1); } }));
+      tex.refresh(); continue;
+    }
     const tex = scene.textures.createCanvas(key, w * PX, h * PX)!;
     const ctx = tex.getContext();
     rows.forEach((row, y) => {

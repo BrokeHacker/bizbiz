@@ -133,14 +133,27 @@ export function drawChest(g: Phaser.GameObjects.Graphics, x: number, y: number, 
       }
       break;
     }
-    default: { // coffre classique en bois
-      if (open > 0) { const hh = 16 * open; R(-23, -6 - hh, 46, hh + 2, INK); R(-21, -4 - hh, 42, hh - 1, 0x5a3a1c); R(-17, -4 - hh, 4, hh - 1, acc); R(13, -4 - hh, 4, hh - 1, acc); }
-      R(-23, -6, 46, 22, INK); R(-21, -4, 42, 18, 0x8a5a2b); R(-21, 3, 42, 1, 0x6b4220); R(-21, 9, 42, 1, 0x6b4220);
-      R(-17, -4, 4, 18, acc); R(13, -4, 4, 18, acc);
+    default: { // coffre classique en bois — contour fin et détails (veinage, rivets) visibles en gros plan
+      const o = Math.max(0.7, Math.min(2, 2.2 / s));       // épaisseur du contour ≈ 2 pixels quelle que soit l'échelle
+      const hl = (c: number, k: number) => Phaser.Display.Color.IntegerToColor(c).lighten(k).color;
+      const wood = 0x8a5a2b, woodD = 0x6b4220, woodL = 0xa06a35;
+      const grain = (y0: number, h: number, seed: number) => { // veinage du bois, lignes fines décalées
+        for (let i = 0; i < 4; i++) { const yy = y0 + 1.5 + i * (h - 3) / 3, xs = -20 + ((i * 13 + seed) % 9); R(xs, yy, 8 + (i * 7) % 6, 0.5, woodD, 0.55); R(xs + 16, yy + 0.8, 6 + (i * 5) % 7, 0.5, woodD, 0.45); }
+      };
+      const band = (bx: number, y0: number, h: number) => { // ferrure avec liseré clair et rivets
+        R(bx, y0, 4, h, acc); R(bx, y0, 1, h, hl(acc, 25)); R(bx + 3, y0, 1, h, 0x000000, 0.25);
+        for (let yy = y0 + 2; yy < y0 + h - 1; yy += 5) { R(bx + 1.3, yy, 1.4, 1.4, INK, 0.7); R(bx + 1.3, yy, 0.7, 0.7, 0xffffff, 0.6); }
+      };
+      if (open > 0) { const hh = 16 * open; R(-21 - o, -4 - hh - o, 42 + 2 * o, hh + 2, INK); R(-21, -4 - hh, 42, hh - 1, 0x5a3a1c); band(-17, -4 - hh, hh - 1); band(13, -4 - hh, hh - 1); }
+      R(-21 - o, -4 - o, 42 + 2 * o, 18 + 2 * o, INK); R(-21, -4, 42, 18, wood); grain(-4, 18, 3);
+      R(-21, 3, 42, 0.8, woodD); R(-21, 9, 42, 0.8, woodD); R(-21, -4, 42, 0.8, hl(wood, 12)); R(-21, 13, 42, 1, 0x000000, 0.25);
+      band(-17, -4, 18); band(13, -4, 18);
       if (open > 0) glow();
       else {
-        R(-23, -16, 46, 11, INK); R(-21, -14, 42, 8, 0xa06a35); R(-21, -8, 42, 2, 0x6b4220); R(-17, -14, 4, 8, acc); R(13, -14, 4, 8, acc);
-        R(-4, -8, 8, 9, INK); R(-3, -7, 6, 7, 0xffd166); R(-1, -5, 2, 3, INK);
+        R(-21 - o, -14 - o, 42 + 2 * o, 8 + 2 * o + 0.5, INK); R(-21, -14, 42, 8, woodL); grain(-14, 7, 7);
+        R(-21, -14, 42, 1, hl(woodL, 18)); R(-21, -7, 42, 1, woodD); band(-17, -14, 8); band(13, -14, 8);
+        R(-4 - o * 0.5, -8 - o * 0.5, 8 + o, 9 + o, INK); R(-3, -7, 6, 7, 0xffd166); R(-3, -7, 6, 1, 0xfff1b8); R(-3, -1, 6, 1, 0xc9a227);
+        E(0, -4.6, 1.2, 1.2, INK); R(-0.5, -4.2, 1, 2.4, INK);
       }
     }
   }

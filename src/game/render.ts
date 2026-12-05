@@ -670,11 +670,11 @@ export class Renderer {
   /** Étoiles autour du coffre fermé : six qui scintillent sur place, d'autres qui s'envolent. Au-dessus de la nuit. */
   private drawChestStars(x: number, y: number, tier: Tier, t: number) {
     // Couleur = rareté ; plus le coffre est rare, plus il y a d'étoiles.
-    const g = this.gOver.g, P = 3, rank = TIER_ORDER.indexOf(tier), glow = TIERS_INFO[tier].glow;
+    const g = this.gOver.g, P = 2, rank = TIER_ORDER.indexOf(tier), glow = TIERS_INFO[tier].glow;
     const cols = [glow, rank >= 2 ? 0xffffff : glow, tier === 'or' ? 0xfff3b0 : tier === 'magique' ? 0xe9d5ff : tier === 'argent' ? 0xcfe8ff : 0xffffff];
     const nTw = [3, 4, 6, 6][rank], nUp = [2, 3, 5, 8][rank], big = tier === 'or' ? 1.25 : 1;
     const star = (sx: number, sy: number, size: number, c: number, a = 1) => {
-      const s = Math.min(4, Math.round(size)); if (s <= 0) return;
+      const s = Math.min(6, Math.round(size * 1.5)); if (s <= 0) return; // grille fine : 1,5× plus de pas
       const X = Math.round(sx / P) * P, Y = Math.round(sy / P) * P;
       g.fillStyle(c, a).fillRect(X - s * P, Y, (2 * s + 1) * P, P).fillRect(X, Y - s * P, P, (2 * s + 1) * P);
       if (s > 1) { g.fillRect(X - P, Y - P, 3 * P, 3 * P); g.fillStyle(0xffffff, a).fillRect(X, Y, P, P); }
