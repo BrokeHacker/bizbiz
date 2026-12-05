@@ -7,6 +7,7 @@ import { text, fadeIn, keys, bz } from '../ui';
 import { OUT, PAL, type Pal, hd, bevel, gbtn, backBtn3, backdrop, fit, softTex } from '../ui3';
 import { wallet, openShop } from './ShopScene';
 import { liveAntennae } from '../antenna';
+import { mosquitoHover } from '../hover';
 import { mosKey, equipped, equip, item, NEED, RARITY, type Rarity } from '../cosmetics';
 import {
   CHAMPIONS, hasChamp, level, frags, nextCost, stat, statFrac, canUpgrade, upgrade, champName, ROLE,
@@ -130,7 +131,7 @@ export class ChampionsScene extends Phaser.Scene {
     const im = fit(this.add.image(cx, cy - 4, mosKey('a', 2, id)), 236);
     const sc = im.scale;
     if (have) liveAntennae(this, im); else im.setTint(0x0e0b22).setAlpha(0.9);
-    this.tweens.add({ targets: im, y: cy - 14, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    mosquitoHover(this, im, id, 7);
     this.tweens.add({ targets: sh2, scaleX: 0.78, alpha: 0.24, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     let f = 0; this.time.addEvent({ delay: 70, loop: true, callback: () => { f++; im.setTexture(mosKey(f % 2 ? 'b' : 'a', 2, id)); } });
     // Arrivée : depuis le menu il tombe sur le socle ; en changeant de champion il « pop »

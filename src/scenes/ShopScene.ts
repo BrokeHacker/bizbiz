@@ -16,6 +16,7 @@ import { ODDS, ODDS_BOSS } from '../loot';
 import { TIER_ORDER, TIERS_INFO } from '../chestArt';
 import { lives, nextIn, fmt, addLife, watchAd, MAX_LIVES, REFILL_PRICE } from '../lives';
 import { liveAntennae } from '../antenna';
+import { mosquitoHover } from '../hover';
 import { mosKey, SEASON, passState, starsHave, NEED, ITEMS, RARITY, locked, checkQuests, owned, equipped, equip, buy, item, dailyOffers, buyOffer, msToMidnight, type Item, type Kind, type Offer } from '../cosmetics';
 import { preview } from '../stylePreview';
 import { BOOSTERS, PACKS, WHEEL, CONTINUE_PRICE, purchase, buyBooster, bundlePrice, isUnlocked, count, spend, give, today, wheelReady, pickWheel, doneCount, type BId, type Pack } from '../boosters';
@@ -273,7 +274,7 @@ export class ShopScene extends Phaser.Scene {
       const s = add(this.add.graphics());
       s.fillStyle(OUT).fillEllipse(scx, sy + 30, 124, 34).fillStyle(rar[1]).fillEllipse(scx, sy + 31, 118, 28).fillStyle(rar[0]).fillEllipse(scx, sy + 26, 118, 22).fillStyle(rar[2], 0.6).fillEllipse(scx - 10, sy + 23, 70, 6);
       const im = add(fit(this.add.image(scx, sy - 8, mosKey('a', 2, id)), Math.min(130 * Math.min(f, 1.4), sw - 40))); liveAntennae(this, im);
-      this.tweens.add({ targets: im, y: sy - 16, duration: 900 + i * 120, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      mosquitoHover(this, im, id, 4);
       add(hd(this, scx, sy + 96, champName(id), 22));
       const nc = nextCost(id), bw = sw - 44, bx = scx - bw / 2, by = y + ch - (multi ? 50 : 96);
       const pg = add(this.add.graphics());

@@ -13,6 +13,7 @@ import { music } from '../music';
 import { wallet, openShop, hearts } from './ShopScene';
 import { wheelReady, today } from '../boosters';
 import { liveAntennae } from '../antenna';
+import { mosquitoHover } from '../hover';
 import { OUT, PAL, RARP, type Pal, hd, card3, gbtn, gbar, chip, ribbon, badge, fit, softTex, shine } from '../ui3';
 import { statIcon } from './ChampionsScene';
 import { mosKey, claimable, TIERS, passTier, passState, XP_PER_TIER, equipped, item } from '../cosmetics';
@@ -172,7 +173,7 @@ export class MenuScene extends Phaser.Scene {
     const champ = this.nav(L, ty(1), lw, th, PAL.purple, () => this.scene.start('Champions'));
     this.gem(champ, ix, mid, 24, 0xb38cff);
     const cm = fit(this.add.image(ix, mid, mosKey('a', 2)), 46); champ.add(cm); liveAntennae(this, cm);
-    this.tweens.add({ targets: cm, y: mid - 4, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    mosquitoHover(this, cm, equipped('skin'), 2);
     lines(champ, 'Champions', nUp ? `${nUp} à améliorer !` : `${ownedChamps().length} / ${CHAMPIONS().length} débloqués`, nUp ? '#7dffa8' : '#d9d3ff');
     if (nUp) this.badge(champ, lw, th, '↑');
     enter(champ, -60);
@@ -225,7 +226,7 @@ export class MenuScene extends Phaser.Scene {
     } });
     const big = fit(this.add.image(cx, cy - 6, mosKey('a', 2)), 196).setDepth(2); liveAntennae(this, big);
     const bs = big.scale; big.setScale(0); this.tweens.add({ targets: big, scale: bs, duration: 420, delay: 200, ease: 'Back.out' });
-    this.tweens.add({ targets: big, y: cy - 18, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    mosquitoHover(this, big, id, 6);
     let f = 0;
     this.time.addEvent({ delay: 70, loop: true, callback: () => { f++; big.setTexture(mosKey(f % 2 ? 'b' : 'a', 2)); } });
     // « z » qui s'échappent : signature BzzBzz
