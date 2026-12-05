@@ -11,7 +11,7 @@ import { Painter } from '../pixel/painter';
 import { bz, text, panel, button, bar, SECONDARY, starfield } from '../ui';
 import { tx, cap, glass, tag, clockIcon, GOLD_DARK } from '../ui2';
 import { hd, bevel, board, gbtn, ribbon, PAL, OUT, RARP, type Pal, softTex, glowAt, card3, gbtnIco, chip, closeBtn3, well, gbar, badge, fit, backdrop } from '../ui3';
-import { fragOffers, offerBought, buyFragOffer, champName, nextCost, level, frags, isChampion, stat, statFrac, STAT_NAME, STAT_COL, type StatId } from '../champions';
+import { fragOffers, offerBought, buyFragOffer, champName, nextCost, level, frags, isChampion, stat, statFrac, STAT_NAME, STAT_COL, type StatId, type FragOffer } from '../champions';
 import { ODDS, ODDS_BOSS } from '../loot';
 import { TIER_ORDER, TIERS_INFO } from '../chestArt';
 import { lives, nextIn, fmt, addLife, watchAd, MAX_LIVES, REFILL_PRICE } from '../lives';
@@ -249,40 +249,65 @@ export class ShopScene extends Phaser.Scene {
   /** Onglet CHAMPIONS : Bzzlood du jour (3 offres) + chances des coffres. */
   private renderChamps(add: Add) {
     const A = this.A, offers = fragOffers(), oddsW = Math.min(300, A.w * 0.32), gap = 16;
-    const ow = A.w - oddsW - gap, n = Math.max(1, offers.length), cw = (ow - gap * (n - 1)) / n, ch = A.h - 34;
+    const ow = A.w - oddsW - gap, ch = A.h - 34, y = A.y + 30;
     const left = () => { const ms = msToMidnight(); return `Bzzlood du jour · nouvelles offres dans ${Math.floor(ms / 3600000)} h ${String(Math.floor(ms / 60000) % 60).padStart(2, '0')}`; };
     add(hd(this, A.x + ow / 2, A.y + 6, left(), 13, '#e4def9'));
     if (!offers.length) add(hd(this, A.x + ow / 2, A.y + A.h / 2, 'Débloque un champion pour recevoir des offres', 16, '#e4def9'));
-    offers.forEach((o, i) => {
-      const first = this.body!.length;
-      const x = A.x + i * (cw + gap), y = A.y + 30, cx = x + cw / 2, done = offerBought(o), hl = i === 2;
-      const rar = rp(item(o.id, 'skin')?.rarity ?? 'base');
-      const g = add(this.add.graphics()); card3(g, x, y, cw, ch, hl ? PAL.yellow : i === 0 ? PAL.purple : PAL.blue);
-      if (i === 0 || hl) { const r = ribbon(this, cx, y + 2, Math.min(cw - 16, 170), 26, hl ? PAL.yellow : PAL.purple, hl ? 'MEILLEURE AFFAIRE' : 'TON CHAMPION', 12); add(r.g); add(r.t); }
-      // Mini-socle + champion
-      const f = Math.max(1, (ch - 60) / 270), sy = y + 30 + 86 * f;
-      add(glowAt(this, cx, sy - 20, cw * 1.1, 150, rar[0], 0.5));
+    // Une carte par champion ; s'il a plusieurs offres, elles s'empilent dans sa carte.
+    const groups: FragOffer[][] = [];
+    for (const o of offers) { const g0 = groups.find(g => g[0].id === o.id); if (g0) g0.push(o); else groups.push([o]); }
+    const wt = groups.map(g => g.length > 1 ? 2.2 : 1), tw = wt.reduce((a, b) => a + b, 0), unit = (ow - gap * (groups.length - 1)) / tw;
+    const buyO = (o: FragOffer) => {
+      if (buyFragOffer(o)) { sfx.play('coin'); this.toast(`+${o.n} Bzzlood ${champName(o.id)}`); this.render(); }
+      else { this.need = o.price; this.tab = 'gems'; this.render(); }
+    };
+    let x = A.x;
+    groups.forEach((grp, i) => {
+      const first = this.body!.length, cw = unit * wt[i], id = grp[0].id, multi = grp.length > 1;
+      const rar = rp(item(id, 'skin')?.rarity ?? 'base'), mine = id === equipped('skin');
+      const g = add(this.add.graphics()); card3(g, x, y, cw, ch, mine ? PAL.purple : PAL.blue);
+      if (mine) { const r = ribbon(this, x + (multi ? cw * 0.22 : cw / 2), y + 2, Math.min(cw - 16, 170), 26, PAL.purple, 'TON CHAMPION', 12); add(r.g); add(r.t); }
+      // Colonne champion : socle, nom, jauge de Bzzlood
+      const sw = multi ? Math.min(cw * 0.44, 260) : cw, scx = x + sw / 2, f = Math.max(1, (ch - 60) / 270), sy = y + 30 + 86 * f;
+      add(glowAt(this, scx, sy - 20, sw * 1.1, 150, rar[0], 0.5));
       const s = add(this.add.graphics());
-      s.fillStyle(OUT).fillEllipse(cx, sy + 30, 124, 34).fillStyle(rar[1]).fillEllipse(cx, sy + 31, 118, 28).fillStyle(rar[0]).fillEllipse(cx, sy + 26, 118, 22).fillStyle(rar[2], 0.6).fillEllipse(cx - 10, sy + 23, 70, 6);
-      const im = add(fit(this.add.image(cx, sy - 8, mosKey('a', 2, o.id)), Math.min(130 * Math.min(f, 1.4), cw - 40))); liveAntennae(this, im);
+      s.fillStyle(OUT).fillEllipse(scx, sy + 30, 124, 34).fillStyle(rar[1]).fillEllipse(scx, sy + 31, 118, 28).fillStyle(rar[0]).fillEllipse(scx, sy + 26, 118, 22).fillStyle(rar[2], 0.6).fillEllipse(scx - 10, sy + 23, 70, 6);
+      const im = add(fit(this.add.image(scx, sy - 8, mosKey('a', 2, id)), Math.min(130 * Math.min(f, 1.4), sw - 40))); liveAntennae(this, im);
       this.tweens.add({ targets: im, y: sy - 16, duration: 900 + i * 120, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-      add(hd(this, cx, sy + 96, champName(o.id), 19));
-      add(hd(this, cx, sy + 96 + 36 * f, `+${o.n}`, 36, '#ff5d73'));
-      add(text(this, cx, sy + 96 + 60 * f, 'Bzzlood', 13, '#ff9fab'));
-      const nc = nextCost(o.id), bw = cw - 44, bx = cx - bw / 2, by = y + ch - 96;
+      add(hd(this, scx, sy + 96, champName(id), 22));
+      const nc = nextCost(id), bw = sw - 44, bx = scx - bw / 2, by = y + ch - (multi ? 50 : 96);
       const pg = add(this.add.graphics());
       if (nc) {
-        gbar(pg, bx, by, bw, 16, frags(o.id) / nc.frags, 0xe8283c);
-        const after = Math.min(1, (frags(o.id) + o.n) / nc.frags), now = Math.min(1, frags(o.id) / nc.frags);
-        if (!done && after > now) { const gp = add(this.add.graphics()); gp.fillStyle(0xffffff, 0.85).fillRoundedRect(bx + bw * now, by, Math.max(6, bw * (after - now)), 14, 7); this.tweens.add({ targets: gp, alpha: 0.25, duration: 700, yoyo: true, repeat: -1 }); }
-        add(hd(this, cx, by + 7, `Niv. ${level(o.id)} · ${frags(o.id)} / ${nc.frags}`, 11));
-      } else add(hd(this, cx, by + 7, 'Niveau max', 13, '#ffe27a'));
-      if (done) { const c = chip(this, cx, y + ch - 36, '✓ ACHETÉ', PAL.grey, 16, cw - 40); add(c.g); add(c.t); }
-      else add(gbtnIco(this, cx, y + ch - 36, cw - 24, 48, bz(o.price), PAL.green, () => {
-        if (buyFragOffer(o)) { sfx.play('coin'); this.toast(`+${o.n} Bzzlood ${champName(o.id)}`); this.render(); }
-        else { this.need = o.price; this.tab = 'gems'; this.render(); }
-      }, 20).c);
+        gbar(pg, bx, by, bw, 16, frags(id) / nc.frags, 0xe8283c);
+        const pend = grp.filter(o => !offerBought(o)), best = pend.length ? Math.max(...pend.map(o => o.n)) : 0;
+        const now = Math.min(1, frags(id) / nc.frags), after = Math.min(1, (frags(id) + best) / nc.frags);
+        if (after > now) { const gp = add(this.add.graphics()); gp.fillStyle(0xffffff, 0.85).fillRoundedRect(bx + bw * now, by, Math.max(6, bw * (after - now)), 16, 8); this.tweens.add({ targets: gp, alpha: 0.25, duration: 700, yoyo: true, repeat: -1 }); }
+        add(hd(this, scx, by + 8, `Niv. ${level(id)} · ${frags(id)} / ${nc.frags}`, 12));
+      } else add(hd(this, scx, by + 8, 'Niveau max', 13, '#ffe27a'));
+      if (!multi) {
+        const o = grp[0];
+        add(hd(this, scx, sy + 96 + 36 * f, `+${o.n}`, 36, '#ff5d73'));
+        add(text(this, scx, sy + 96 + 60 * f, 'Bzzlood', 13, '#ff9fab'));
+        if (offerBought(o)) { const c = chip(this, scx, y + ch - 36, '✓ ACHETÉ', PAL.grey, 16, cw - 40); add(c.g); add(c.t); }
+        else add(gbtnIco(this, scx, y + ch - 36, cw - 24, 48, bz(o.price), PAL.green, () => buyO(o), 20).c);
+      } else {
+        // Packs empilés à droite, du plus petit au plus gros
+        const rx = x + sw + 6, rw = x + cw - 14 - rx, n = grp.length, rg = 12, rh = Math.min(104, (ch - 36 - rg * (n - 1)) / n);
+        const ry0 = y + (ch - (n * rh + rg * (n - 1))) / 2 + 4, bestI = grp.reduce((bi, o, k) => o.n / o.price > grp[bi].n / grp[bi].price ? k : bi, 0);
+        grp.forEach((o, k) => {
+          const ry = ry0 + k * (rh + rg), done = offerBought(o), hl = k === bestI && n > 1;
+          well(g, rx, ry, rw, rh, 16, hl ? 0x3a2f8a : 0x2a2270);
+          if (hl) { g.lineStyle(3, 0xffcc33).strokeRoundedRect(rx, ry, rw, rh, 16); const c = chip(this, rx + rw - 64, ry, 'MEILLEURE AFFAIRE', PAL.yellow, 10); add(c.g); add(c.t); }
+          const ic = add(fit(this.add.image(rx + 34, ry + rh / 2, 'drop'), 22 + k * 7)); void ic;
+          add(hd(this, rx + 66, ry + rh / 2 - 9, `+${o.n}`, 28, '#ff5d73').setOrigin(0, 0.5));
+          add(text(this, rx + 68, ry + rh / 2 + 18, 'Bzzlood', 12, '#ff9fab').setOrigin(0, 0.5));
+          const bW = Math.min(170, rw * 0.44), bX = rx + rw - bW / 2 - 12;
+          if (done) { const c = chip(this, bX, ry + rh / 2, '✓ ACHETÉ', PAL.grey, 14, bW); add(c.g); add(c.t); }
+          else add(gbtnIco(this, bX, ry + rh / 2, bW, 46, bz(o.price), PAL.green, () => buyO(o), 19).c);
+        });
+      }
       this.pop(this.body!.list.slice(first), i);
+      x += cw + gap;
     });
     // Chances des coffres (obligatoire en boutique : on affiche les vraies probabilités)
     const ox = A.x + A.w - oddsW, oy = A.y + 30, g = add(this.add.graphics());

@@ -107,9 +107,13 @@ const dayNum = () => Math.floor((Date.now() + 3600e3) / 86400e3);
 export function fragOffers(): FragOffer[] {
   const pool = ownedChamps(), d = dayNum();
   if (!pool.length) return [];
-  const pick = (k: number) => pool[(d * 7 + k * 13) % pool.length];
+  // Un champion différent par offre quand c'est possible (le champion équipé d'abord).
+  const eq = pool.includes(equipped('skin')) ? equipped('skin') : pool[0];
+  const rest = pool.filter(id => id !== eq), r0 = rest.length ? (d * 7) % rest.length : 0;
+  const order = [eq, ...rest.slice(r0), ...rest.slice(0, r0)];
+  const pick = (k: number) => order[k % order.length];
   return [
-    { id: equipped('skin'), n: 10, price: 200, key: `fo${d}a` },
+    { id: pick(0), n: 10, price: 200, key: `fo${d}a` },
     { id: pick(1), n: 40, price: 700, key: `fo${d}b` },
     { id: pick(2), n: 120, price: 1800, key: `fo${d}c` },
   ];
