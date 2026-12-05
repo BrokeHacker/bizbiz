@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { loseLife } from '../lives';
 import { resolveLevel, mulberry, type LvData } from '../data/levels';
 import { World } from '../game/world';
-import { Renderer, BTN, DASH, HOME, MUTE, BOOST_BTN, DENY } from '../game/render';
+import { Renderer, BTN, DASH, HOME, MUTE, BOOST_BTN, DENY, JOY } from '../game/render';
 import { use, count, LIVE, GEMS_PER_STAR, CONTINUE_PRICE, BRAWL_WIN, BRAWL_CAP, today, type BId } from '../boosters';
 import { sfx } from '../audio';
 import { music } from '../music';
@@ -62,14 +62,12 @@ export class GameScene extends Phaser.Scene {
     const brawl = !!this.world.brawl;
     if (brawl) {
       lockOrientation('landscape');
-      setBase(this.game, winLandscape());
       if (!winLandscape() && !portraitOK) {
         const w = this.world, me = w.mos[w.me] || w.m, teams: [string[], string[]] = [[], []];
         for (const o of w.mos) if (!o.gone) teams[o.team ? 1 : 0].push(o.name || 'Moustique');
         const pr = rotatePrompt('BZZRAWL! · ' + w.L.name.toUpperCase(), teams, me.name || 'Moustique');
         this.events.once('shutdown', pr.close);
       }
-      this.events.once('shutdown', () => { setBase(this.game, false); lockOrientation('portrait'); });
     }
     this.rend = new Renderer(this, this.world);
     // Le rendu a fixé les limites de l'écran : on replace le coffre là où le doigt peut l'atteindre.
@@ -88,7 +86,7 @@ export class GameScene extends Phaser.Scene {
     let touchSeen = touchDev;
     const isMouse = (p: Phaser.Input.Pointer) => !p.wasTouch && !(p.event as PointerEvent | undefined)?.pointerType?.match(/touch|pen/);
     // Zone de PIQUER, large : un pouce qui tape à côté du bouton pique quand même, et ne déplace JAMAIS le moustique.
-    const inBiteZone = (p: Phaser.Input.Pointer) => { const v = view(this), low = v.wide && this.world.brawl ? 210 : 290; return hit(p, BTN, 50) || (p.x > v.VW - 200 && p.y > v.VH - low); };
+    const inBiteZone = (p: Phaser.Input.Pointer) => { const v = view(this), low = v.wide ? 210 : 290; return hit(p, BTN, 50) || (p.x > v.VW - 200 && p.y > v.VH - low); };
     const inBoostZone = (p: Phaser.Input.Pointer) => BOOST_BTN.some(b => hit(p, b, 22));
     const inDash = (p: Phaser.Input.Pointer) => !!this.world.brawl && hit(p, DASH, 22);
     const overHud = (p: Phaser.Input.Pointer) => inDash(p) || inBiteZone(p) || hit(p, HOME, 10) || hit(p, MUTE, 10) || inBoostZone(p);
@@ -98,7 +96,12 @@ export class GameScene extends Phaser.Scene {
       if (count(id) <= 0) { DENY[id] = Date.now(); sfx.play('miss'); return; } // pas de boutique en plein niveau
       if (this.world.useBooster(id)) use(id);
     };
-    const release = (p?: Phaser.Input.Pointer) => { if (!p || this.steer === p.id) this.steer = null; };
+    const release = (p?: Phaser.Input.Pointer) => {
+      if (!p || this.steer === p.id) { this.steer = null; if (JOY.on) { JOY.on = false; const m = this.world.m; this.world.setTarget(m.x, m.y); } }
+    };
+    // Paysage tactile : joystick flottant, posé là où le pouce touche l'écran.
+    const joyMove = (p: Phaser.Input.Pointer) => { const dx = p.x - JOY.ox, dy = p.y - JOY.oy, d = Math.hypot(dx, dy), k = d > JOY.R ? JOY.R / d : 1; JOY.dx = dx * k; JOY.dy = dy * k; };
+    JOY.on = false;
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       const mouse = isMouse(p);
@@ -116,12 +119,15 @@ export class GameScene extends Phaser.Scene {
       if (!mouse) { const v = view(this); if (p.x < 14 || p.x > v.VW - 14) return; }
       // Souris (ordinateur) : le moustique suit déjà le curseur, donc n'importe quel clic pique.
       if (mouse) { if (!overHud(p)) aim(p); this.bite(); return; }
-      this.steer = p.id; aim(p);
+      this.steer = p.id;
+      if (view(this).wide) { JOY.on = true; JOY.ox = p.x; JOY.oy = p.y; JOY.dx = JOY.dy = 0; return; }
+      aim(p);
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       const mouse = isMouse(p);
       if (this.steer === p.id && !mouse) {
         if (!p.isDown) { this.steer = null; return; } // doigt levé sans « pointerup » (appel, notification…)
+        if (JOY.on) { joyMove(p); return; }
         aim(p); // le doigt qui pilote peut glisser partout, même sur PIQUER : sinon le coin bas-droit est inatteignable (coffres)
         return;
       }
@@ -141,7 +147,7 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => { const b = LIVE.find(l => l.key === e.key); if (b && BOOST_BTN.some(x => x.id === b.id)) boost(b.id); });
 
-    onResize(this, () => { if (brawl) setBase(this.game, winLandscape()); this.rend.layout(); });
+    onResize(this, () => this.rend.layout());
     this.events.once('shutdown', () => { sfx.buzz(0); this.rend.destroy(); });
   }
 
@@ -205,6 +211,7 @@ export class GameScene extends Phaser.Scene {
   update(_t: number, dms: number) {
     const w = this.world;
     if (!w.over) {
+      if (JOY.on) { const m = w.m, k = 170 / JOY.R; w.setTarget(m.x + JOY.dx * k, m.y + JOY.dy * k); }
       w.update(Math.min(0.033, dms / 1000));
       sfx.buzz(w.buzzVol, w.buzzFreq * buzzMul());
     }

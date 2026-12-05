@@ -25,6 +25,8 @@ export const BTN = { x: 512, y: 868, r: 62 };
 export const DASH = { x: 400, y: 900, r: 44 };
 export const HOME = { x: W - 82, y: 118, r: 22 };
 export const MUTE = { x: W - 34, y: 118, r: 22 };
+/** Joystick virtuel (paysage, tactile) : base où le pouce s'est posé, décalage du pouce. */
+export const JOY = { on: false, ox: 0, oy: 0, dx: 0, dy: 0, R: 70 };
 /** Boutons des bonus en partie (bas gauche). */
 /** Instant du dernier appui sur un bonus épuisé (le bouton tremble). */
 export const DENY: Record<string, number> = {};
@@ -53,6 +55,8 @@ export class Renderer {
   private lit: { m: Phaser.GameObjects.Image; a: Phaser.GameObjects.Image }[] | null = null;
   private addW!: (o: Phaser.GameObjects.GameObject) => void;
   private v!: View;
+  /** Étendue du décor en coordonnées de monde (en paysage, la pièce entière, que la caméra parcourt). */
+  private wv!: View; private camYs = 0; private camYInit = false;
   /** Plan à plusieurs pièces : la caméra suit le moustique (tactile) ou montre tout (souris). */
   private follow = false; private zoom = 1; private camX = 0; private camY = 0; private camInit = false;
   /** Bzzrawl! sur écran horizontal : HUD compact d'une seule ligne. */
@@ -124,6 +128,7 @@ export class Renderer {
     // Pièces fermées : sur grand écran, le moustique reste entre les murs.
     const closed = INDOOR.has(w.L.scene);
     this.bg?.destroy();
+    this.wv = v;
     if (w.plan) {
       const pl = w.plan;
       // Souris : vue d'ensemble si le plan tient à une taille lisible, sinon la caméra suit aussi.
@@ -134,11 +139,15 @@ export class Renderer {
       this.bg = bakeMap(this.scene, w, pl).setDepth(0); this.addW(this.bg);
     } else {
       this.scene.cameras.main.setZoom(1);
-      w.bounds = { x0: closed ? Math.max(v.x0, 4) : v.x0, y0: v.y0, x1: closed ? Math.min(v.x1, W - 4) : v.x1, y1: v.y1 };
-      this.bg = bakeBackground(this.scene, w, v).setDepth(0); this.addW(this.bg);
+      // Paysage : la pièce (600 × 960) est plus haute que l'écran ; on peint toute la hauteur et la caméra suit.
+      const wv = this.wv = v.wide ? { ...v, y0: Math.min(v.y0, -100), y1: Math.max(v.y1, H + 40) } : v;
+      if (wv !== v) { wv.VH = wv.y1 - wv.y0; wv.OY = -wv.y0; }
+      this.camYInit = false;
+      w.bounds = { x0: closed ? Math.max(v.x0, 4) : v.x0, y0: v.wide ? -90 : v.y0, x1: closed ? Math.min(v.x1, W - 4) : v.x1, y1: v.wide ? H + 20 : v.y1 };
+      this.bg = bakeBackground(this.scene, w, wv).setDepth(0); this.addW(this.bg);
     }
     // HUD : en haut, bords gauche/droit de l'écran ; bouton PIQUER en bas à droite
-    this.wide = v.wide && !!w.brawl;
+    this.wide = v.wide;
     if (this.wide) {
       // Paysage : pause à gauche, son à droite, dans la barre ; pouce droit = PIQUER + DARD.
       HOME.x = 34; HOME.y = 31; MUTE.x = v.VW - 34; MUTE.y = 31;
@@ -148,7 +157,7 @@ export class Renderer {
       BTN.x = v.VW - 88; BTN.y = v.VH - 92; DASH.x = v.VW - 222; DASH.y = v.VH - 64;
     }
     BOOST_BTN.length = 0;
-    if (!w.L.infinite && !w.L.epidemic && !w.brawl) LIVE.filter(b => isUnlocked(b.id)).forEach((b, i) => BOOST_BTN.push({ id: b.id, x: 52 + i * 80, y: v.VH - 62, r: 32 }));
+    if (!w.L.infinite && !w.L.epidemic && !w.brawl) LIVE.filter(b => isUnlocked(b.id)).forEach((b, i) => BOOST_BTN.push(this.wide ? { id: b.id, x: v.VW - 200 - i * 74, y: v.VH - 46, r: 30 } : { id: b.id, x: 52 + i * 80, y: v.VH - 62, r: 32 }));
   }
 
   /* ================= Frame ================= */
@@ -157,7 +166,13 @@ export class Renderer {
     const s = w.shake > 0.5 ? w.shake : 0, v = this.v;
     const sh = () => (s ? Math.round(rand(-s, s)) : 0);
     if (w.plan) this.moveCam(sh(), sh());
-    else cam.setScroll(-v.OX + sh(), -v.OY + sh());
+    else if (this.wide) {
+      // Paysage : la caméra suit le moustique en hauteur, sous la barre du HUD.
+      const wv = this.wv, top = this.hudTop, ty = clamp(w.m.y - top - (v.VH - top) / 2, wv.y0, wv.y1 - v.VH);
+      if (!this.camYInit) { this.camYInit = true; this.camYs = ty; }
+      this.camYs += (ty - this.camYs) * 0.15;
+      cam.setScroll(-v.OX + sh(), Math.round(this.camYs) + sh());
+    } else cam.setScroll(-v.OX + sh(), -v.OY + sh());
 
     for (const p of [this.floorImg, this.overImg, this.mosImg, this.throwImg, this.hudImg]) p.begin();
     for (const p of [this.overTxt, this.fxTxt, this.hudTxt]) p.begin();
@@ -185,7 +200,7 @@ export class Renderer {
       });
       this.drawDoors();
     } else {
-      const lm = this.lit?.[0], X0 = v.x0 - 40, Y0 = v.y0 - 40, X1 = v.x1 + 40, Y1 = v.y1 + 40;
+      const wv = this.wv, lm = this.lit?.[0], X0 = wv.x0 - 40, Y0 = wv.y0 - 40, X1 = wv.x1 + 40, Y1 = wv.y1 + 40;
       if (lm) {
         // La pièce prend sa carte de lumière ; ce qui dépasse (grand écran) garde le voile uniforme.
         lm.m.setAlpha(1 - lit); lm.a.setAlpha(1 - lit);
@@ -196,7 +211,7 @@ export class Renderer {
         if (X1 > W) g.fillRect(W, 0, X1 - W, H);
         if (panne) this.gDark.fillStyle(C.night, 0.25 * (1 - lit)).fillRect(X0, Y0, X1 - X0, Y1 - Y0);
       } else this.gDark.fillStyle(C.night, dark * (1 - lit)).fillRect(X0, Y0, X1 - X0, Y1 - Y0);
-      if (lit > 0) this.gDark.fillStyle(0xffe696, 0.12 * lit).fillRect(v.x0 - 40, v.y0 - 40, v.VW + 80, v.VH + 80);
+      if (lit > 0) this.gDark.fillStyle(0xffe696, 0.12 * lit).fillRect(X0, Y0, X1 - X0, Y1 - Y0);
     }
 
     for (const p of w.people) if (p.pose !== 'lying' && !p.out) this.drawStanding(p);
@@ -487,7 +502,7 @@ export class Renderer {
         O.line(x, y, x - gx * 60, y - gy * 60, 3, 0xe0f4ff, 0.35);
       }
     }
-    if (w.flashing > 0) { G.fillStyle(0xfff0d0, 0.5 * (w.flashing / 0.7)); G.fillRect(v.x0, v.y0, v.VW, v.VH); }
+    if (w.flashing > 0) { G.fillStyle(0xfff0d0, 0.5 * (w.flashing / 0.7)); { const wv = this.scene.cameras.main.worldView; G.fillRect(wv.x - 20, wv.y - 20, wv.width + 40, wv.height + 40); } }
     if (w.bumpWarn > 0 && Math.floor(w.t * 8) % 2) this.fxTxt.get('!', w.m.x, w.m.y - 40, 30, T.gold);
   }
 
@@ -751,6 +766,32 @@ export class Renderer {
     X.get(w.L.objText(w), cx, 84, 15, T.gold);
   }
 
+  /** HUD paysage des niveaux solo : une seule barre (vies + sang à gauche, heure au centre, score à droite). */
+  private hudWideSolo() {
+    const w = this.w, m = w.m, L = w.L, P = this.gHud, X = this.hudTxt, I = this.hudImg, VW = this.v.VW, cx = VW / 2;
+    P.rect(0, 0, VW, 62, 0x0c0a1c, 0.93); P.rect(0, 62, VW, 3, C.border);
+    for (let i = 0; i < Math.max(3, m.lives); i++) I.get(i < m.lives ? 'life' : 'life_off', 84 + i * 34, 19, 1);
+    I.get('drop', 76, 45, 0.7);
+    P.rect(88, 37, 136, 16, INK); P.rect(90, 39, 132, 12, 0x2a2244);
+    P.rect(90, 39, 132 * Math.min(1, m.blood / 100), 12, m.blood < 25 ? 0xff3355 : C.blood);
+    if (m.blood < 25 && Math.floor(w.t * 4) % 2) X.get("Pique quelqu'un !", 232, 45, 13, T.rose, { ox: 0 });
+    if (L.infinite) {
+      const sec = Math.floor(w.t), mm = Math.floor(sec / 60), ss = sec % 60;
+      I.get('infinity', cx - 40, 22, 0.8); X.get(mm + ':' + (ss < 10 ? '0' : '') + ss, cx + 14, 22, 26, T.gold);
+      X.get('Difficulté x' + w.nightFactor().toFixed(1), cx, 48, 12, T.dim);
+    } else {
+      const [h0, h1] = L.clock || [0, 6], mins = Math.floor(h0 * 60 + Math.min(1, w.t / w.dur) * (h1 - h0) * 60), hh = Math.floor(mins / 60) % 24, mm = mins % 60;
+      X.get((hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm, cx, 22, 28, T.gold);
+      X.get(L.name, cx, 48, 12, T.dim);
+    }
+    X.get(Math.floor(w.score).toLocaleString('fr-FR'), VW - 68, 22, 24, T.white, { ox: 1 });
+    if (w.combo > 1) X.get('COMBO x' + w.combo, VW - 68, 48, 14, '#ff8a5c', { ox: 1 });
+    // Objectif juste sous la barre, à gauche (le centre reste dégagé pour voir le moustique).
+    const ob = X.get(L.objText(w), 16, 84, 15, T.gold, { ox: 0 });
+    P.rrect(6, 72, ob.width + 20, m.germ ? 46 : 25, 8, 0x0c0a1c, 0.6);
+    if (m.germ) { I.get('germ_w', 24, 104, 0.45).setTint(dzColor(m.germ)); X.get('Germe : ' + dzName(m.germ), 38, 104, 14, dzCss(m.germ), { ox: 0 }); }
+  }
+
   /** Mini-carte des pièces (coin haut droit, collée au bouton son) : alliés toujours, ennemis seulement s'ils ne sont pas cachés. */
   private minimap(xr: number, y: number) {
     const w = this.w, pl = w.plan; if (!pl) return;
@@ -774,7 +815,7 @@ export class Renderer {
   /* ================= HUD ================= */
   private drawHUD() {
     const w = this.w, m = w.m, L = w.L, P = this.gHud, I = this.hudImg, X = this.hudTxt, VW = this.v.VW, cx = VW / 2;
-    if (this.wide) this.hudWide(); else {
+    if (this.wide) { if (w.brawl) this.hudWide(); else this.hudWideSolo(); } else {
       P.rect(0, 0, VW, 90, 0x0c0a1c, 0.94); P.rect(0, 90, VW, 3, C.border); P.rect(0, 93, VW, 48, 0x0c0a1c, 0.55);
       if (!w.brawl) for (let i = 0; i < Math.max(3, m.lives); i++) I.get(i < m.lives ? 'life' : 'life_off', 30 + i * 40, 27, 1);
       if (w.brawl) X.get('Sang porté', 16, 27, 15, T.dim, { ox: 0 });
@@ -818,9 +859,10 @@ export class Renderer {
     if (cc && cc.open > 0 && cc.items.length && w.t - cc.at > 3.6) {
       // Rappel permanent : butin en attente, gardé seulement si la mission est réussie.
       const txt = 'Coffre : ' + cc.items.map(i => i.label).join(' · ');
-      this.gHud.rrect(10, 148, this.v.VW - 20, 46, 10, 0x0c0a1c, 0.8);
-      this.hudTxt.get(txt, this.v.VW / 2, 162, 14, '#ffd166', { wrap: this.v.VW - 40 });
-      this.hudTxt.get('Réussis la mission pour le garder', this.v.VW / 2, 182, 12, '#c9c4bb');
+      const y = this.wide ? 120 : 148, bw = Math.min(this.v.VW - 20, 620), bx = (this.v.VW - bw) / 2;
+      this.gHud.rrect(bx, y, bw, 46, 10, 0x0c0a1c, 0.8);
+      this.hudTxt.get(txt, this.v.VW / 2, y + 14, 14, '#ffd166', { wrap: bw - 20 });
+      this.hudTxt.get('Réussis la mission pour le garder', this.v.VW / 2, y + 34, 12, '#c9c4bb');
     }
 
     // Bonus en partie : icône, stock (ou + pour en acheter), minuteur de l'effet en cours
@@ -838,6 +880,12 @@ export class Renderer {
       // Souris : pas de bouton à aller chercher (le moustique suivrait le curseur jusqu'en bas à droite).
       X.get(can ? 'CLIC pour piquer !' : 'Clic ou Espace pour piquer', VW - 16, this.v.VH - 24, can ? 18 : 15, can ? T.rose : T.dim, { ox: 1 });
       return;
+    }
+    if (this.wide) {
+      // Joystick : base discrète en bas à gauche au repos, sous le pouce quand il est posé.
+      const J = JOY, bx = J.on ? J.ox : 120, by = J.on ? J.oy : this.v.VH - 120;
+      P.circle(bx, by, J.R + 6, 0xffffff, J.on ? 0.14 : 0.07); P.ring(bx, by, J.R + 6, 3, 0xffffff, J.on ? 0.35 : 0.18);
+      P.circle(bx + (J.on ? J.dx : 0), by + (J.on ? J.dy : 0), 30, 0xf4f1ff, J.on ? 0.55 : 0.2);
     }
     if (w.brawl) {
       const cd = m.dashCd, ok = cd <= 0 && m.dead <= 0 && m.stun <= 0, D = DASH, tc = TEAM_COL[m.team];
