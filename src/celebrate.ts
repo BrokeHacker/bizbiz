@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { FONT } from './config';
 import { mosKey, equipped } from './cosmetics';
+import { liveAntennae } from './antenna';
 
 /**
  * Le moustique (skin équipé) joue sa célébration de victoire autour de (x, y).
@@ -9,6 +10,7 @@ import { mosKey, equipped } from './cosmetics';
 export function celebrate(scene: Phaser.Scene, x: number, y: number, scale = 4, kind = equipped('win'), skin = equipped('skin')) {
   const im = scene.add.image(x, y, mosKey('a', 2, skin)).setScale(0);
   scene.tweens.add({ targets: im, scale, duration: 320, ease: 'Back.out' });
+  liveAntennae(scene, im);
   const fx = scene.add.graphics();
   let f = 0, t = 0;
   const say = (s: string, c: string, size = 30) => {

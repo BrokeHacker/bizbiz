@@ -6,6 +6,7 @@ import { Painter } from '../pixel/painter';
 import { bz, text, starfield, fadeIn, button, panel, SECONDARY } from '../ui';
 import { field, type Field } from '../domInput';
 import { save, persist } from '../save';
+import { liveAntennae } from '../antenna';
 import { ITEMS, owned, mosKey, passTier } from '../cosmetics';
 import { CAMPAIGN, starsTotal } from '../data/campaign';
 import { DEX } from '../data/diseases';
@@ -43,7 +44,7 @@ export class ProfileScene extends Phaser.Scene {
     // Avatar (touche pour changer)
     const ay = 150, g = this.add.graphics(), p = new Painter(g);
     p.circle(W / 2, ay, 66, C.ink); p.circle(W / 2, ay, 60, C.gold); p.circle(W / 2, ay, 54, C.panel2);
-    const av = this.add.image(W / 2, ay, mosKey('a', 2, avatarOf())).setScale(2.6);
+    const av = this.add.image(W / 2, ay, mosKey('a', 2, avatarOf())).setScale(2.6); liveAntennae(this, av);
     let f = 0; this.time.addEvent({ delay: 90, loop: true, callback: () => av.setTexture(mosKey(++f % 2 ? 'b' : 'a', 2, avatarOf())) });
     const pen = this.add.graphics(); const pp = new Painter(pen); pp.circle(W / 2 + 46, ay + 44, 18, C.ink); pp.circle(W / 2 + 46, ay + 44, 15, C.gold);
     text(this, W / 2 + 46, ay + 44, '✎', 16, '#1a1530', { stroke: undefined, strokeThickness: 0 });

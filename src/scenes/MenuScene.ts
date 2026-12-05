@@ -12,6 +12,7 @@ import { text, starfield, fadeIn, logo, button, panel, SECONDARY } from '../ui';
 import { music } from '../music';
 import { wallet, openShop, hearts } from './ShopScene';
 import { wheelReady, today } from '../boosters';
+import { liveAntennae } from '../antenna';
 import { mosKey, claimable, TIERS, passTier, passState, XP_PER_TIER } from '../cosmetics';
 import { avatarOf, account } from '../net/account';
 
@@ -117,7 +118,7 @@ export class MenuScene extends Phaser.Scene {
     const gap = 26 + e * 0.08, ly = v.y0 + 112 + e * 0.06;
     // Logo compact, moustique qui volette à côté
     logo(this, W / 2 - 30, ly, 6);
-    const mos = this.add.image(W / 2 + 196, ly - 6, mosKey('a', 2)).setScale(2.6);
+    const mos = this.add.image(W / 2 + 196, ly - 6, mosKey('a', 2)).setScale(2.6); liveAntennae(this, mos);
     this.tweens.add({ targets: mos, y: ly - 18, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     let f = 0;
     this.time.addEvent({ delay: 70, loop: true, callback: () => { f++; mos.setTexture(mosKey(f % 2 ? 'b' : 'a', 2)); } });
@@ -172,7 +173,7 @@ export class MenuScene extends Phaser.Scene {
     shop.add(text(this, sw / 2, 78, 'Boutique', 18, T.white));
     const style = this.tile(215, sy, sw, sh, C.border, C.panel, () => openShop(this, 'style'));
     // Moustique équipé, en petit (même taille que les autres icônes), qui bat des ailes.
-    const sm = this.add.image(sw / 2 - 4, 36, mosKey('a', 2)).setScale(1.35); style.add(sm);
+    const sm = this.add.image(sw / 2 - 4, 36, mosKey('a', 2)).setScale(1.35); style.add(sm); liveAntennae(this, sm);
     let sf = 0; this.time.addEvent({ delay: 90, loop: true, callback: () => { sf++; sm.setTexture(mosKey(sf % 2 ? 'b' : 'a', 2)); } });
     style.add(text(this, sw / 2, 78, 'Style', 18, T.white));
     const ready = wheelReady();

@@ -10,6 +10,7 @@ import { sfx } from '../audio';
 import { Painter } from '../pixel/painter';
 import { bz, text, panel, button, SECONDARY } from '../ui';
 import { lives, nextIn, fmt, addLife, watchAd, MAX_LIVES, REFILL_PRICE } from '../lives';
+import { liveAntennae } from '../antenna';
 import { mosKey, SEASON, passState, starsHave, NEED, ITEMS, RARITY, locked, checkQuests, owned, equipped, equip, buy, item, dailyOffers, buyOffer, msToMidnight, type Item, type Kind, type Offer } from '../cosmetics';
 import { preview } from '../stylePreview';
 import { BOOSTERS, PACKS, WHEEL, CONTINUE_PRICE, purchase, buyBooster, bundlePrice, isUnlocked, count, spend, give, today, wheelReady, pickWheel, type BId, type Pack } from '../boosters';
@@ -235,7 +236,7 @@ export class ShopScene extends Phaser.Scene {
     let t0 = this.time.now, f = 0, lastFx = -9, stop: () => void = () => {};
     const flier = it.kind === 'skin' || it.kind === 'trail' || it.kind === 'crack';
     const skinId = it.kind === 'skin' ? it.id : equipped('skin');
-    const mos = flier ? this.add.image(cx, cy, mosKey('a', 2, skinId)).setScale(it.kind === 'skin' ? 2.6 : 2.2) : null; if (mos) stage.add(mos);
+    const mos = flier ? this.add.image(cx, cy, mosKey('a', 2, skinId)).setScale(it.kind === 'skin' ? 2.6 : 2.2) : null; if (mos) { stage.add(mos); liveAntennae(this, mos); }
     // Zoom autour du centre du cadre : les effets (pensés à l'échelle du jeu) deviennent bien lisibles.
     const z = it.kind === 'skin' ? 1.6 : it.kind === 'trail' ? 1.7 : 1; stage.setScale(z).setPosition(cx * (1 - z), cy * (1 - z));
     let cel: { stop: () => void } | null = null;

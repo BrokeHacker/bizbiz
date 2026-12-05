@@ -7,6 +7,7 @@ import { bz, text, starfield, fadeIn, logo, button, panel } from '../ui';
 import { field, type Field } from '../domInput';
 import { save, persist } from '../save';
 import { mosKey } from '../cosmetics';
+import { liveAntennae } from '../antenna';
 import { account, signIn, signUp, oauth, resetPassword, playAsGuest, useCloud, keepLocal, summary, pushNow, NetError } from '../net/account';
 
 type Mode = 'login' | 'signup';
@@ -37,7 +38,7 @@ export class AuthScene extends Phaser.Scene {
     fadeIn(this); starfield(this);
     const v = view(this), signup = this.mode === 'signup';
 
-    const mos = this.add.image(W / 2, 96, mosKey('a', 2)).setScale(3);
+    const mos = this.add.image(W / 2, 96, mosKey('a', 2)).setScale(3); liveAntennae(this, mos);
     this.tweens.add({ targets: mos, y: 84, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     logo(this, W / 2, 172, 7);
     text(this, W / 2, 228, signup ? 'Crée ton compte' : 'Connecte-toi', 30, T.gold);

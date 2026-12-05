@@ -1,5 +1,6 @@
 import { CosFx } from './cosfx';
 import { mosKey, equipped, antennaColors } from '../cosmetics';
+import { AntennaSim } from '../antenna';
 import { drawChest, TIERS_INFO, TIER_ORDER, type Tier } from '../chestArt';
 import Phaser from 'phaser';
 import { dzColor, dzName, dzCss } from '../data/diseases';
@@ -531,45 +532,15 @@ export class Renderer {
     if (w.mos.length > 1) w.mos.forEach((o, i) => { if (i !== w.me && !o.gone && !w.hiddenFor(o, me)) this.drawOne(o, true, ghost(o)); });
     this.drawOne(me, false, ghost(me));
   }
-  /** État physique des antennes (bout de chaque antenne, en coordonnées monde) par moustique. */
-  private ant = new WeakMap<object, { t: number; p: { x: number; y: number; vx: number; vy: number }[] }>();
-
-  /**
-   * Antennes souples : chaque bout est un ressort amorti qui suit sa position de repos.
-   * Elles traînent quand le moustique accélère ou tourne, rebondissent, et frémissent au repos.
-   */
+  /** Antennes physiques (ressort amorti) par moustique — voir antenna.ts. */
+  private ant = new WeakMap<object, AntennaSim>();
   private antennae(m: World['m'], skin: string, qa: number, alpha: number) {
-    const { c, tip } = antennaColors(skin), cs = Math.cos(qa), sn = Math.sin(qa), t = this.w.t;
-    const X = Math.round(m.x), Y = Math.round(m.y);
-    const rot = (dx: number, dy: number) => ({ x: X + dx * cs - dy * sn, y: Y + dx * sn + dy * cs });
-    let st = this.ant.get(m);
-    if (!st) { st = { t, p: [] }; this.ant.set(m, st); }
-    const dt = Math.min(0.05, Math.max(0, t - st.t)); st.t = t;
-    const sp = Math.hypot(m.vx, m.vy);
-    for (let i = 0; i < 2; i++) {
-      const sy = i ? 1 : -1;
-      // Repos : racine sur le front, bout relevé ; en vol rapide, elles se couchent un peu vers l'arrière.
-      const fold = Math.min(1, sp / 900);
-      const wob = Math.sin(t * 7.3 + i * 2.1) * 0.6 + Math.sin(t * 13.1 + i) * 0.3;
-      const root = rot(10.5, -0.5 + sy * 2);
-      const rest = rot(15.5 - fold * 3.5, -0.5 + sy * (7 - fold * 2.5) + wob);
-      let p = st.p[i];
-      if (!p || Math.hypot(p.x - rest.x, p.y - rest.y) > 40) p = st.p[i] = { x: rest.x, y: rest.y, vx: 0, vy: 0 };
-      // Ressort amorti (sous-pas pour rester stable même à 20 i/s).
-      const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n;
-      for (let k = 0; k < n; k++) {
-        p.vx += ((rest.x - p.x) * 420 - p.vx * 14) * h; p.vy += ((rest.y - p.y) * 420 - p.vy * 14) * h;
-        p.x += p.vx * h; p.y += p.vy * h;
-      }
-      // Longueur à peu près constante depuis la racine (une antenne ne s'étire pas).
-      const L = Math.hypot(rest.x - root.x, rest.y - root.y), dx = p.x - root.x, dy = p.y - root.y, d = Math.hypot(dx, dy) || 1;
-      const k2 = clamp(d, L * 0.85, L * 1.08) / d;
-      p.x = root.x + dx * k2; p.y = root.y + dy * k2;
-      // Courbe en deux segments : le milieu reste plus proche de la pose de repos → l'antenne fouette.
-      const mx = root.x + (rest.x - root.x) * 0.3 + (p.x - root.x) * 0.25, my = root.y + (rest.y - root.y) * 0.3 + (p.y - root.y) * 0.25;
-      this.gMos.line(root.x, root.y, mx, my, 1.5, c, alpha);
-      this.gMos.line(mx, my, p.x, p.y, 1.3, c, alpha);
-      if (tip !== undefined) this.gMos.circle(p.x, p.y, 1.4, tip, alpha);
+    const { c, tip } = antennaColors(skin);
+    let sim = this.ant.get(m); if (!sim) this.ant.set(m, sim = new AntennaSim());
+    for (const g of sim.step(this.w.t, Math.round(m.x), Math.round(m.y), qa, 1, 1, Math.hypot(m.vx, m.vy))) {
+      this.gMos.line(g.rx, g.ry, g.mx, g.my, 1.5, c, alpha);
+      this.gMos.line(g.mx, g.my, g.tx, g.ty, 1.3, c, alpha);
+      if (tip !== undefined) this.gMos.circle(g.tx, g.ty, 1.4, tip, alpha);
     }
   }
 

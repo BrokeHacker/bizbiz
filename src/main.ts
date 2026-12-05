@@ -10,7 +10,7 @@ import '@fontsource/nunito/800.css';
 import '@fontsource/nunito/900.css';
 import { W, H } from './config';
 import { makeTextures } from './pixel/sprites';
-import { makeSkinTextures } from './cosmetics';
+import { makeSkinTextures, item } from './cosmetics';
 import { PassScene } from './scenes/PassScene';
 import { makeBoosterTextures } from './boosters';
 import { ShopScene, ContinueScene, PauseScene, WheelScene, LivesScene } from './scenes/ShopScene';
@@ -55,7 +55,7 @@ async function start() {
   // Portrait partout, sauf pendant un match Bzzrawl! (voir orient.ts).
   enableHiRes(game);
   lockOrientation('portrait');
-  (window as any).__game = game; (window as any).__save = save; // pratique pour déboguer depuis la console
+  (window as any).__game = game; (window as any).__save = save; (window as any).__item = item; // pratique pour déboguer depuis la console
 }
 
 start();
