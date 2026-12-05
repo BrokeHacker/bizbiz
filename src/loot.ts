@@ -1,4 +1,5 @@
 import { save, persist } from './save';
+import { bz } from './ui';
 import { give, isUnlocked, BOOSTERS, type BId } from './boosters';
 import { addLife } from './lives';
 import { ITEMS, owned, grant, passState, passTier, NEED, starsHave, type Item, type Rarity } from './cosmetics';
@@ -29,12 +30,12 @@ export const hasChest = (L: Level) => !!L.ch && !save.chests?.[L.id];
 /** Tirage du contenu. */
 export function rollLoot(t: Tier): Loot[] {
   const out: Loot[] = [];
-  const G: Record<Tier, [number, number]> = { bois: [20, 40], argent: [60, 100], or: [150, 250], magique: [400, 600] };
+  const G: Record<Tier, [number, number]> = { bois: [200, 400], argent: [600, 1000], or: [1500, 2500], magique: [4000, 6000] };
   out.push({ k: 'gems', n: ri(...G[t]) });
   const boosts = BOOSTERS.filter(b => isUnlocked(b.id));
   const nb = { bois: Math.random() < 0.5 ? 1 : 0, argent: ri(1, 2), or: 2, magique: 3 }[t];
   for (let i = 0; i < nb; i++) {
-    if (!boosts.length) { (out[0] as { n: number }).n += 20; continue; }
+    if (!boosts.length) { (out[0] as { n: number }).n += 200; continue; }
     const b = boosts[ri(0, boosts.length - 1)], prev = out.find(o => o.k === 'boost' && o.id === b.id) as { n: number } | undefined;
     if (prev) prev.n++; else out.push({ k: 'boost', id: b.id, n: 1 });
   }
@@ -65,4 +66,4 @@ export function applyLoot(levelId: string, loot: Loot[]) {
   return passTier() > before;
 }
 
-export const lootLabel = (l: Loot) => l.k === 'gems' ? `+${l.n} Bzz` : l.k === 'boost' ? `+${l.n} ${BOOSTERS.find(b => b.id === l.id)!.name}` : l.k === 'xp' ? `+${l.n} XP Pass` : l.k === 'life' ? `+${l.n} vie (cœur)` : l.item.name;
+export const lootLabel = (l: Loot) => l.k === 'gems' ? `+${bz(l.n)} Bzz` : l.k === 'boost' ? `+${l.n} ${BOOSTERS.find(b => b.id === l.id)!.name}` : l.k === 'xp' ? `+${l.n} XP Pass` : l.k === 'life' ? `+${l.n} vie (cœur)` : l.item.name;

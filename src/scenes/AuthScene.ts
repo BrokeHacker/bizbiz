@@ -3,7 +3,7 @@ import { W, C, T } from '../config';
 import { centerCam, view } from '../view';
 import { sfx } from '../audio';
 import { Painter } from '../pixel/painter';
-import { text, starfield, fadeIn, logo, button, panel } from '../ui';
+import { bz, text, starfield, fadeIn, logo, button, panel } from '../ui';
 import { field, type Field } from '../domInput';
 import { save, persist } from '../save';
 import { mosKey } from '../cosmetics';
@@ -138,7 +138,7 @@ export class AuthScene extends Phaser.Scene {
     const card = (y: number, title: string, s: { stars: number; done: number; gems: number; at: number }, pick: () => void) => {
       c.add(panel(this, 80, y, W - 160, 112, C.panel2));
       c.add(text(this, 104, y + 26, title, 20, T.white, { align: 'left' }).setOrigin(0, 0.5));
-      c.add(text(this, 104, y + 60, `${s.done} mission${s.done > 1 ? 's' : ''} · ${s.stars} ★ · ${s.gems} Bzz`, 16, T.gold, { align: 'left' }).setOrigin(0, 0.5));
+      c.add(text(this, 104, y + 60, `${s.done} mission${s.done > 1 ? 's' : ''} · ${s.stars} ★ · ${bz(s.gems)} Bzz`, 16, T.gold, { align: 'left' }).setOrigin(0, 0.5));
       c.add(text(this, 104, y + 88, s.at ? `Modifiée le ${new Date(s.at).toLocaleDateString('fr-FR')}` : '', 13, T.dim, { align: 'left' }).setOrigin(0, 0.5));
       c.add(button(this, W - 150, y + 56, 'Garder', pick, { w: 120, h: 46, size: 17 }));
     };

@@ -5,6 +5,9 @@ import { sfx } from './audio';
 import { noLig } from './util';
 import { view } from './view';
 
+/** Montant lisible : 12500 → « 12 500 ». */
+export const bz = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
 export function text(scene: Phaser.Scene, x: number, y: number, s: string, size = 18, color = T.white, opts: Partial<Phaser.Types.GameObjects.Text.TextStyle> = {}) {
   // Grands titres en police pixel ; petits textes dans une police ronde lisible.
   const small = size <= 22 && !opts.fontFamily;

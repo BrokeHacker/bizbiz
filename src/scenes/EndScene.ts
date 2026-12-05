@@ -17,7 +17,7 @@ import { preview } from '../stylePreview';
 import { sfx } from '../audio';
 import { view } from '../view';
 import { passTier, passState, XP_PER_TIER, TIERS } from '../cosmetics';
-import { text, panel, button, starfield, fadeIn, keys, divider, SECONDARY } from '../ui';
+import { bz, text, panel, button, starfield, fadeIn, keys, divider, SECONDARY } from '../ui';
 
 interface EndData extends LvData { infected: number; mutations: number; strain: string; result: string; score: number; gemsWon?: number; lifeLost?: boolean; record: boolean; stars: boolean[]; t: number; cracks: number; bites: number; livesLost: number; passXP?: number; passUp?: boolean; unlockedNow?: string[]; chest?: { tier: string; loot: Loot[] } | null; chestLost?: boolean; net?: boolean; bs?: number[]; team?: number }
 
@@ -124,10 +124,10 @@ export class EndScene extends Phaser.Scene {
       });
     }
     if (d.gemsWon) {
-      const gw = text(this, W / 2 + 14 - (d.lifeLost ? 120 : 0), 548, `+${d.gemsWon} Bzz`, 26, T.gold, { fontFamily: NUM }); this.add.image(gw.x - gw.width / 2 - 6 - 14, 548, 'globule').setScale(1.2);
+      const gw = text(this, W / 2 + 14 - (d.lifeLost ? 120 : 0), 548, `+${bz(d.gemsWon)} Bzz`, 26, T.gold, { fontFamily: NUM }); this.add.image(gw.x - gw.width / 2 - 6 - 14, 548, 'globule').setScale(1.2);
       // Compteur qui défile : le gain se « remplit » sous les yeux du joueur.
       const n = d.gemsWon, cnt = { v: 0 }; gw.setText('+0 Bzz');
-      this.tweens.add({ targets: cnt, v: n, duration: Math.min(1400, 500 + n * 6), delay: 500, ease: 'Cubic.out', onUpdate: () => gw.setText(`+${Math.round(cnt.v)} Bzz`),
+      this.tweens.add({ targets: cnt, v: n, duration: Math.min(1400, 500 + n * 0.6), delay: 500, ease: 'Cubic.out', onUpdate: () => gw.setText(`+${bz(cnt.v)} Bzz`),
         onComplete: () => this.tweens.add({ targets: gw, scale: 1.18, duration: 200, yoyo: true, ease: 'Back.out' }) });
     }
     if (d.lifeLost) {

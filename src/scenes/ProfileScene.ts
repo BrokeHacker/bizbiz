@@ -3,7 +3,7 @@ import { W, C, T, NUM } from '../config';
 import { centerCam, view } from '../view';
 import { sfx } from '../audio';
 import { Painter } from '../pixel/painter';
-import { text, starfield, fadeIn, button, panel, SECONDARY } from '../ui';
+import { bz, text, starfield, fadeIn, button, panel, SECONDARY } from '../ui';
 import { field, type Field } from '../domInput';
 import { save, persist } from '../save';
 import { ITEMS, owned, mosKey, passTier } from '../cosmetics';
@@ -93,7 +93,7 @@ export class ProfileScene extends Phaser.Scene {
       ['Record Infini', save.best.toLocaleString('fr-FR'), T.gold], ['Victoires', `${st.wins}`, T.green],
       ['Dormeurs craqués', `${st.cracks}`, T.pink], ['Coffres ouverts', `${st.chests || 0}`, T.lamp],
       ['Maladex', `${DEX.filter(d => save.dex[d.id]).length}/${DEX.length}`, T.green], ['Cosmétiques', `${cos}/${cosAll}`, T.sky],
-      ['Palier Bzz Pass', `${passTier()}`, T.gold], ['Bzz', `${save.gems}`, T.sky],
+      ['Palier Bzz Pass', `${passTier()}`, T.gold], ['Bzz', bz(save.gems), T.sky],
     ];
     const cw = 250, ch = 72, gap = 14;
     cells.forEach(([label, val, col], i) => {

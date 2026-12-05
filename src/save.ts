@@ -20,7 +20,7 @@ export interface SaveData {
   received: Strain | null;
   /** Monnaie premium (Bzz) et stock de bonus. */
   gems: number;
-  /** Version de l'économie : 2 = échelle ×10 (déc. 2026). */
+  /** Version de l'économie : 3 = échelle ×100 par rapport à l'origine (déc. 2026). */
   eco?: number;
   /** Bzzrawl! : victoires récompensées aujourd'hui (plafond quotidien). */
   brawlDay?: { d: number; n: number };
@@ -50,12 +50,13 @@ export interface SaveData {
 const KEY = 'bizzbizz_save_v1';
 
 function base(): SaveData {
-  return { best: 0, stars: {}, done: {}, sbits: {}, muted: false, dex: {}, daily: { n: 0, best: 0, stars: 0, inf: 0 }, epiBest: 0, pseudo: '', received: null, gems: 200, eco: 2, inv: {}, gift: {}, bought: {}, wheel: 0, lives: 5, livesAt: Date.now() };
+  return { best: 0, stars: {}, done: {}, sbits: {}, muted: false, dex: {}, daily: { n: 0, best: 0, stars: 0, inf: 0 }, epiBest: 0, pseudo: '', received: null, gems: 2000, eco: 3, inv: {}, gift: {}, bought: {}, wheel: 0, lives: 5, livesAt: Date.now() };
 }
 
-/** Passage à l'économie ×10 : les soldes et prix d'avant sont multipliés par 10, une seule fois. */
+/** Changement d'échelle de l'économie : on multiplie l'ancien solde une seule fois (×100 depuis v1, ×10 depuis v2). */
 function migrate(d: SaveData): SaveData {
-  if ((d.eco || 1) < 2) { d.gems = Math.round((d.gems || 0) * 10); d.eco = 2; }
+  const e = d.eco || 1;
+  if (e < 3) { d.gems = Math.round((d.gems || 0) * (e < 2 ? 100 : 10)); d.eco = 3; }
   return d;
 }
 

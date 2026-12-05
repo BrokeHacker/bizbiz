@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { bz } from './ui';
 import { PX } from './config';
 import { save, persist } from './save';
 import { mosqBase, MOSQ_UP, MOSQ_DOWN, BLOOD, type Pal } from './pixel/sprites';
@@ -94,7 +95,7 @@ export const ITEMS: Item[] = [
   it('chest', 'cadeau', 'Paquet cadeau', 'pass', 0, 'Ruban doré et gros nœud. Bzz Pass saison 1.'),
 ];
 /** Grille de prix (Bzz) par rareté : les moustiques coûtent un peu plus cher que le reste. */
-const PRICE: Record<Rarity, [number, number]> = { base: [0, 0], commun: [250, 200], rare: [550, 450], epique: [1200, 1000], legendaire: [3000, 3000], pass: [0, 0] };
+const PRICE: Record<Rarity, [number, number]> = { base: [0, 0], commun: [2500, 2000], rare: [5500, 4500], epique: [12000, 10000], legendaire: [30000, 30000], pass: [0, 0] };
 for (const i of ITEMS) if (i.price > 0) i.price = PRICE[i.rarity][i.kind === 'skin' ? 0 : 1];
 // Défis : un objet légendaire par catégorie ne s'achète pas.
 const allStars = () => starsTotal(save.stars);
@@ -186,12 +187,12 @@ export type Reward = { gems: number } | { boost: BId; n: number } | { item: stri
 const g = (gems: number): Reward => ({ gems }), b = (boost: BId, n = 1): Reward => ({ boost, n }), c = (kind: Kind, item: string): Reward => ({ kind, item });
 /** [gratuit, premium] pour chaque palier (1 → 30). */
 export const TIERS: [Reward | null, Reward][] = [
-  [g(15), g(30)], [null, b('trompe', 2)], [b('berceuse'), g(30)], [null, b('panne', 2)], [g(25), c('trail', 'flocons')],
-  [null, g(50)], [b('vie'), b('turbo', 2)], [null, g(50)], [g(25), b('panse', 2)], [b('trompe'), c('crack', 'cadeaux')],
-  [null, g(60)], [g(25), b('berceuse', 2)], [null, g(60)], [b('panne'), b('vie', 2)], [g(40), c('skin', 'noel')],
-  [null, g(80)], [b('turbo'), b('trompe', 3)], [null, g(80)], [g(40), b('panne', 3)], [b('berceuse'), c('win', 'boule')],
-  [null, g(100)], [g(50), b('vie', 3)], [null, g(100)], [b('panse'), b('berceuse', 3)], [g(50), c('chest', 'cadeau')],
-  [null, b('turbo', 3)], [b('vie'), g(150)], [null, b('panse', 3)], [g(75), g(200)], [g(100), c('skin', 'renne')],
+  [g(150), g(300)], [null, b('trompe', 2)], [b('berceuse'), g(300)], [null, b('panne', 2)], [g(250), c('trail', 'flocons')],
+  [null, g(500)], [b('vie'), b('turbo', 2)], [null, g(500)], [g(250), b('panse', 2)], [b('trompe'), c('crack', 'cadeaux')],
+  [null, g(600)], [g(250), b('berceuse', 2)], [null, g(600)], [b('panne'), b('vie', 2)], [g(400), c('skin', 'noel')],
+  [null, g(800)], [b('turbo'), b('trompe', 3)], [null, g(800)], [g(400), b('panne', 3)], [b('berceuse'), c('win', 'boule')],
+  [null, g(1000)], [g(500), b('vie', 3)], [null, g(1000)], [b('panse'), b('berceuse', 3)], [g(500), c('chest', 'cadeau')],
+  [null, b('turbo', 3)], [b('vie'), g(1500)], [null, b('panse', 3)], [g(750), g(2000)], [g(1000), c('skin', 'renne')],
 ];
 export const passState = () => {
   const p = save.pass && save.pass.season === SEASON.id ? save.pass : { season: SEASON.id, xp: 0, premium: false, got: {} as Record<string, boolean> };
@@ -211,7 +212,7 @@ function gain(p: ReturnType<typeof passState>, before: number, xp: number) {
   p.xp += xp; persist();
   return { xp, up: passTier() > before };
 }
-export const rewardLabel = (r: Reward) => 'gems' in r ? `${r.gems} Bzz` : 'boost' in r ? `${r.n}×` : item(r.item, r.kind).name;
+export const rewardLabel = (r: Reward) => 'gems' in r ? `${bz(r.gems)} Bzz` : 'boost' in r ? `${r.n}×` : item(r.item, r.kind).name;
 export function claimable(i: number, prem: boolean) {
   const p = passState(), r = TIERS[i][prem ? 1 : 0];
   return !!r && i < passTier() && (!prem || p.premium) && !p.got[`${i}${prem ? 'p' : 'f'}`];
@@ -237,14 +238,14 @@ export function dailyOffers(): { offers: Offer[]; weekend: Offer | null } {
   const picks: Item[] = [], wanted: Kind[] = ['skin', 'trail', (['crack', 'win', 'chest'] as Kind[])[Math.floor(r() * 3)]];
   for (const k of wanted) { const c = pool.filter(i => i.kind === k && !picks.includes(i)); if (c.length) picks.push(c[Math.floor(r() * c.length)]); }
   const disc = [0.8, 0.85, 0.85];
-  const offers = picks.map((i, n) => ({ items: [i], full: i.price, price: Math.round(i.price * disc[n]), tag: n === 0 ? '−20 %' : '−15 %' }));
+  const offers = picks.map((i, n) => ({ items: [i], full: i.price, price: Math.round(i.price * disc[n] / 50) * 50, tag: n === 0 ? '−20 %' : '−15 %' }));
   const dow = new Date().getDay();
   let weekend: Offer | null = null;
   if (dow === 0 || dow === 6) {
     const sk = pool.filter(i => i.kind === 'skin' && i.rarity !== 'commun'), tr = pool.filter(i => i.kind === 'trail');
     if (sk.length && tr.length) {
       const a = sk[Math.floor(r() * sk.length)], bb = tr[Math.floor(r() * tr.length)], full = a.price + bb.price;
-      weekend = { items: [a, bb], full, price: Math.round(full * 0.7), tag: 'WEEK-END · −30 %' };
+      weekend = { items: [a, bb], full, price: Math.round(full * 0.7 / 50) * 50, tag: 'WEEK-END · −30 %' };
     }
   }
   return { offers, weekend };
