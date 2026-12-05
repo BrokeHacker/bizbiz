@@ -73,6 +73,60 @@ export function drawChest(g: Phaser.GameObjects.Graphics, x: number, y: number, 
       if (open > 0) glow();
       break;
     }
+    case 'frigo': {
+      R(-19, -16, 38, 32, INK); R(-17, -14, 34, 28, 0xe8f1f8); R(-17, -4, 34, 2, 0xb9c6d2); R(-17, 12, 34, 2, acc);
+      R(10, -11, 3, 5, 0x8a96a3); R(10, 0, 3, 8, 0x8a96a3);
+      R(-14, -12, 6, 4, 0xff5d73); R(-6, -11, 5, 4, 0x7dffa8); // magnets
+      if (open > 0) { glow(); R(-19 - 18 * open, -16, 6 + 12 * open, 32, INK); R(-17 - 18 * open, -14, 4 + 12 * open, 28, 0xd5e1ec); R(-15, -2, 30, 12, 0xbff4ff, 0.6 * open); }
+      break;
+    }
+    case 'ruche': {
+      E(0, 2, 22, 16, INK); E(0, 2, 20, 14, 0xf2b134);
+      for (const yy of [-6, 1, 8]) R(-18 + Math.abs(yy) * 0.3, yy, 36 - Math.abs(yy) * 0.6, 2, 0xc98516);
+      E(0, -12, 12, 6, INK); E(0, -12, 10, 4, 0xf8c75a); R(-22, 13, 44, 3, acc);
+      E(0, 8, 5, 4, INK);
+      const bee = (k: number) => { const bx = Math.cos(t * 3 + k) * 26, by = -8 + Math.sin(t * 5 + k) * 10; R(bx - 2, by - 2, 5, 4, 0x1b1b1b); R(bx - 1, by - 2, 2, 4, 0xffd23f); R(bx - 1, by - 4, 3, 2, 0xffffff, 0.8); };
+      bee(0); bee(2.5);
+      if (open > 0) { glow(); E(0, -12 - 16 * open, 12, 6, INK); E(0, -12 - 16 * open, 10, 4, 0xf8c75a); for (let i = 0; i < 3; i++) E(-8 + i * 8, -4 - open * (6 + i * 4), 3, 4, 0xffb300, open); }
+      break;
+    }
+    case 'ecrin': {
+      R(-20, -2, 40, 16, INK); R(-18, 0, 36, 12, 0x8a1c3c); R(-18, 0, 36, 2, 0xb02a50); R(-20, 12, 40, 3, acc);
+      if (open > 0) {
+        R(-20, -2 - 18 * open, 40, 6, INK); R(-18, -1 - 18 * open, 36, 4, 0x8a1c3c); glow();
+        E(0, -2, 15, 4, 0x5a0a20); E(0, -5, 7, 5, 0xfff6c8, open); E(0, -5, 4, 3, 0x9be7ff, open);
+      } else {
+        E(0, -4, 21, 10, INK); E(0, -4, 19, 8, 0xa82450); E(-6, -7, 8, 3, 0xd04a78, 0.7); R(-3, -4, 6, 6, INK); R(-2, -3, 4, 4, 0xffd166);
+      }
+      break;
+    }
+    case 'coffrefort': {
+      R(-21, -16, 42, 34, INK); R(-19, -14, 38, 30, 0x5d6573); R(-19, -14, 38, 3, 0x7d8696); R(-19, 13, 38, 3, acc);
+      R(-16, 18, 6, 3, INK); R(10, 18, 6, 3, INK);
+      if (open > 0) { R(-17, -11, 34, 24, 0x1a1530); glow(); const dw = 34 * (1 - open * 0.8); R(-17, -11, dw, 24, 0x7d8696); R(-17 + dw - 2, -11, 2, 24, INK); }
+      else {
+        R(-17, -11, 34, 24, 0x6b7484); E(2, 1, 9, 9, INK); E(2, 1, 7, 7, 0xc8d0dc);
+        for (let i = 0; i < 4; i++) { const an = t * 0.8 + i * Math.PI / 2; R(2 + Math.cos(an) * 5 - 1, 1 + Math.sin(an) * 5 - 1, 2, 2, INK); }
+        R(-14, -2, 3, 8, 0xc8d0dc);
+      }
+      break;
+    }
+    case 'oeuf': {
+      const wob = open > 0 ? 0 : Math.sin(t * 6) * (Math.sin(t * 1.3) > 0.6 ? 1.5 : 0);
+      const ex = wob;
+      if (open > 0) {
+        glow();
+        E(0, 6, 17, 12, INK); E(0, 6, 15, 10, 0x2e7d32); for (let i = -3; i <= 3; i++) R(i * 5 - 2, -3, 4, 4 + (i % 2 ? 2 : 0), INK);
+        E(0, -6 - 10 * open, 10, 8, 0x66bb6a, open); R(-6, -10 - 10 * open, 3, 3, 0xffeb3b, open); R(3, -10 - 10 * open, 3, 3, 0xffeb3b, open);
+        R(-24 - 6 * open, -10 - 14 * open, 12, 8, 0x2e7d32, open); R(14 + 6 * open, -12 - 14 * open, 12, 8, 0x2e7d32, open);
+      } else {
+        E(ex, 0, 18, 22, INK); E(ex, 0, 16, 20, 0x2e7d32); E(ex - 5, -8, 6, 8, 0x66bb6a, 0.8);
+        for (const [dx, dy] of [[6, -10], [-6, 6], [8, 8], [0, -2]]) E(ex + dx, dy, 3, 2.5, 0xd84315);
+        R(ex - 10, 2, 8, 2, INK); R(ex - 4, 2, 2, 5, INK); R(ex - 4, 6, 6, 2, INK);
+        R(-20, 18, 40, 3, acc);
+      }
+      break;
+    }
     default: { // coffre classique en bois
       if (open > 0) { const hh = 16 * open; R(-23, -6 - hh, 46, hh + 2, INK); R(-21, -4 - hh, 42, hh - 1, 0x5a3a1c); R(-17, -4 - hh, 4, hh - 1, acc); R(13, -4 - hh, 4, hh - 1, acc); }
       R(-23, -6, 46, 22, INK); R(-21, -4, 42, 18, 0x8a5a2b); R(-21, 3, 42, 1, 0x6b4220); R(-21, 9, 42, 1, 0x6b4220);

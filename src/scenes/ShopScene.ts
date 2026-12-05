@@ -77,12 +77,12 @@ function veil(scene: Phaser.Scene, a = 0.86) {
 export class ShopScene extends Phaser.Scene {
   constructor() { super('Shop'); }
   private tabsC?: Phaser.GameObjects.Container; private drawTabs = () => {}; private from = ''; private tab: ShopTab = 'gems'; private need = 0;
-  private kind: Kind = 'skin'; private sel: Item | null = null;
+  private kind: Kind = 'skin'; private sel: Item | null = null; private page = -1;
   private body: Phaser.GameObjects.Container | null = null;
   private bal!: Phaser.GameObjects.Text; private balIc!: Phaser.GameObjects.Image;
 
   create(d: { from: string; tab: ShopTab; need: number; kind?: Kind }) {
-    if (d.kind) this.kind = d.kind;
+    if (d.kind) this.kind = d.kind; this.page = -1;
     this.events.off('shopClosed');
     this.from = d.from; this.tab = d.tab; this.need = d.need || 0;
     centerCam(this); veil(this);
@@ -157,11 +157,19 @@ export class ShopScene extends Phaser.Scene {
   private renderStyle(add: <O extends Phaser.GameObjects.GameObject>(o: O) => O) {
     for (const i of checkQuests()) this.toast('Défi réussi : ' + i.name + ' !');
     const cats: [Kind, string][] = [['skin', 'Moustiques'], ['trail', 'Traînées'], ['crack', 'Craquages'], ['win', 'Victoires'], ['chest', 'Coffres']];
-    cats.forEach(([k, label], i) => add(button(this, W / 2 + (i - 2) * 94, 246, label, () => { this.kind = k; this.sel = null; this.render(); }, { w: 90, h: 36, size: 13, ...(this.kind === k ? { fill: C.gold } : SECONDARY) })));
+    cats.forEach(([k, label], i) => add(button(this, W / 2 + (i - 2) * 94, 246, label, () => { this.kind = k; this.sel = null; this.page = -1; this.render(); }, { w: 90, h: 36, size: 13, ...(this.kind === k ? { fill: C.gold } : SECONDARY) })));
     const list = ITEMS.filter(i => i.kind === this.kind), eq = equipped(this.kind);
     if (!this.sel || this.sel.kind !== this.kind) this.sel = list.find(i => i.id === eq) || list[0];
-    const cw = 146, ch = 112, x0 = W / 2 - cw - 8;
-    list.forEach((it, n) => {
+    const cw = 146, ch = 112, x0 = W / 2 - cw - 8, PER = 9, pages = Math.ceil(list.length / PER);
+    if (this.page < 0) this.page = Math.max(0, Math.floor(list.indexOf(this.sel!) / PER));
+    this.page = Math.min(this.page, pages - 1);
+    if (pages > 1) {
+      const py = 706, go = (d: number) => { this.page = (this.page + d + pages) % pages; sfx.play('click'); this.render(); };
+      add(button(this, W / 2 - 110, py, '‹', () => go(-1), { w: 56, h: 40, size: 22, ...SECONDARY }));
+      add(button(this, W / 2 + 110, py, '›', () => go(1), { w: 56, h: 40, size: 22, ...SECONDARY }));
+      add(text(this, W / 2, py, `${this.page + 1} / ${pages}`, 18, T.white, { fontFamily: NUM }));
+    }
+    list.slice(this.page * PER, this.page * PER + PER).forEach((it, n) => {
       const cx = x0 + (n % 3) * (cw + 8), cy = 336 + Math.floor(n / 3) * (ch + 8), R = RARITY[it.rarity], sel = this.sel === it, own = owned(it);
       const g = add(this.add.graphics()); const p = new Painter(g);
       p.rrect(cx - cw / 2 - 3, cy - ch / 2 - 3, cw + 6, ch + 6, 14, sel ? 0xffffff : R.color);

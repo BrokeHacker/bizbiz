@@ -58,6 +58,61 @@ export function celebrate(scene: Phaser.Scene, x: number, y: number, scale = 4, 
           if (Math.abs(ph - 1.8) < 0.017) say('PAF !', '#ffffff', 28);
           break;
         }
+        case 'dab': {
+          const pose = ph > 0.9 && ph < 2.4;
+          im.setPosition(x + (pose ? -10 : Math.sin(t * 3) * 10), y + (pose ? 4 : Math.sin(t * 6) * 6)).setRotation(pose ? -0.55 : 0).setFlipX(false);
+          if (pose) { fx.lineStyle(6, 0xbee6ff, 0.95).lineBetween(x - 20, y - 10, x + 40, y - 52).lineBetween(x - 20, y + 6, x - 64, y - 14); fx.lineStyle(3, 0xffe066, 0.9).lineBetween(x + 42, y - 54, x + 54, y - 64).lineBetween(x + 46, y - 46, x + 60, y - 50); }
+          if (Math.abs(ph - 0.92) < 0.017) say('DAB !', '#9be7ff', 34);
+          break;
+        }
+        case 'toupie': {
+          const sp = ph < 2.6 ? Math.min(1, ph) * 22 : Math.max(0, 22 - (ph - 2.6) * 18);
+          im.setPosition(x + (ph > 2.6 ? Math.sin(t * 5) * 6 * (4 - ph) : 0), y).setRotation(t * sp).setFlipX(false);
+          if (sp > 10) for (let i = 0; i < 3; i++) { const an = t * sp * 0.5 + i * 2.1; fx.fillStyle(0xbee6ff, 0.6).fillRect(x + Math.cos(an) * 56 - 3, y + Math.sin(an) * 18 + 30 - 3, 6, 6); }
+          if (Math.abs(ph - 2.9) < 0.017) say('Tournis…', '#b6f36a', 24);
+          break;
+        }
+        case 'moonwalk': {
+          const k = ph < 3 ? ph / 3 : 1 - (ph - 3);
+          im.setPosition(x + 70 - k * 140, y + Math.abs(Math.sin(t * 9)) * -4).setRotation(0).setFlipX(true);
+          for (let i = 1; i < 6; i++) fx.fillStyle(0xffffff, 0.12 - i * 0.02).fillRect(x + 70 - k * 140 + i * 14, y + 24, 10, 3);
+          if (Math.abs(ph - 1.5) < 0.017) say('Hee-hee !', '#ffffff', 26);
+          break;
+        }
+        case 'feux': {
+          im.setPosition(x, y + Math.sin(t * 2.5) * 6).setRotation(Math.sin(t * 2.5) * 0.1).setFlipX(false);
+          const C3 = [0xff5d73, 0xffe066, 0x4fc3f7];
+          for (let r = 0; r < 3; r++) {
+            const st = r * 0.7, k = ph - st; if (k < 0 || k > 2) continue;
+            const bx = x + (r - 1) * 110, by = y - 150 + (r % 2) * 30;
+            if (k < 0.6) { const q = k / 0.6; fx.fillStyle(0xfff6c8, 1).fillRect(bx - 2, y + 20 - (y + 20 - by) * q, 4, 10); }
+            else { const q = (k - 0.6) / 1.4; for (let i = 0; i < 14; i++) { const an = i / 14 * Math.PI * 2; fx.fillStyle(C3[r], 1 - q).fillCircle(bx + Math.cos(an) * 60 * q, by + Math.sin(an) * 60 * q + q * q * 30, 4); } }
+          }
+          break;
+        }
+        case 'couronne': {
+          im.setPosition(x, y + Math.sin(t * 2) * 4).setRotation(0).setFlipX(false);
+          const k = Math.min(1, ph / 1.1), cy = y - 220 + k * k * 180, bounce = ph > 1.1 && ph < 1.4 ? Math.sin((ph - 1.1) / 0.3 * Math.PI) * 10 : 0, cxx = x + 26;
+          const yy = cy - bounce;
+          fx.fillStyle(0x1a1530, 1).fillRect(cxx - 22, yy - 16, 44, 22);
+          fx.fillStyle(0xffd166, 1).fillRect(cxx - 19, yy - 4, 38, 8).fillTriangle(cxx - 19, yy - 4, cxx - 19, yy - 18, cxx - 8, yy - 4).fillTriangle(cxx - 8, yy - 4, cxx, yy - 20, cxx + 8, yy - 4).fillTriangle(cxx + 8, yy - 4, cxx + 19, yy - 18, cxx + 19, yy - 4);
+          fx.fillStyle(0xff5d73, 1).fillRect(cxx - 2, yy - 2, 4, 4); fx.fillStyle(0x4fc3f7, 1).fillRect(cxx - 13, yy - 2, 4, 4).fillRect(cxx + 9, yy - 2, 4, 4);
+          if (ph > 1.1) for (let i = 0; i < 4; i++) { const an = t * 2 + i * 1.57; fx.fillStyle(0xfff6c8, 0.8).fillRect(cxx + Math.cos(an) * 34 - 2, yy - 6 + Math.sin(an) * 10 - 2, 4, 4); }
+          if (Math.abs(ph - 1.15) < 0.017) say('LE ROI !', '#ffd166', 30);
+          break;
+        }
+        case 'trophee': {
+          const up = Math.min(1, Math.max(0, (ph - 0.3) / 0.5));
+          im.setPosition(x - 10, y + 10).setRotation(-0.2 * up).setFlipX(false);
+          const tx2 = x + 34, ty = y - 10 - up * 50;
+          fx.fillStyle(0x1a1530, 1).fillRect(tx2 - 18, ty - 24, 36, 30).fillRect(tx2 - 6, ty + 4, 12, 12).fillRect(tx2 - 14, ty + 14, 28, 8);
+          fx.fillStyle(0xffd166, 1).fillRect(tx2 - 15, ty - 21, 30, 22).fillRect(tx2 - 3, ty + 1, 6, 13).fillRect(tx2 - 11, ty + 15, 22, 5);
+          fx.lineStyle(4, 0xffd166, 1).strokeCircle(tx2 - 18, ty - 12, 7).strokeCircle(tx2 + 18, ty - 12, 7);
+          fx.fillStyle(0xfff6c8, 0.8).fillRect(tx2 - 10, ty - 18, 4, 14);
+          if (up >= 1) for (let i = 0; i < 18; i++) { const q = ((t * 0.5 + i / 18) % 1), cx2 = x - 120 + (i * 53) % 240; fx.fillStyle([0xff5d73, 0xffe066, 0x7dffa8, 0x4fc3f7][i % 4], 1 - q).fillRect(cx2 + Math.sin(t * 3 + i) * 8, y - 160 + q * 220, 6, 6 * Math.abs(Math.cos(t * 5 + i))); }
+          if (Math.abs(ph - 0.85) < 0.017) say('CHAMPION !', '#ffd166', 28);
+          break;
+        }
         default:
           im.setPosition(x + Math.sin(t * 1.6) * 40, y + Math.sin(t * 3.2) * 14).setRotation(Math.cos(t * 1.6) * 0.25).setFlipX(Math.cos(t * 1.6) < 0);
       }
