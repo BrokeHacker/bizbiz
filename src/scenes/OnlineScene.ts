@@ -42,8 +42,8 @@ export class OnlineScene extends Phaser.Scene {
     this.busy = false; this.body = null; this.sig = '';
     const v = view(this);
     this.LX = v.x0 + v.VW * 0.29; this.RX = v.x0 + v.VW * 0.75; this.R0 = v.x0 + v.VW * 0.52; this.RW = v.x1 - 18 - this.R0; this.Y0 = v.y0; this.Y1 = v.y1;
-    backBtn3(this, v.x0 + 44, v.y0 + 36, () => { current?.leave(); this.scene.start('Menu'); });
-    text(this, v.x0 + 80, v.y0 + 36, this.mode === 'brawl' ? 'BZZRAWL!' : 'CAMPAGNE CO-OP', 28, T.gold).setOrigin(0, 0.5);
+    backBtn3(this, v.x0 + 49, v.y0 + 34, () => { current?.leave(); this.scene.start('Menu'); });
+    text(this, v.x0 + 86, v.y0 + 34, this.mode === 'brawl' ? 'BZZRAWL!' : 'CAMPAGNE CO-OP', 26, T.gold).setOrigin(0, 0.5);
     if (account.demo) text(this, v.x1 - 16, v.y0 + 14, 'MODE DÉMO', 12, T.pink).setOrigin(1, 0.5);
     if (current && !current.closed) this.salon(current); else this.home();
   }

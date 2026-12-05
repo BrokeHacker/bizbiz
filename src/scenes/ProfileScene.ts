@@ -3,7 +3,18 @@ import { W, C, T, NUM } from '../config';
 import { centerCam, view } from '../view';
 import { sfx } from '../audio';
 import { Painter } from '../pixel/painter';
-import { bz, text, starfield, fadeIn, button, panel, SECONDARY } from '../ui';
+import { bz, text, fadeIn, SECONDARY } from '../ui';
+import { gbtn, card3, backBtn3, backdrop, PAL, type Pal } from '../ui3';
+
+/* Boutons et panneaux au style maison (ui3), avec la même signature que les anciens. */
+type BOpts = { w: number; h: number; size: number; fill?: number; shadow?: number; color?: string };
+function button(s: Phaser.Scene, x: number, y: number, label: string, go: () => void, o: BOpts) {
+  const pal: Pal = o.fill === 0xff5d73 ? PAL.red : o.fill === SECONDARY.fill ? PAL.purple : o.fill === 0x9be7ff ? PAL.blue : PAL.green;
+  return gbtn(s, x, y, o.w, o.h, label, pal, go, Math.round(o.size * 0.95)).c;
+}
+function panel(s: Phaser.Scene, x: number, y: number, w: number, h: number, _fill?: number, border?: number) {
+  const g = s.add.graphics(); card3(g, x, y, w, h - 6, border === C.gold ? PAL.yellow : PAL.blue, { face: 0x3d3399, r: 14 }); return g;
+}
 import { field, type Field } from '../domInput';
 import { save, persist } from '../save';
 import { liveAntennae } from '../antenna';
@@ -35,13 +46,14 @@ export class ProfileScene extends Phaser.Scene {
     // Pas de redémarrage au redimensionnement : le clavier du téléphone redimensionne la page.
     centerCam(this); this.scale.on('resize', this.recenter, this);
     this.events.once('shutdown', () => this.scale.off('resize', this.recenter, this));
-    fadeIn(this); starfield(this);
+    fadeIn(this);
     // Paysage : colonne de gauche = identité + onglets, à droite = contenu de l'onglet.
     const v = view(this), L = v.x0 + 18, R = v.x1 - 18, Y0 = v.y0, lw = 290, cx = L + lw / 2;
     this.X = L + lw + 24; this.RW = R - this.X; this.Y1 = v.y1;
 
-    button(this, L + 56, Y0 + 34, '‹ Menu', () => this.scene.start('Menu'), { w: 112, h: 42, size: 17, ...SECONDARY });
-    text(this, L + 190, Y0 + 34, 'PROFIL', 26, T.gold);
+    backdrop(this, v);
+    backBtn3(this, v.x0 + 49, Y0 + 34, () => this.scene.start('Menu'));
+    text(this, v.x0 + 86, Y0 + 34, 'PROFIL', 26, T.gold).setOrigin(0, 0.5);
     if (account.demo) text(this, R, Y0 + 14, 'MODE DÉMO', 12, T.pink).setOrigin(1, 0.5);
     panel(this, L, Y0 + 66, lw, v.VH - 84, C.panel);
 
@@ -60,12 +72,12 @@ export class ProfileScene extends Phaser.Scene {
     const me = account.me;
     if (me) text(this, cx, Y0 + 270, `Connecté avec ${PROVIDER[me.provider]}${me.provider === 'email' || !me.email.includes('privaterelay') ? ' · ' + me.email : ''}`, 13, T.green, { wordWrap: { width: lw - 24 } });
     else {
-      text(this, cx, Y0 + 268, 'Invité · progression sur ce téléphone uniquement', 13, T.rose, { wordWrap: { width: lw - 24 } });
-      button(this, cx, Y0 + 312, 'Créer un compte', () => this.scene.start('Auth', { next: 'Profile' }), { w: lw - 40, h: 44, size: 17, fill: 0x9be7ff, shadow: 0x4f8fb0 });
+      text(this, cx, Y0 + 266, 'Invité · progression sur ce téléphone', 13, T.rose, { wordWrap: { width: lw - 24 } });
+      button(this, cx, Y0 + 314, 'Créer un compte', () => this.scene.start('Auth', { next: 'Profile' }), { w: lw - 40, h: 44, size: 17, fill: 0x9be7ff, shadow: 0x4f8fb0 });
     }
 
     // Onglets (verticaux)
-    const ty = me ? Y0 + 318 : Y0 + 372;
+    const ty = me ? Y0 + 322 : Y0 + 382;
     const tabs: [Tab, string][] = [['stats', 'Stats'], ['amis', 'Amis'], ['top', 'Classement']];
     tabs.forEach(([id, label], i) => {
       const on = id === this.tab;

@@ -233,6 +233,12 @@ export function chip(s: Phaser.Scene, cx: number, cy: number, label: string, p: 
   return { g, t, w };
 }
 
+/** Marge entre le bord d'une fenêtre et sa croix (identique partout). */
+export const CLOSE_PAD = 14;
+/** Croix d'une fenêtre : toujours DANS le cadre, au coin haut-droit, à CLOSE_PAD du bord. */
+export function closeIn(s: Phaser.Scene, x0: number, y0: number, w: number, go: () => void) {
+  return closeBtn3(s, x0 + w - CLOSE_PAD - 23, y0 + CLOSE_PAD + 24, go);
+}
 /** Bouton « fermer » rouge avec une croix dessinée. */
 export function closeBtn3(s: Phaser.Scene, x: number, y: number, go: () => void) {
   const b = gbtn(s, x, y, 46, 42, '', PAL.red, go);

@@ -3,8 +3,9 @@ import { W, T, C, FONT } from '../config';
 import { centerCam, view } from '../view';
 import { sfx } from '../audio';
 import { Painter } from '../pixel/painter';
-import { text, panel, button, SECONDARY } from '../ui';
+import { text, button, SECONDARY } from '../ui';
 import { opt, setOpt, SENS_LABEL } from '../settings';
+import { card3, closeIn, PAL } from '../ui3';
 
 /** Données passées par le jeu (menu pause). Sans `game` : réglages ouverts depuis l'accueil. */
 interface GameMenu { name: string; obj: string; online: boolean; onResume: () => void; onRestart?: () => void; onQuit: () => void }
@@ -25,9 +26,9 @@ export class SettingsScene extends Phaser.Scene {
     const g = this.add.graphics(); new Painter(g).rect(v.x0, v.y0, v.VW, v.VH, 0x05040c, 0.84);
     this.add.zone(v.x0, v.y0, v.VW, v.VH).setOrigin(0).setInteractive();
 
-    const pw = Math.min(v.VW - 40, inGame ? 900 : 540), ph = Math.min(v.VH - 40, 520);
+    const pw = Math.min(v.VW - 40, inGame ? 900 : 560), ph = Math.min(v.VH - 40, inGame ? 520 : 430);
     const px = W / 2 - pw / 2, py = 480 - ph / 2;
-    panel(this, px, py, pw, ph, C.panel, C.gold);
+    card3(this.add.graphics(), px, py, pw, ph - 6, PAL.blue, { face: 0x3d3399, r: 24 }); // même cadre que les fenêtres de la boutique
     const close = (f?: () => void) => { this.scene.stop(); if (f) f(); else if (d.from) this.scene.resume(d.from); };
 
     // ----- Colonne « partie » (en jeu seulement) -----
@@ -56,15 +57,25 @@ export class SettingsScene extends Phaser.Scene {
       if (sub) text(this, L, y + 13, sub, 12, T.dim).setOrigin(0, 0.5);
     };
     const toggle = (y: number, on: boolean, set: (b: boolean) => void) =>
-      button(this, R - 50, y, on ? 'OUI' : 'NON', () => { set(!on); sfx.unlock(); sfx.refresh(); sfx.play('click'); redo(); },
-        on ? { w: 100, h: 42, size: 17, fill: 0x7dffa8, shadow: 0x3fae6a } : { w: 100, h: 42, size: 17, ...SECONDARY });
+      button(this, R - 46, y, on ? 'OUI' : 'NON', () => { set(!on); sfx.unlock(); sfx.refresh(); sfx.play('click'); redo(); },
+        on ? { w: 92, h: 40, size: 17, fill: 0x7dffa8, shadow: 0x3fae6a } : { w: 92, h: 40, size: 17, ...SECONDARY });
 
-    let y = py + 108;
+    // Une ligne par réglage, toutes au même pas ; libellé à gauche, commande alignée à droite.
+    const STEP = 64;
+    let y = py + 106;
     row(y, 'Musique'); toggle(y, o.music, b => setOpt({ music: b }));
-    y += 62; row(y, 'Effets sonores', 'Bourdonnement, piqûres, claques'); toggle(y, o.fx, b => setOpt({ fx: b }));
+    y += STEP; row(y, 'Effets sonores', 'Bourdonnement, piqûres, claques'); toggle(y, o.fx, b => setOpt({ fx: b }));
+
+    // Pilotage : doigt / joystick flottant / fixe, sur la même ligne que son libellé
+    const cur = o.pilot === 'finger' ? 'finger' : o.joy;
+    y += STEP; row(y, 'Pilotage', cur === 'finger' ? 'Le moustique suit ton doigt' : cur === 'fixed' ? 'Joystick fixe en bas à gauche' : 'Joystick sous ton pouce');
+    const py0 = y;
+    const seg = (x: number, id: 'finger' | 'float' | 'fixed', l: string) => button(this, x, py0, l, () => { if (cur !== id) { setOpt(id === 'finger' ? { pilot: 'finger' } : { pilot: 'joy', joy: id }); sfx.play('click'); redo(); } },
+      cur === id ? { w: 92, h: 40, size: 15, fill: 0x9be7ff, shadow: 0x4f8fb0 } : { w: 92, h: 40, size: 15, ...SECONDARY });
+    seg(R - 46 - 196, 'finger', 'Doigt'); seg(R - 46 - 98, 'float', 'Flottant'); seg(R - 46, 'fixed', 'Fixe');
 
     // Sensibilité : – [5 crans] +
-    y += 76; row(y, 'Sensibilité du joystick', SENS_LABEL[o.sens]);
+    y += STEP; row(y, 'Sensibilité du joystick', SENS_LABEL[o.sens]);
     const set = (k: number) => { const n = Math.max(0, Math.min(4, k)); if (n !== o.sens) { setOpt({ sens: n }); sfx.play('click'); redo(); } };
     y += 50;
     button(this, L + 22, y, '–', () => set(o.sens - 1), { w: 44, h: 40, size: 22, ...SECONDARY });
@@ -76,13 +87,7 @@ export class SettingsScene extends Phaser.Scene {
       this.add.zone(bx, y - 20, step - 6, 40).setOrigin(0).setInteractive({ useHandCursor: true }).on('pointerup', () => set(i));
     }
 
-    // Joystick flottant / fixe
-    const cur = o.pilot === 'finger' ? 'finger' : o.joy;
-    y += 58; row(y, 'Pilotage', cur === 'finger' ? 'Le moustique suit ton doigt' : cur === 'fixed' ? 'Joystick toujours en bas à gauche' : 'Joystick sous ton pouce');
-    const seg = (x: number, id: 'finger' | 'float' | 'fixed', l: string) => button(this, x, y + 44, l, () => { if (cur !== id) { setOpt(id === 'finger' ? { pilot: 'finger' } : { pilot: 'joy', joy: id }); sfx.play('click'); redo(); } },
-      cur === id ? { w: 96, h: 40, size: 15, fill: 0x9be7ff, shadow: 0x4f8fb0 } : { w: 96, h: 40, size: 15, ...SECONDARY });
-    seg(R - 254, 'finger', 'Doigt'); seg(R - 152, 'float', 'Flottant'); seg(R - 50, 'fixed', 'Fixe');
 
-    if (!inGame) button(this, cx, py + ph - 46, 'Fermer', () => close(), { w: 200, h: 46, size: 18, ...SECONDARY });
+    if (!inGame) closeIn(this, px, py, pw, () => close()); // même croix que les autres fenêtres
   }
 }

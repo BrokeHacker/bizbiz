@@ -10,7 +10,7 @@ import { sfx } from '../audio';
 import { Painter } from '../pixel/painter';
 import { bz, text, panel, button, bar, SECONDARY, starfield } from '../ui';
 import { tx, cap, glass, tag, clockIcon, GOLD_DARK } from '../ui2';
-import { hd, bevel, board, gbtn, ribbon, PAL, OUT, RARP, type Pal, softTex, glowAt, card3, gbtnIco, chip, closeBtn3, well, gbar, badge, fit, backdrop } from '../ui3';
+import { hd, bevel, board, gbtn, ribbon, PAL, OUT, RARP, type Pal, softTex, glowAt, card3, gbtnIco, chip, closeBtn3, closeIn, well, gbar, badge, fit, backdrop } from '../ui3';
 import { fragOffers, offerBought, buyFragOffer, champName, nextCost, level, frags, isChampion, stat, statFrac, STAT_NAME, STAT_COL, type StatId, type FragOffer } from '../champions';
 import { ODDS, ODDS_BOSS } from '../loot';
 import { TIER_ORDER, TIERS_INFO } from '../chestArt';
@@ -27,6 +27,14 @@ import { BOOSTERS, PACKS, WHEEL, CONTINUE_PRICE, purchase, buyBooster, bundlePri
  * ==================================================================== */
 
 /** Pastille Bzz cliquable (ouvre la boutique). Renvoie une fonction de mise à jour. */
+/** Coin haut-droit des écrans : compteur (optionnel) + portefeuille, sur la ligne du bouton retour. */
+export function topRight(scene: Phaser.Scene, v: { x1: number; y0: number }, count?: string) {
+  const wx = v.x1 - 24 - 72, y = v.y0 + 34;
+  wallet(scene, wx, y);
+  if (!count) return;
+  const g = scene.add.graphics(), t = hd(scene, 0, y - 1, count, 14), w = t.width + 22, x1 = wx - 84;
+  bevel(g, x1 - w, y - 13, w, 26, 9, PAL.purple, 4); t.setX(x1 - w / 2); scene.children.bringToTop(t);
+}
 export function wallet(scene: Phaser.Scene, x: number, y: number) {
   const c = scene.add.container(x, y);
   const g = scene.add.graphics(); const p = new Painter(g);
@@ -606,7 +614,7 @@ export class ShopScene extends Phaser.Scene {
     shield.on('pointerup', (pt: Phaser.Input.Pointer) => { const wp = this.cameras.main.getWorldPoint(pt.x, pt.y); if (wp.y < Y0 || wp.y > Y0 + PH || wp.x < X0 || wp.x > X0 + PW) this.closeDetail(); });
     const g = this.add.graphics(), P = new Painter(g); c.add(g);
     card3(g, X0, Y0, PW, PH, edge, { face: 0x3d3399, r: 24 });
-    c.add(closeBtn3(this, X0 + PW - 30, Y0 + 28, () => this.closeDetail()).c);
+    c.add(closeIn(this, X0, Y0, PW, () => this.closeDetail()).c);
     c.setScale(0.92).setAlpha(0); c.setPosition(W / 2 * 0.08, 480 * 0.08);
     this.tweens.add({ targets: c, alpha: 1, scale: 1, x: 0, y: 0, duration: 220, ease: 'Back.out' });
     return { X0, Y0, PW, PH, P, g };
@@ -740,7 +748,7 @@ export class ShopScene extends Phaser.Scene {
     const left = () => { const ms = msToMidnight(); return `Nouvelles offres dans ${Math.floor(ms / 3600000)} h ${String(Math.floor(ms / 60000) % 60).padStart(2, '0')}`; };
     const cd = add(hd(this, A.x + A.w / 2, A.y + 6, left(), 13, '#e4def9'));
     this.time.addEvent({ delay: 30000, loop: true, callback: () => cd.active && cd.setText(left()) });
-    const all: (Offer | null)[] = [...offers, weekend], n = all.length, gap = 16, cw = Math.min(240, (A.w - gap * (n - 1)) / n), ch = A.h - 92, f = Math.max(1, (ch - 60) / 230);
+    const all: (Offer | null)[] = [...offers, weekend], n = all.length, gap = 16, cw = Math.min(240, (A.w - gap * (n - 1)) / n), ch = A.h - 108, f = Math.max(1, (ch - 60) / 230);
     let x = A.x + (A.w - (n * (cw + gap) - gap)) / 2; const y = A.y + 32;
     all.forEach((o, k) => {
       const first = this.body!.length, cx = x + cw / 2, isWe = k === all.length - 1;
@@ -769,7 +777,7 @@ export class ShopScene extends Phaser.Scene {
       x += cw + gap;
     });
     if (!offers.length) add(hd(this, A.x + A.w / 2, A.y + A.h / 2, 'Gagne des étoiles pour débloquer les offres', 16, '#e4def9'));
-    add(gbtn(this, A.x + A.w / 2, A.y + A.h - 30, 360, 48, 'BZZ PASS · SAISON NOËL', PAL.red, () => this.openPass(), 18).c);
+    add(gbtn(this, A.x + A.w / 2, A.y + A.h - 22, 360, 44, 'BZZ PASS · SAISON NOËL', PAL.red, () => this.openPass(), 17).c); // sous les cartes, jamais dessus
   }
 
   private openPass() { this.scene.launch('Pass', { from: 'Shop' }); this.scene.pause(); }
@@ -847,7 +855,7 @@ export class LivesScene extends Phaser.Scene {
       this.scene.stop(); this.scene.resume(d.from); this.scene.get(d.from).events.emit('shopClosed');
       if (ready && d.onReady) d.onReady();
     };
-    c.add(closeBtn3(this, CX + pw / 2 - 14, py + 14, () => close(false)).c);
+    c.add(closeIn(this, CX - pw / 2, py, pw, () => close(false)).c);
     well(g, CX - 170, py + 40, 340, 74, 18, 0x2a2270);
     c.add(glowAt(this, CX, py + 77, 420, 140, 0xff5d73, 0.35));
     for (let i = 0; i < MAX_LIVES; i++) {

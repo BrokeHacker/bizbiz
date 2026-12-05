@@ -5,7 +5,7 @@ import { save, persist } from '../save';
 import { sfx } from '../audio';
 import { text, fadeIn, keys, bz } from '../ui';
 import { OUT, PAL, type Pal, hd, bevel, gbtn, backBtn3, backdrop, fit, softTex } from '../ui3';
-import { wallet, openShop } from './ShopScene';
+import { wallet, openShop, topRight } from './ShopScene';
 import { liveAntennae } from '../antenna';
 import { mosquitoHover } from '../hover';
 import { mosKey, equipped, equip, item, NEED, RARITY, type Rarity } from '../cosmetics';
@@ -70,12 +70,7 @@ export class ChampionsScene extends Phaser.Scene {
     const first = this.children.list.length;
 
     // Barre du haut
-    backBtn3(this, 16 + 25, 12 + 22, back);
-    text(this, 76, 32, 'CHAMPIONS', 26, T.gold).setOrigin(0, 0.5);
     const all = CHAMPIONS(), got = all.filter(c => hasChamp(c.id)).length;
-    const pg = this.add.graphics(), pt = hd(this, 0, 31, `${got} / ${all.length}`, 14);
-    const pw = pt.width + 22; bevel(pg, DW - 196 - pw, 19, pw, 24, 9, PAL.purple, 4); pt.setX(DW - 196 - pw / 2); this.children.bringToTop(pt);
-    wallet(this, DW - 96, 32);
 
     this.stage(id, rar);
     this.info(id, rar);
@@ -86,6 +81,10 @@ export class ChampionsScene extends Phaser.Scene {
     const made = this.children.list.slice(first);
     this.root = this.add.container(this.ox, this.oy).setScale(this.k);
     this.root.add(made as Phaser.GameObjects.GameObject[]);
+    // Barre du haut hors du repère mis à l'échelle : même taille et même place que sur tous les écrans
+    backBtn3(this, v.x0 + 49, v.y0 + 34, back);
+    text(this, v.x0 + 86, v.y0 + 34, 'CHAMPIONS', 26, T.gold).setOrigin(0, 0.5);
+    topRight(this, v, `${got} / ${all.length}`);
   }
 
   /** Halo, rayons, étagère et bocal : le champion virevolte dedans. */
@@ -177,8 +176,8 @@ export class ChampionsScene extends Phaser.Scene {
         } },
       ] });
     });
-    gbtn(this, cx - 135, base + 6, 34, 42, '‹', PAL.blue, () => this.nav(-1), 24);
-    gbtn(this, cx + 135, base + 6, 34, 42, '›', PAL.blue, () => this.nav(1), 24);
+    gbtn(this, cx - 131, base + 6, 34, 42, '‹', PAL.blue, () => this.nav(-1), 24);
+    gbtn(this, cx + 131, base + 6, 34, 42, '›', PAL.blue, () => this.nav(1), 24);
     // Petits « z » qui s'échappent du couvercle
     this.time.addEvent({
       delay: 1500, loop: true, callback: () => {
@@ -207,11 +206,11 @@ export class ChampionsScene extends Phaser.Scene {
     text(this, x + 1, 152, ROLE[id] || 'Équilibré', 14, RARITY[rar].css).setOrigin(0, 0.5);
 
     const it = item(id, 'skin');
-    if (it?.desc) text(this, x + 1, 176, it.desc, 12, '#e4def9', { align: 'left', wordWrap: { width: 186 }, lineSpacing: 2 }).setOrigin(0, 0);
-    const y = 238, g = this.add.graphics();
+    if (it?.desc) text(this, x + 1, 176, it.desc, 12, '#e4def9', { align: 'left', wordWrap: { width: 180 }, lineSpacing: 2 }).setOrigin(0, 0);
+    const y = 238, g = this.add.graphics(), CW = 174; // cartouche : laisse 14 px d'air avant la flèche ‹
     // Cartouche en relief sous la fiche
-    g.fillStyle(OUT).fillRoundedRect(x - 3, y - 9, 192, 68, 16).fillStyle(0x2a2270).fillRoundedRect(x, y - 6, 186, 62, 14)
-      .fillStyle(Phaser.Display.Color.IntegerToColor(p[1]).darken(25).color).fillRoundedRect(x, y - 6, 186, 58, 14);
+    g.fillStyle(OUT).fillRoundedRect(x - 3, y - 9, CW + 6, 68, 16).fillStyle(0x2a2270).fillRoundedRect(x, y - 6, CW, 62, 14)
+      .fillStyle(Phaser.Display.Color.IntegerToColor(p[1]).darken(25).color).fillRoundedRect(x, y - 6, CW, 58, 14);
     if (!have) {
       const lk = fit(this.add.image(x + 26, y + 22, 'lock'), 30);
       this.tweens.add({ targets: lk, angle: { from: -8, to: 8 }, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
@@ -226,7 +225,7 @@ export class ChampionsScene extends Phaser.Scene {
     text(this, x + 33, y + 9, 'NIV', 10, '#ffffff');
     hd(this, x + 33, y + 27, String(lvl), 22);
     if (!nc) { hd(this, x + 70, y + 22, 'NIVEAU MAX', 18, '#ffe27a').setOrigin(0, 0.5); return; }
-    const n2 = frags(id), ready = n2 >= nc.frags, bx = x + 70, by = y + 24, bw = 84;
+    const n2 = frags(id), ready = n2 >= nc.frags, bx = x + 68, by = y + 24, bw = 72;
     hd(this, bx, y + 10, 'Bzzlood', 12, '#ff8a9a').setOrigin(0, 0.5);
     g2.fillStyle(OUT).fillRoundedRect(bx - 2.5, by - 2.5, bw + 5, 19, 9.5);
     g2.fillStyle(0x1a1550).fillRoundedRect(bx, by, bw, 14, 7);
@@ -235,7 +234,7 @@ export class ChampionsScene extends Phaser.Scene {
     g2.fillStyle(0xffffff, 0.4).fillRoundedRect(bx + 3, by + 2, fw - 6, 4, 2);
     hd(this, bx + bw / 2, by + 7, `${n2}/${nc.frags}`, 12);
     if (ready) {
-      const a = this.add.container(bx + bw + 14, by + 6), ag = this.add.graphics();
+      const a = this.add.container(bx + bw + 16, by + 6), ag = this.add.graphics();
       ag.fillStyle(OUT).fillCircle(0, 0, 14).fillStyle(0x2e9120).fillCircle(0, 1.5, 12).fillStyle(0x5fd63b).fillCircle(0, -0.5, 11.5);
       a.add([ag, hd(this, 0, -2, '↑', 15)]);
       this.tweens.add({ targets: a, y: a.y - 6, duration: 380, yoyo: true, repeat: -1, ease: 'Sine.out' });

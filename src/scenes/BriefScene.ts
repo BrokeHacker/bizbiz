@@ -47,9 +47,9 @@ export class BriefScene extends Phaser.Scene {
       if (L.ch) vgrad(ov, v.x0, v.y0, v.VW, 140, CHAPTERS[L.ch - 1].color, 0.35, 0);
     }
     const back = () => L.ch ? this.scene.start('Map', { ch: L.ch }) : this.scene.start('Menu');
-    backBtn3(this, VL + 25, Y0 + 32, back);
-    hd(this, VL + 62, Y0 + 30, L.ch ? `Chapitre ${L.ch} · Niveau ${L.num}` : idx >= 0 ? `Nuit ${idx + 1}` : L.daily ? 'Défi du jour' : L.epidemic ? 'Épidémie' : 'Mode infini', 22).setOrigin(0, 0.5);
-    if (camp) { wallet(this, VR - 80, Y0 + 32); hearts(this, VR - 250, Y0 + 32); }
+    backBtn3(this, VL + 25, Y0 + 34, back);
+    hd(this, VL + 62, Y0 + 34, L.ch ? `Chapitre ${L.ch} · Niveau ${L.num}` : idx >= 0 ? `Nuit ${idx + 1}` : L.daily ? 'Défi du jour' : L.epidemic ? 'Épidémie' : 'Mode infini', 22).setOrigin(0, 0.5);
+    if (camp) { wallet(this, VR - 72, Y0 + 34); hearts(this, VR - 242, Y0 + 34); }
 
     // ---- Fenêtre centrale (façon « départ de niveau » de jeu mobile)
     const boss = /^BOSS/.test(L.name), PW = Math.min(VR - VL, 900), px = (VL + VR) / 2 - PW / 2, top = Y0 + 92, PH = VB - 14 - top;
@@ -115,7 +115,10 @@ export class BriefScene extends Phaser.Scene {
     }
 
     const rg = this.add.graphics(); well(rg, rx, y, rw, rowH, 18);
-    let ry = y + 10;
+    // Contenu centré verticalement dans le cadre (coffre et/ou lancers)
+    const nT = L.throws.length && !L.epidemic ? L.throws.length : 0, tsz = nT ? Math.min(64, (rw - 32 - (nT - 1) * 12) / nT) : 0;
+    const hC = camp ? 122 : 0, hT = nT ? 26 + tsz : 0, fitsT = nT > 0 && hC + 80 < rowH; // même seuil qu’avant
+    let ry = y + Math.max(10, (rowH - hC - (fitsT ? hT : 0)) / 2);
     if (camp) {
       const got = !!save.chests?.[L.id], tier = chestTier(L), info = TIERS_INFO[tier];
       const cx0 = rx + rw / 2, cy0 = ry + 50;
@@ -129,9 +132,9 @@ export class BriefScene extends Phaser.Scene {
       if (!got) { const tg = this.add.graphics(); bevel(tg, cx0 - 46, ry + 2, 92, 20, 10, PAL.yellow, 3, 2); hd(this, cx0, ry + 11, 'À GAGNER', 12); }
       ry += 122;
     }
-    if (L.throws.length && !L.epidemic && ry + 70 < y + rowH) {
+    if (fitsT) {
       hd(this, rx + rw / 2, ry + 8, 'ILS TE LANCENT', 14, '#c8c0ff'); ry += 26;
-      const ts = Math.min(64, (rw - 32 - (L.throws.length - 1) * 12) / L.throws.length), tx0 = rx + rw / 2 - (L.throws.length * (ts + 12) - 12) / 2;
+      const ts = tsz, tx0 = rx + rw / 2 - (L.throws.length * (ts + 12) - 12) / 2;
       L.throws.forEach((t, i) => {
         const x = tx0 + i * (ts + 12), g = this.add.graphics();
         bevel(g, x, ry, ts, ts - 4, 14, PAL.grey, 4);
