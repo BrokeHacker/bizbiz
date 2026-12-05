@@ -167,7 +167,8 @@ async function makeSupabase(): Promise<Backend> {
   const { createClient } = await import('@supabase/supabase-js');
   const { Capacitor } = await import('@capacitor/core');
   const native = Capacitor.isNativePlatform();
-  const sb = createClient(URL_!, KEY_!, { auth: { flowType: 'pkce', detectSessionInUrl: !native, persistSession: true, autoRefreshToken: true } });
+  const sb = createClient(URL_!, KEY_!, { auth: { flowType: 'pkce', detectSessionInUrl: !native, persistSession: true, autoRefreshToken: true }, realtime: { params: { eventsPerSecond: 40 } } });
+  sbClient = sb;
   const meOf = (u: { id: string; email?: string; app_metadata?: { provider?: string } }): Me =>
     ({ uid: u.id, email: u.email || '', provider: (u.app_metadata?.provider as Provider) || 'email' });
   const ok = <T>(r: { data: T; error: unknown }) => { if (r.error) throw fr(r.error); return r.data; };
@@ -236,6 +237,10 @@ async function makeSupabase(): Promise<Backend> {
     },
   };
 }
+
+/** Client Supabase brut (pour le temps réel des parties en ligne), ou null en mode démo. */
+let sbClient: import('@supabase/supabase-js').SupabaseClient | null = null;
+export async function realtimeClient() { await backend(); return sbClient; }
 
 let backendP: Promise<Backend> | null = null;
 export function backend(): Promise<Backend> {

@@ -18,7 +18,7 @@ import { view } from '../view';
 import { passTier, passState, XP_PER_TIER, TIERS } from '../cosmetics';
 import { text, panel, button, starfield, fadeIn, keys, divider, SECONDARY } from '../ui';
 
-interface EndData extends LvData { infected: number; mutations: number; strain: string; result: string; score: number; gemsWon?: number; lifeLost?: boolean; record: boolean; stars: boolean[]; t: number; cracks: number; bites: number; livesLost: number; passXP?: number; passUp?: boolean; unlockedNow?: string[]; chest?: { tier: string; loot: Loot[] } | null; chestLost?: boolean }
+interface EndData extends LvData { infected: number; mutations: number; strain: string; result: string; score: number; gemsWon?: number; lifeLost?: boolean; record: boolean; stars: boolean[]; t: number; cracks: number; bites: number; livesLost: number; passXP?: number; passUp?: boolean; unlockedNow?: string[]; chest?: { tier: string; loot: Loot[] } | null; chestLost?: boolean; net?: boolean }
 
 const TITLE: Record<string, [string, string]> = {
   win: ['NUIT RÉUSSIE !', T.green],
@@ -149,7 +149,12 @@ export class EndScene extends Phaser.Scene {
     /* Boutons */
     const replay = () => L.ch ? this.scene.start('Brief', { id: L.id }) : this.scene.start('Game', { ...d, boost: undefined, seed: L.daily ? d.seed : epi ? Math.floor(Math.random() * 1e9) : undefined });
     const menu = () => L.ch ? this.scene.start('Map', { ch: L.ch }) : this.scene.start('Menu');
-    if (hasNext) {
+    if (d.net) {
+      const back = () => this.scene.start('Online');
+      button(this, W / 2, 752, 'RETOUR AU SALON', back, { w: 400, h: 62, size: 24, fill: 0x9be7ff, shadow: 0x4f8fb0 });
+      button(this, W / 2, 834, 'Partager', share, { w: 192, h: 48, size: 18, ...SECONDARY });
+      keys(this, back, back);
+    } else if (hasNext) {
       const next = () => this.scene.start('Brief', { id: nxt!.id });
       button(this, W / 2, 752, nxt!.ch !== L.ch ? 'CHAPITRE SUIVANT' : 'NIVEAU SUIVANT', next, { w: 400, h: 62, size: 24, fill: 0x7dffa8, shadow: 0x3fae6a });
       button(this, W / 2 - 160, 834, 'Rejouer', replay, { w: 144, h: 48, size: 17, ...SECONDARY });

@@ -11,6 +11,12 @@ import { dist } from '../util';
 import { onResize, view } from '../view';
 import { addXP, buzzMul, addStats, checkQuests } from '../cosmetics';
 import { hasChest, chestTier, rollLoot, applyLoot, lootLabel, type Loot } from '../loot';
+import { current, type Room } from '../net/room';
+import { snapshot, applySnap, myInput, applyInput, type Snap } from '../net/sync';
+import { toast } from '../share';
+
+/** Partie en ligne : LvData + drapeau. */
+export type NetLv = LvData & { net?: boolean };
 
 export class GameScene extends Phaser.Scene {
   private loot: Loot[] | null = null;
@@ -18,14 +24,18 @@ export class GameScene extends Phaser.Scene {
   private rend!: Renderer;
   private steer: number | null = null;
   private ended = false;
+  /** En ligne : la salle, et les étoiles décidées par l'hôte (chez l'invité). */
+  private room: Room | null = null;
+  private finStars: boolean[] | null = null;
 
   constructor() { super('Game'); }
 
   private lv!: LvData;
   private aim: (p: Phaser.Input.Pointer) => void = () => {};
 
-  create(data: LvData) {
+  create(data: NetLv) {
     this.lv = data;
+    this.room = data.net ? current : null; this.finStars = null;
     const L = resolveLevel(data);
     // Souche du jour : tout le hasard de la partie suit la graine commune.
     const rnd = Math.random;
@@ -35,7 +45,8 @@ export class GameScene extends Phaser.Scene {
     this.world.onDiscover = id => discover(id);
     this.world.onSfx = n => sfx.play(n);
     this.loot = null;
-    if (hasChest(L)) {
+    if (this.room) this.setupNet(this.room);
+    else if (hasChest(L)) {
       this.world.placeChest(chestTier(L));
       // Le butin est tiré dès l'ouverture, pour le montrer tout de suite ; il n'est donné qu'en cas de victoire.
       this.world.onChestOpen = () => {
@@ -44,7 +55,7 @@ export class GameScene extends Phaser.Scene {
       };
     }
     // Bonus de départ choisis au briefing : consommés maintenant.
-    const pre = (data.boost || []).filter(id => use(id as BId));
+    const pre = this.room ? [] : (data.boost || []).filter(id => use(id as BId));
     this.world.applyPre(pre);
     this.rend = new Renderer(this, this.world);
     this.steer = null; this.ended = false;
@@ -66,6 +77,7 @@ export class GameScene extends Phaser.Scene {
     const overHud = (p: Phaser.Input.Pointer) => inBiteZone(p) || hit(p, HOME, 10) || hit(p, MUTE, 10) || inBoostZone(p);
     const boost = (id: BId) => {
       if (this.world.over || this.world.pending) return;
+      if (this.room) { toast(this, 'Pas de bonus en ligne (pour l’instant).'); return; }
       if (count(id) <= 0) { DENY[id] = Date.now(); sfx.play('miss'); return; } // pas de boutique en plein niveau
       if (this.world.useBooster(id)) use(id);
     };
@@ -78,14 +90,14 @@ export class GameScene extends Phaser.Scene {
       // Un doigt qui sert à un bouton ne pilote jamais le moustique (même s'il réutilise l'identifiant d'un ancien doigt).
       if (!mouse && this.steer === p.id) this.steer = null;
       const bb = BOOST_BTN.find(b => hit(p, b, 14)); if (bb) { boost(bb.id); return; }
-      if (!mouse && inBiteZone(p)) { this.world.tryBite(); return; }
+      if (!mouse && inBiteZone(p)) { this.bite(); return; }
       if (hit(p, HOME, 8)) { sfx.play('click'); this.quit(); return; }
       if (hit(p, MUTE, 8)) { sfx.toggleMute(); return; }
       if (!mouse && overHud(p)) return;
       // Bord de l'écran : souvent la paume ou le pouce qui tient le téléphone. Pas de pilotage depuis là.
       if (!mouse) { const v = view(this); if (p.x < 14 || p.x > v.VW - 14) return; }
       // Souris (ordinateur) : le moustique suit déjà le curseur, donc n'importe quel clic pique.
-      if (mouse) { if (!overHud(p)) aim(p); this.world.tryBite(); return; }
+      if (mouse) { if (!overHud(p)) aim(p); this.bite(); return; }
       this.steer = p.id; aim(p);
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
@@ -105,7 +117,7 @@ export class GameScene extends Phaser.Scene {
     this.game.canvas.addEventListener('touchcancel', cancel);
     this.events.once('shutdown', () => this.game.canvas.removeEventListener('touchcancel', cancel));
     this.input.mouse?.disableContextMenu();
-    this.input.keyboard?.on('keydown-SPACE', () => this.world.tryBite());
+    this.input.keyboard?.on('keydown-SPACE', () => this.bite());
     this.input.keyboard?.on('keydown-ESC', () => this.quit());
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => { const b = LIVE.find(l => l.key === e.key); if (b && BOOST_BTN.some(x => x.id === b.id)) boost(b.id); });
 
@@ -113,7 +125,37 @@ export class GameScene extends Phaser.Scene {
     this.events.once('shutdown', () => { sfx.buzz(0); this.rend.destroy(); });
   }
 
-  private quit() { sfx.buzz(0); this.scene.start('Menu'); }
+  private quit() { sfx.buzz(0); this.room?.leave(); this.scene.start(this.room ? 'Online' : 'Menu'); }
+
+  /** Piquer : en ligne, l'invité demande à l'hôte (c'est lui qui décide). */
+  private bite() { if (this.room && !this.room.isHost) { if (!this.world.m.bite) this.room.send('bite'); } else this.world.tryBite(); }
+
+  /** Partie en ligne : moustiques des autres joueurs, échanges réseau. */
+  private setupNet(room: Room) {
+    const w = this.world, players = room.lobby.players;
+    for (const p of players) {
+      if (p.slot === 0) Object.assign(w.mos[0], { id: p.id, name: p.name, skin: p.skin, team: p.team });
+      else w.addMos(p.id, p.name, p.skin, p.team);
+    }
+    w.me = Math.max(0, w.mos.findIndex(m => m.id === room.id)); w.use(w.me);
+    w.puppet = !room.isHost;
+    const idx = (id: string) => w.mos.findIndex(m => m.id === id);
+    const offs: (() => void)[] = [];
+    if (room.isHost) {
+      const q: string[] = [];
+      w.onSfx = n => { sfx.play(n); q.push(n); };
+      offs.push(room.on<number[]>('in', (a, f) => { const i = idx(f); if (i > 0) applyInput(w, i, a); }));
+      offs.push(room.on('bite', (_d, f) => { const i = idx(f); if (i > 0) w.act(i, () => w.tryBite()); }));
+      offs.push(room.on<string>('left', id => { const i = idx(id); if (i > 0) { w.mos[i].gone = true; toast(this, `${w.mos[i].name} a quitté la partie.`); } }));
+      this.time.addEvent({ delay: 100, loop: true, callback: () => { if (!w.over) room.send('st', snapshot(w, q.splice(0))); } });
+    } else {
+      offs.push(room.on<Snap>('st', s => { if (w.over) return; applySnap(w, s); for (const n of s.sfx as string[]) sfx.play(n); }));
+      offs.push(room.on<{ result: string; stars: boolean[]; score: number }>('fin', d => { w.score = d.score; w.result = d.result; w.over = true; this.finStars = d.stars; }));
+      offs.push(room.on('hostGone', () => { if (!w.over) { toast(this, 'L’hôte a quitté la partie.'); this.time.delayedCall(1200, () => this.scene.start('Online')); } }));
+      this.time.addEvent({ delay: 80, loop: true, callback: () => { if (!w.over) room.send('in', myInput(w)); } });
+    }
+    this.events.once('shutdown', () => offs.forEach(f => f()));
+  }
 
   update(_t: number, dms: number) {
     const w = this.world;
@@ -126,7 +168,8 @@ export class GameScene extends Phaser.Scene {
       this.ended = true; sfx.buzz(0);
       // Seconde chance (missions de campagne) : on propose de reprendre contre des Bzz.
       const L0 = w.L;
-      if (w.result && w.result !== 'win' && !L0.infinite && !L0.epidemic && w.continues < CONTINUE_PRICE.length) {
+      if (this.room?.isHost) this.room.send('fin', { result: w.result, stars: w.result === 'win' ? w.starConds() : [false, false, false], score: Math.floor(w.score) });
+      if (!this.room && w.result && w.result !== 'win' && !L0.infinite && !L0.epidemic && w.continues < CONTINUE_PRICE.length) {
         const TT: Record<string, [string, string]> = { splat: ['SPLAT !', 'Une claque bien placée.'], timeout: ['Temps écoulé…', 'Il te manquait quelques secondes.'], baby: ['OUINNNN !', 'Le bébé s’est réveillé.'], protect: ['RATÉ !', 'Il ne fallait pas le toucher.'], spotted: ['REPÉRÉ !', 'On t’a vu une fois de trop.'] };
         const [title, sub] = L0.fail?.[w.result] || TT[w.result] || ['Raté…', ''];
         this.scene.launch('Continue', { title, sub, left: L0.objText(w), n: w.continues, timeout: w.result === 'timeout',
@@ -162,9 +205,9 @@ export class GameScene extends Phaser.Scene {
       else {
         // Étoiles d'UNE seule partie, et seulement si elle est gagnée. On garde le meilleur total.
         const won = w.result === 'win';
-        stars = won ? w.starConds() : [false, false, false];
+        stars = this.finStars || (won ? w.starConds() : [false, false, false]);
         if (won) save.done[L.id] = true;
-        else if (L.ch) { loseLife(); lifeLost = true; }
+        else if (L.ch && !this.room) { loseLife(); lifeLost = true; }
         const n = stars.filter(Boolean).length, best = save.stars[L.id] || 0;
         if (n > best) {
           gemsWon = (n - best) * GEMS_PER_STAR; save.gems += gemsWon;

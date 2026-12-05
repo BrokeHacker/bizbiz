@@ -19,6 +19,7 @@ import { DexScene } from './scenes/DexScene';
 import { LandingScene } from './scenes/LandingScene';
 import { AuthScene } from './scenes/AuthScene';
 import { ProfileScene } from './scenes/ProfileScene';
+import { OnlineScene } from './scenes/OnlineScene';
 import { initAccount } from './net/account';
 import './data/campaign';
 import { ChaptersScene, MapScene } from './scenes/MapScene';
@@ -46,7 +47,7 @@ async function start() {
     pixelArt: true,
     scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 3 },
-    scene: [BootScene, LandingScene, MenuScene, BriefScene, GameScene, EndScene, DexScene, ChaptersScene, MapScene, ShopScene, ContinueScene, WheelScene, LivesScene, PassScene, AuthScene, ProfileScene],
+    scene: [BootScene, LandingScene, MenuScene, BriefScene, GameScene, EndScene, DexScene, ChaptersScene, MapScene, ShopScene, ContinueScene, WheelScene, LivesScene, PassScene, AuthScene, ProfileScene, OnlineScene],
   });
   (window as any).__game = game; (window as any).__save = save; // pratique pour déboguer depuis la console
 }

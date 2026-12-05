@@ -48,6 +48,14 @@ const ZONES: Record<string, { pts: number; an: number; al: number; bl: number; l
 
 let textId = 0;
 
+export interface Mos {
+  x: number; y: number; vx: number; vy: number; tx: number; ty: number; lives: number; blood: number;
+  bite: null | { p: Person; zone: string; t: number; x: number; y: number }; inv: number; wing: number; dead: number; ang: number; germ: Dz | null; blow: number;
+  /** En ligne : identifiant du joueur, pseudo, skin, équipe, pièce, position cible reçue du réseau. */
+  id: string; name: string; skin: string; team: number; room: number; nx?: number; ny?: number; gone?: boolean;
+}
+const mkMos = (): Mos => ({ x: 470, y: 700, vx: 0, vy: 0, tx: 470, ty: 700, lives: 3, blood: 70, bite: null, inv: 0, wing: 0, dead: 0, ang: 0, germ: null, blow: 0, id: '', name: '', skin: '', team: 0, room: 0 });
+
 export class World {
   L: Level; t = 0; dur: number; score = 0; combo = 1; comboT = 0; light = 0; shake = 0;
   over = false; result: string | null = null; endT = 0; pending: string | null = null; winT = -1;
@@ -60,7 +68,15 @@ export class World {
   lastCrack: Person | null = null;
   bites = 0; cracks = 0; livesLost = 0; spotted = 0; babyMax = 0;
   buzzVol = 0; buzzFreq = 520;
-  m = { x: 470, y: 700, vx: 0, vy: 0, tx: 470, ty: 700, lives: 3, blood: 70, bite: null as null | { p: Person; zone: string; t: number; x: number; y: number }, inv: 0, wing: 0, dead: 0, ang: 0, germ: null as Dz | null, blow: 0 };
+  /** Moustique « courant » : celui du joueur local, ou celui qu'on met à jour (voir use()). */
+  m: Mos = mkMos();
+  /** Tous les moustiques de la partie (plusieurs en ligne). mos[0] = l'hôte. */
+  mos: Mos[] = [this.m];
+  /** Indice du moustique du joueur local. */
+  me = 0;
+  /** Invité en ligne : la partie est calculée par l'hôte, on ne fait qu'afficher et piloter son moustique. */
+  puppet = false;
+  private cyc = 0;
   /** Statistiques de contagion. */
   infections = 0; mutations = 0; epi = false; seen = new Set<string>();
   onDiscover: (id: string) => void = () => {};
@@ -106,7 +122,7 @@ export class World {
       this.updDoors();
     }
     if (L.start) { const m = this.m; m.x = m.tx = L.start.x; m.y = m.ty = L.start.y; }
-    if (this.plan) this.mRoom = Math.max(0, this.plan.roomAt(this.m.x, this.m.y));
+    if (this.plan) this.mRoom = this.m.room = Math.max(0, this.plan.roomAt(this.m.x, this.m.y));
     this.guards = (L.guards || []).map(d => ({ d, x: d.path[0][0], y: d.path[0][1], i: 0, dirn: 1, ang: 0, look: 0, pause: 1, spotCd: 0, walk: 0, bubble: '', bubT: 0 }));
     this.bumpT = rand(4, 7); this.gust.t = rand(5, 8); this.flashT = L.flash || 0;
     if (L.germ) this.m.germ = dzFromId(L.germ);
@@ -118,6 +134,23 @@ export class World {
   /** Zone où le moustique peut voler (la zone visible, qui dépasse la zone de jeu sur grand écran). */
   bounds = { x0: 0, y0: 0, x1: W, y1: H };
   setTarget(x: number, y: number) { const b = this.bounds; this.m.tx = clamp(x, b.x0 + 12, b.x1 - 12); this.m.ty = clamp(y, b.y0 + 100, b.y1 - 12); }
+
+  /* ---------- Plusieurs moustiques (en ligne) ---------- */
+  /** Rend le moustique i « courant » (toutes les règles s'appliquent à this.m). */
+  use(i: number) { this.m = this.mos[i] || this.mos[0]; this.mRoom = this.m.room; }
+  /** Exécute f pour le moustique i, puis revient au joueur local. */
+  act<T>(i: number, f: () => T): T { this.use(i); try { return f(); } finally { this.use(this.me); } }
+  addMos(id: string, name: string, skin: string, team = 0) {
+    const a = this.mos[0], n = mkMos();
+    Object.assign(n, { id, name, skin, team, x: a.x + 60 * this.mos.length, y: a.y, tx: a.x + 60 * this.mos.length, ty: a.y, room: a.room, germ: a.germ });
+    this.mos.push(n); return this.mos.length - 1;
+  }
+  /** Indice du moustique vivant le plus proche d'un point. */
+  nearest(x: number, y: number) {
+    let best = this.me, bd = 1e9;
+    this.mos.forEach((m, i) => { if (m.gone || m.dead > 0) return; const d = dist(m.x, m.y, x, y); if (d < bd) { bd = d; best = i; } });
+    return best;
+  }
 
   /** Place le coffre loin des dormeurs (dans la dernière pièce si le niveau en a plusieurs). */
   placeChest(tier: string) {
@@ -217,7 +250,7 @@ export class World {
     else if (pl.free(m.x, ny, o)) { m.y = ny; m.vx *= 0.5; }
     else { m.vx *= -0.3; m.vy *= -0.3; }
     if (!pl.free(m.x, m.y, o)) { const s = pl.snap(m.x, m.y, this.mRoom); m.x = s.x; m.y = s.y; m.vx = 0; m.vy = 0; }
-    const r = pl.roomAt(m.x, m.y); if (r >= 0 && pl.air[r] && m.y >= pl.air[r].y0) this.mRoom = r;
+    const r = pl.roomAt(m.x, m.y); if (r >= 0 && pl.air[r] && m.y >= pl.air[r].y0) this.mRoom = m.room = r;
   }
 
   bodyPos(p: Person) { return p.pose === 'lying' ? { x: p.x, y: p.y } : { x: p.sx, y: p.sy }; }
@@ -398,11 +431,12 @@ export class World {
     this.onSfx('throw'); p.ammo--; p.slaps--; p.throwing = null; p.nextType = pick(this.L.throws); this.resetAtk(p, 0.7, 1.4);
   }
   updProj(dt: number) {
-    const m = this.m;
+    const hitMos = (x: number, y: number, r: number) => this.mos.findIndex(m => !m.gone && m.dead <= 0 && m.inv <= 0 && dist(x, y, m.x, m.y) < r);
     for (const q of this.proj) {
       const T = THROW[q.type];
       q.x += q.vx * dt; q.y += q.vy * dt; q.rot += q.spin * dt; q.trav += Math.hypot(q.vx, q.vy) * dt;
-      if (m.dead <= 0 && m.inv <= 0 && dist(q.x, q.y, m.x, m.y) < T.r) { this.say(q.owner, pick(LINES.hit)); this.loseLife(T.hit); q.done = true; q.drop = !T.cloud; }
+      const j = hitMos(q.x, q.y, T.r);
+      if (j >= 0) { this.say(q.owner, pick(LINES.hit)); this.use(j); this.loseLife(T.hit); q.done = true; q.drop = !T.cloud; }
       else if (q.trav >= q.range) { q.done = true; if (T.cloud) { this.clouds.push({ x: q.x, y: q.y, r: T.cloud, t: T.cloudT!, max: T.cloudT! }); this.onSfx('spray'); } else q.drop = true; }
       else if (this.plan && !this.plan.free(q.x, q.y, this.doorOpen) && this.plan.roomAt(q.x, q.y) !== q.owner.room) { q.done = true; q.drop = true; }
       else if (q.x < this.bounds.x0 - 60 || q.x > this.bounds.x1 + 60 || q.y < this.bounds.y0 + 40 || q.y > this.bounds.y1 + 60) q.done = true;
@@ -416,7 +450,7 @@ export class World {
     this.proj = this.proj.filter(q => !q.done);
     for (const c of this.clouds) {
       c.t -= dt; const grow = Math.min(1, (c.max - c.t) * 4);
-      if (m.dead <= 0 && m.inv <= 0 && dist(m.x, m.y, c.x, c.y) < c.r * grow) this.loseLife('ASPHYXIÉ !');
+      const j = hitMos(c.x, c.y, c.r * grow); if (j >= 0) { this.use(j); this.loseLife('ASPHYXIÉ !'); }
     }
     this.clouds = this.clouds.filter(c => c.t > 0);
     for (const f of this.floor) f.life -= dt;
@@ -475,7 +509,7 @@ export class World {
     this.burst(m.x, m.y, 16, [0x3a2a20, 0xc0102a, 0x3a2a20], [60, 240], 0.7, [2, 4]);
     this.float(m.x, m.y - 30, txt, '#ff5d73', true);
     this.combo = 1; this.comboT = 0;
-    if (m.lives <= 0) { m.dead = 1; m.vx = 0; m.vy = 0; if (!this.pending) { this.pending = 'splat'; this.endT = 1.1; } }
+    if (m.lives <= 0) { m.dead = 1; m.vx = 0; m.vy = 0; if (!this.pending && this.mos.every(x => x.dead > 0 || x.gone)) { this.pending = 'splat'; this.endT = 1.1; } }
     else { m.vx = rand(-300, 300); m.vy = -260; }
   }
 
@@ -485,7 +519,7 @@ export class World {
     if (m.dead > 0) { m.vy += 900 * dt; m.y = Math.min(this.bounds.y1 - 24, m.y + m.vy * dt); return; }
     if (m.bite) {
       const b = m.bite; b.t += dt; const k = Math.min(1, dt * 20); m.x += (b.x - m.x) * k; m.y += (b.y - m.y) * k; m.vx = 0; m.vy = 0;
-      if (b.t >= (this.boost.trompe > 0 ? 0.15 : 0.7)) { this.finishBite(b); m.bite = null; }
+      if (!this.puppet && b.t >= (this.boost.trompe > 0 ? 0.15 : 0.7)) { this.finishBite(b); m.bite = null; }
       return;
     }
     if (m.blow > 0) {
@@ -499,7 +533,7 @@ export class World {
     const sp = Math.hypot(m.vx, m.vy), MAX = 470 * this.boost.speed; if (sp > MAX) { m.vx *= MAX / sp; m.vy *= MAX / sp; }
     this.moveMos(clamp(m.x + m.vx * dt, this.bounds.x0 + 8, this.bounds.x1 - 8), clamp(m.y + m.vy * dt, this.bounds.y0 + 98, this.bounds.y1 - 8));
     if (sp > 40) { let da = Math.atan2(m.vy, m.vx) - m.ang; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283; m.ang += da * Math.min(1, dt * 10); }
-    m.blood -= 2.3 * this.boost.drain * dt; if (m.blood <= 0) { m.blood = 55; this.loseLife('ÉPUISÉ !'); }
+    if (!this.puppet) { m.blood -= 2.3 * this.boost.drain * dt; if (m.blood <= 0) { m.blood = 55; this.loseLife('ÉPUISÉ !'); } }
   }
 
   updPerson(p: Person, dt: number) {
@@ -751,7 +785,18 @@ export class World {
     this.t += dt;
     this.updDoors();
     for (const k of ['panne', 'trompe', 'berceuse'] as const) if (this.boost[k] > 0) this.boost[k] = Math.max(0, this.boost[k] - dt);
-    this.updMos(dt);
+    if (this.puppet) return this.updPuppet(dt);
+    const n = this.mos.length;
+    for (let i = 0; i < n; i++) { if (this.mos[i].gone) continue; this.use(i); this.updMos(dt); this.updChest(dt); }
+    for (const p of this.people) { this.use(this.nearest(p.x, p.y)); this.updPerson(p, dt); }
+    // Lampes, vent, lampe torche, bébé : un moustique par image (à tour de rôle) en ligne.
+    this.use(n > 1 ? this.cyc++ % n : 0);
+    this.updProj(dt); this.updTorch(dt); this.updBaby(dt); this.updEnv(dt);
+    this.use(this.me);
+    this.updRest(dt);
+  }
+
+  private updChest(dt: number) {
     if (this.chest) {
       const c = this.chest, m = this.m;
       if (c.opening) {
@@ -760,10 +805,23 @@ export class World {
       }
       if (c.open > 0) c.open = Math.min(1, c.open + dt * 3);
     }
-    for (const p of this.people) this.updPerson(p, dt);
-    this.updProj(dt); this.updTorch(dt); this.updBaby(dt); this.updEnv(dt);
+  }
+
+  /** Invité en ligne : on pilote son moustique, les autres glissent vers leur position reçue. */
+  private updPuppet(dt: number) {
+    this.updDoors();
+    this.mos.forEach((m, i) => {
+      if (i === this.me) { this.use(i); this.updMos(dt); return; }
+      m.wing += dt * 70; if (m.inv > 0) m.inv -= dt;
+      if (m.nx !== undefined) { const k = Math.min(1, dt * 12); m.x += (m.nx - m.x) * k; m.y += (m.ny! - m.y) * k; }
+    });
+    this.use(this.me);
+    this.updRest(dt);
+  }
+
+  private updRest(dt: number) {
     // Contagion lente entre voisins proches (même lit, même pièce)
-    for (const p of this.people) if (p.dz && p.dzInc <= 0 && !p.out) for (const q of this.near(p, 290)) if (!q.dz && Math.random() < dt * 0.03) this.infect(q, p.dz, 'CONTAGION');
+    if (!this.puppet) for (const p of this.people) if (p.dz && p.dzInc <= 0 && !p.out) for (const q of this.near(p, 290)) if (!q.dz && Math.random() < dt * 0.03) this.infect(q, p.dz, 'CONTAGION');
     if (this.light > 0) this.light -= dt;
     if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 1; }
     this.shake *= Math.pow(0.02, dt);
@@ -780,6 +838,7 @@ export class World {
       const k = clamp(1 - dmin / 240, 0, 1); this.buzzVol = 0.025 + 0.13 * k * k; this.buzzFreq = 520 + Math.hypot(m.vx, m.vy) * 0.3;
     }
 
+    if (this.puppet) return; // fin de partie décidée par l'hôte
     if (this.endT > 0) { this.endT -= dt; if (this.endT <= 0) { this.over = true; this.result = this.pending; } return; }
     if (this.L.done && !this.pending && this.L.done(this)) {
       this.pending = 'win'; this.winT = this.t; this.endT = 1.8; this.onSfx('win'); this.float(this.ctr().x, this.ctr().y, this.L.epidemic ? 'IMMEUBLE CONTAMINÉ !' : this.L.clock ? 'MISSION RÉUSSIE !' : 'NUIT RÉUSSIE !', '#7dffa8', true);

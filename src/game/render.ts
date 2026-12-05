@@ -443,14 +443,21 @@ export class Renderer {
 
   /* ================= Moustique ================= */
   private drawMos() {
-    const m = this.w.m, M = this.gMos;
+    const w = this.w;
+    // En ligne : les autres moustiques, avec leur pseudo (couleur d'équipe en Bzzrawl).
+    if (w.mos.length > 1) w.mos.forEach((o, i) => { if (i !== w.me && !o.gone) this.drawOne(o, true); });
+    this.drawOne(w.mos[w.me] || w.m, false);
+  }
+  private drawOne(m: World['m'], other: boolean) {
+    const M = this.gMos;
+    if (other) this.fxTxt.get(m.name || 'Moustique', m.x, m.y - 38, 13, m.team ? '#ff8a9a' : '#9be7ff');
     if (m.dead > 0) { this.mosImg.get('splat', m.x, m.y, 1.4); return; }
     if (m.inv > 0 && Math.floor(m.inv * 12) % 2 === 0) return;
     M.circle(m.x, m.y, 30, 0xbee6ff, 0.08); M.circle(m.x, m.y, 20, 0xbee6ff, 0.1);
     if (m.germ) { const c = dzColor(m.germ), pu = 0.5 + 0.5 * Math.sin(this.w.t * 8); M.ring(m.x, m.y, 30, 3, c, 0.4 + 0.4 * pu, 6, -this.w.t * 30); this.mosImg.get('germ_w', m.x + 22, m.y - 22, 0.4).setTint(c); }
     const up = Math.sin(m.wing) > 0 ? 'a' : 'b', bl = m.blood > 66 ? 2 : m.blood > 33 ? 1 : 0;
-    this.cos.aura(M, m.x, m.y, this.w.t);
-    this.mosImg.get(mosKey(up, bl), m.x, m.y, 1, Math.round(m.ang / (Math.PI / 8)) * (Math.PI / 8));
+    if (!other) this.cos.aura(M, m.x, m.y, this.w.t);
+    this.mosImg.get(other ? mosKey(up, bl, m.skin || 'classique') : mosKey(up, bl), m.x, m.y, 1, Math.round(m.ang / (Math.PI / 8)) * (Math.PI / 8));
     if (m.bite) {
       const k = m.bite.t / 0.7;
       M.ring(m.x, m.y, 22, 5, 0xff4d6a, 1, 0, 0, Math.PI * 2 * k);

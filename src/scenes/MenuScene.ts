@@ -55,7 +55,7 @@ export class MenuScene extends Phaser.Scene {
     const pb = button(this, W / 2 + 128, 830, toClaim ? 'Bzz Pass !' : 'Bzz Pass', () => { this.scene.launch('Pass', { from: 'Menu' }); this.scene.pause(); }, { w: 230, h: 54, size: 19, fill: 0xffd166, shadow: 0xb08a2a });
     if (toClaim) this.tweens.add({ targets: pb, scale: 1.06, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     this.events.on('shopClosed', () => this.scene.restart());
-    text(this, W / 2, 900, view(this).touch ? 'Glisse pour voler · PIQUER pour piquer' : 'La souris guide le moustique · Clic (ou Espace) pour piquer', 15, T.dim);
+    button(this, W / 2, 900, 'Jouer en ligne', () => this.scene.start('Online'), { w: 486, h: 54, size: 20, fill: 0x9be7ff, shadow: 0x4f8fb0 });
 
     // Maladex (en haut à gauche)
     const mv0 = view(this), found = DEX.filter(dz => save.dex[dz.id]).length;
