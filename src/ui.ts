@@ -51,6 +51,15 @@ export function button(scene: Phaser.Scene, x: number, y: number, label: string,
   if (face === C.gold && o.fill === undefined) { face = 0x5fd63b; lip = 0x2e9120; }
   else if (face === C.border) { face = 0x3ea2ff; lip = 0x1c5fc7; }
   else if (face === C.gold) { face = 0xffcc33; lip = 0xcf8710; }
+  else {
+    // Couleurs pastel/anciennes → palette franche commune (vert, bleu, rouge, jaune, violet).
+    const fc = Phaser.Display.Color.IntegerToColor(face), hh = fc.h * 360;
+    if (fc.s > 0.25) {
+      const P: [number, number] = hh < 25 || hh >= 330 ? [0xff4d5e, 0xc22a3d] : hh < 70 ? [0xffcc33, 0xcf8710]
+        : hh < 165 ? [0x5fd63b, 0x2e9120] : hh < 250 ? [0x3ea2ff, 0x1c5fc7] : [0x9b6bff, 0x6236c9];
+      [face, lip] = P;
+    }
+  }
   const hi = lt(face, 22), r = Math.min(16, h / 2.6);
   const c = scene.add.container(x, y);
   const g = scene.add.graphics();

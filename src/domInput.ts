@@ -11,10 +11,10 @@ let styled = false;
 function css() {
   if (styled) return; styled = true;
   const s = document.createElement('style');
-  s.textContent = `.bzz-field{position:absolute;box-sizing:border-box;border:3px solid #3a3466;border-radius:12px;background:#221d40;
+  s.textContent = `.bzz-field{position:absolute;box-sizing:border-box;border:3px solid #14112a;border-radius:14px;background:#2a2270;box-shadow:inset 0 4px 0 rgba(0,0,0,.35),0 3px 0 #6a5fd8;
     color:#f4f1ff;font:800 17px Nunito,sans-serif;padding:0 14px;outline:none;-webkit-user-select:text;user-select:text;
     touch-action:manipulation;-webkit-appearance:none;appearance:none;z-index:10;caret-color:#ffd166}
-  .bzz-field::placeholder{color:#7d77a8}.bzz-field:focus{border-color:#ffd166;background:#2a2450}`;
+  .bzz-field::placeholder{color:#9d96d8}.bzz-field:focus{border-color:#ffd166;background:#33298a}`;
   document.head.appendChild(s);
 }
 

@@ -152,3 +152,93 @@ export function gbar(g: Phaser.GameObjects.Graphics, x: number, y: number, w: nu
     g.fillStyle(0xffffff, 0.4).fillRoundedRect(x + 3, y + 2, fw - 6, h * 0.3, h * 0.15);
   }
 }
+
+/* ---------- Ajouts « vitrine » : couleurs de rareté, lueurs douces, cartes, bouton avec icône ---------- */
+
+/** Couleurs vives de rareté (face, tranche sombre, reflet). */
+export const RARP: Record<'base' | 'commun' | 'rare' | 'epique' | 'legendaire' | 'pass', Pal> = {
+  base: [0x9a94c8, 0x6b6596, 0xc9c3ee],
+  commun: [0x4fb3f0, 0x2a73b0, 0x9fdcff],
+  rare: [0xff9a3c, 0xc8621c, 0xffc98a],
+  epique: [0xa66bff, 0x6a33c9, 0xd2b5ff],
+  legendaire: [0x3fd67a, 0x1f8f4c, 0x9dffbf],
+  pass: [0xff5d73, 0xae2138, 0xff9fab],
+};
+
+/** Textures douces générées une fois (lueur ronde, rayons, faisceau), à teinter. */
+export function softTex(scene: Phaser.Scene) {
+  const T = scene.textures;
+  if (!T.exists('ch_glow')) {
+    const c = T.createCanvas('ch_glow', 256, 256)!, x = c.getContext();
+    const g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
+    g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(0.35, 'rgba(255,255,255,0.35)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 256, 256); c.refresh();
+  }
+  if (!T.exists('ch_rays')) {
+    const c = T.createCanvas('ch_rays', 512, 512)!, x = c.getContext();
+    const g = x.createRadialGradient(256, 256, 20, 256, 256, 256);
+    g.addColorStop(0, 'rgba(255,255,255,0.55)'); g.addColorStop(0.5, 'rgba(255,255,255,0.18)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g;
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2, w = Math.PI / 22;
+      x.beginPath(); x.moveTo(256, 256); x.arc(256, 256, 256, a - w, a + w); x.closePath(); x.fill();
+    }
+    c.refresh();
+  }
+  if (!T.exists('ch_beam')) {
+    const c = T.createCanvas('ch_beam', 128, 256)!, x = c.getContext();
+    const g = x.createLinearGradient(0, 256, 0, 0);
+    g.addColorStop(0, 'rgba(255,255,255,0.75)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.beginPath(); x.moveTo(8, 256); x.lineTo(120, 256); x.lineTo(100, 0); x.lineTo(28, 0); x.closePath(); x.fill();
+    const h = x.createLinearGradient(0, 0, 128, 0);
+    h.addColorStop(0, 'rgba(0,0,0,1)'); h.addColorStop(0.5, 'rgba(0,0,0,0)'); h.addColorStop(1, 'rgba(0,0,0,1)');
+    x.globalCompositeOperation = 'destination-out'; x.fillStyle = h; x.fillRect(0, 0, 128, 256); c.refresh();
+  }
+}
+
+/** Lueur douce teintée (mode additif). */
+export function glowAt(s: Phaser.Scene, x: number, y: number, w: number, h: number, c: number, a = 0.5) {
+  softTex(s);
+  return s.add.image(x, y, 'ch_glow').setTint(c).setDisplaySize(w, h).setAlpha(a).setBlendMode(Phaser.BlendModes.ADD);
+}
+
+/** Carte de jeu : contour épais, tranche, liseré couleur, face violette, reflet en haut. */
+export function card3(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, p: Pal, o: { face?: number; sel?: boolean; r?: number } = {}) {
+  const r = o.r ?? 16;
+  if (o.sel) g.fillStyle(0xffe27a).fillRoundedRect(x - 7, y - 7, w + 14, h + 20, r + 6);
+  g.fillStyle(OUT).fillRoundedRect(x - 3, y - 3, w + 6, h + 12, r + 3);
+  g.fillStyle(p[1]).fillRoundedRect(x, y, w, h + 6, r);
+  g.fillStyle(p[0]).fillRoundedRect(x, y, w, h, r);
+  g.fillStyle(o.face ?? 0x4a3fb0).fillRoundedRect(x + 5, y + 5, w - 10, h - 10, r - 4);
+  g.fillStyle(0xffffff, 0.08).fillRoundedRect(x + 5, y + 5, w - 10, Math.min(34, h * 0.22), { tl: r - 4, tr: r - 4, bl: 0, br: 0 });
+  g.fillStyle(p[2], 0.55).fillRoundedRect(x + 10, y + 2, w - 20, 3, 1.5);
+  return g;
+}
+
+/** Bouton biseauté avec une icône (Bzz par défaut) à gauche du libellé. */
+export function gbtnIco(s: Phaser.Scene, x: number, y: number, w: number, h: number, label: string, p: Pal, onTap: () => void, size = Math.round(h * 0.42), icon = 'globule') {
+  const b = gbtn(s, x, y, w, h, label, p, onTap, size);
+  const ic = fit(s.add.image(0, -3, icon), Math.round(h * 0.5));
+  b.c.add(ic);
+  b.t.x = ic.displayWidth / 2 + 2; ic.x = b.t.x - b.t.width / 2 - ic.displayWidth / 2 - 4;
+  b.c.on('pointerdown', () => (ic.y = 2)); b.c.on('pointerup', () => (ic.y = -3)); b.c.on('pointerout', () => (ic.y = -3));
+  return b;
+}
+
+/** Pastille (puce) biseautée avec texte. */
+export function chip(s: Phaser.Scene, cx: number, cy: number, label: string, p: Pal, size = 13, minW = 0) {
+  const g = s.add.graphics(), t = hd(s, cx, cy - 1, label, size), w = Math.max(minW, t.width + 18), h = size + 12;
+  bevel(g, cx - w / 2, cy - h / 2, w, h, Math.min(10, h / 2.4), p, 3);
+  s.children.bringToTop(t);
+  return { g, t, w };
+}
+
+/** Bouton « fermer » rouge avec une croix dessinée. */
+export function closeBtn3(s: Phaser.Scene, x: number, y: number, go: () => void) {
+  const b = gbtn(s, x, y, 46, 42, '', PAL.red, go);
+  const ic = s.add.graphics();
+  for (const [w, c] of [[7, OUT], [4, 0xffffff]] as const) ic.lineStyle(w, c).beginPath().moveTo(-7, -10).lineTo(7, 4).moveTo(7, -10).lineTo(-7, 4).strokePath();
+  b.c.add(ic);
+  b.c.on('pointerdown', () => (ic.y = 5)); b.c.on('pointerup', () => (ic.y = 0)); b.c.on('pointerout', () => (ic.y = 0));
+  return b;
+}

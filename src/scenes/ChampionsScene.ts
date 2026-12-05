@@ -4,7 +4,7 @@ import { responsiveMenu, view } from '../view';
 import { save, persist } from '../save';
 import { sfx } from '../audio';
 import { text, fadeIn, keys, bz } from '../ui';
-import { OUT, PAL, type Pal, hd, bevel, gbtn, backBtn3, backdrop, fit } from '../ui3';
+import { OUT, PAL, type Pal, hd, bevel, gbtn, backBtn3, backdrop, fit, softTex } from '../ui3';
 import { wallet, openShop } from './ShopScene';
 import { liveAntennae } from '../antenna';
 import { mosKey, equipped, equip, item, NEED, RARITY, type Rarity } from '../cosmetics';
@@ -25,37 +25,6 @@ const RP: Record<Rarity, Pal> = {
   legendaire: [0x3fd67a, 0x1f8f4c, 0x9dffbf],
   pass: [0xff5d73, 0xae2138, 0xff9fab],
 };
-
-/** Textures douces générées une fois (lueur ronde, rayons, faisceau), teintées ensuite. */
-function softTex(scene: Phaser.Scene) {
-  const T = scene.textures;
-  if (!T.exists('ch_glow')) {
-    const c = T.createCanvas('ch_glow', 256, 256)!, x = c.getContext();
-    const g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
-    g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(0.35, 'rgba(255,255,255,0.35)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-    x.fillStyle = g; x.fillRect(0, 0, 256, 256); c.refresh();
-  }
-  if (!T.exists('ch_rays')) {
-    const c = T.createCanvas('ch_rays', 512, 512)!, x = c.getContext();
-    const g = x.createRadialGradient(256, 256, 20, 256, 256, 256);
-    g.addColorStop(0, 'rgba(255,255,255,0.55)'); g.addColorStop(0.5, 'rgba(255,255,255,0.18)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-    x.fillStyle = g;
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2, w = Math.PI / 22;
-      x.beginPath(); x.moveTo(256, 256); x.arc(256, 256, 256, a - w, a + w); x.closePath(); x.fill();
-    }
-    c.refresh();
-  }
-  if (!T.exists('ch_beam')) {
-    const c = T.createCanvas('ch_beam', 128, 256)!, x = c.getContext();
-    const g = x.createLinearGradient(0, 256, 0, 0);
-    g.addColorStop(0, 'rgba(255,255,255,0.75)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-    x.fillStyle = g; x.beginPath(); x.moveTo(8, 256); x.lineTo(120, 256); x.lineTo(100, 0); x.lineTo(28, 0); x.closePath(); x.fill();
-    const h = x.createLinearGradient(0, 0, 128, 0);
-    h.addColorStop(0, 'rgba(0,0,0,1)'); h.addColorStop(0.5, 'rgba(0,0,0,0)'); h.addColorStop(1, 'rgba(0,0,0,1)');
-    x.globalCompositeOperation = 'destination-out'; x.fillStyle = h; x.fillRect(0, 0, 128, 256); c.refresh();
-  }
-}
 
 /** Petite icône dessinée pour chaque compétence (pas d'émoji). */
 function statIcon(g: Phaser.GameObjects.Graphics, s: StatId, x: number, y: number, c: number) {

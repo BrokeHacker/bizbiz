@@ -10,7 +10,7 @@ import { sfx } from '../audio';
 import { Painter } from '../pixel/painter';
 import { bz, text, panel, button, bar, SECONDARY, starfield } from '../ui';
 import { tx, cap, glass, tag, clockIcon, GOLD_DARK } from '../ui2';
-import { hd, bevel, board, gbtn, ribbon, PAL, OUT } from '../ui3';
+import { hd, bevel, board, gbtn, ribbon, PAL, OUT, RARP, type Pal, softTex, glowAt, card3, gbtnIco, chip, closeBtn3, well, gbar, badge, fit, backdrop } from '../ui3';
 import { fragOffers, offerBought, buyFragOffer, champName, nextCost, level, frags, isChampion, stat, statFrac, STAT_NAME, STAT_COL, type StatId } from '../champions';
 import { ODDS, ODDS_BOSS } from '../loot';
 import { TIER_ORDER, TIERS_INFO } from '../chestArt';
@@ -18,7 +18,7 @@ import { lives, nextIn, fmt, addLife, watchAd, MAX_LIVES, REFILL_PRICE } from '.
 import { liveAntennae } from '../antenna';
 import { mosKey, SEASON, passState, starsHave, NEED, ITEMS, RARITY, locked, checkQuests, owned, equipped, equip, buy, item, dailyOffers, buyOffer, msToMidnight, type Item, type Kind, type Offer } from '../cosmetics';
 import { preview } from '../stylePreview';
-import { BOOSTERS, PACKS, WHEEL, CONTINUE_PRICE, purchase, buyBooster, bundlePrice, isUnlocked, count, spend, give, today, wheelReady, pickWheel, type BId, type Pack } from '../boosters';
+import { BOOSTERS, PACKS, WHEEL, CONTINUE_PRICE, purchase, buyBooster, bundlePrice, isUnlocked, count, spend, give, today, wheelReady, pickWheel, doneCount, type BId, type Pack } from '../boosters';
 
 /* ======================================================================
  * Fenêtres posées par-dessus une autre scène (qui est mise en pause) :
@@ -79,11 +79,15 @@ export function openShop(scene: Phaser.Scene, tab: ShopTab = 'gems', need = 0) {
 
 function veil(scene: Phaser.Scene, a = 0.86) {
   const v = view(scene);
-  if (a >= 0.9) starfield(scene);
+  if (a >= 0.9) backdrop(scene, v, 0x5b3fd1);
   else { const g = scene.add.graphics(); new Painter(g).rect(v.x0, v.y0, v.VW, v.VH, 0x05040c, a); }
   scene.add.zone(v.x0, v.y0, v.VW, v.VH).setOrigin(0).setInteractive(); // bloque les clics dessous
   return v;
 }
+
+type Add = <O extends Phaser.GameObjects.GameObject>(o: O) => O;
+const KIND_LABEL = { skin: 'Moustique', trail: 'Traînée', crack: 'Craquage', win: 'Victoire', chest: 'Coffre' } as const;
+const rp = (r: keyof typeof RARP) => RARP[r];
 
 export class ShopScene extends Phaser.Scene {
   landscapeReady = true;
@@ -91,7 +95,7 @@ export class ShopScene extends Phaser.Scene {
   private tabsC?: Phaser.GameObjects.Container; private drawTabs = () => {}; private from = ''; private tab: ShopTab = 'gems'; private need = 0;
   private kind: Kind = 'skin'; private sel: Item | null = null; private page = -1;
   private body: Phaser.GameObjects.Container | null = null;
-  private bal!: Phaser.GameObjects.Text; private balIc!: Phaser.GameObjects.Image;
+  private bal!: Phaser.GameObjects.Text; private balIc!: Phaser.GameObjects.Image; private balG!: Phaser.GameObjects.Graphics;
   /** Zone du contenu (sous les onglets), en coordonnées de monde. */
   private A = { x: 0, y: 0, w: 0, h: 0 };
 
@@ -99,204 +103,262 @@ export class ShopScene extends Phaser.Scene {
     if (d.kind) this.kind = d.kind; this.page = -1;
     this.events.off('shopClosed');
     this.from = d.from; this.tab = d.tab; this.need = d.need || 0;
-    centerCam(this); const v = veil(this, 0.94);
+    centerCam(this); const v = veil(this, 0.94); softTex(this);
     const L = v.x0 + 18, R = v.x1 - 18, Y0 = v.y0;
-    this.A = { x: L, y: Y0 + 84, w: R - L, h: v.y1 - 14 - (Y0 + 84) };
+    this.A = { x: L, y: Y0 + 78, w: R - L, h: v.y1 - 16 - (Y0 + 78) };
     text(this, L, Y0 + 32, 'BOUTIQUE', 28, T.gold).setOrigin(0, 0.5);
-    this.balIc = this.add.image(0, Y0 + 32, 'globule');
-    this.bal = text(this, 0, Y0 + 32, '', 20, T.white, { fontFamily: NUM }).setOrigin(1, 0.5);
-    button(this, R - 22, Y0 + 32, '×', () => this.close(), { w: 44, h: 40, size: 22, ...SECONDARY });
-    this.balR = R - 62;
+    this.balG = this.add.graphics();
+    this.balIc = fit(this.add.image(0, Y0 + 32, 'globule'), 26);
+    this.bal = hd(this, 0, Y0 + 31, '', 19).setOrigin(1, 0.5);
+    closeBtn3(this, R - 23, Y0 + 32, () => this.close());
+    this.balR = R - 60; this.balY = Y0 + 32;
     const tabs: [ShopTab, string][] = [['gems', 'BZZ'], ['offers', 'OFFRES'], ['champs', 'CHAMPIONS'], ['style', 'STYLE'], ['boosters', 'BONUS']];
-    const tw = [84, 104, 134, 96, 96], tx0 = L + 190;
-    this.drawTabs = () => { this.tabsC?.destroy(); this.tabsC = this.add.container(0, 0);
-      let x = tx0; tabs.forEach(([k, label], i) => { this.tabsC!.add(button(this, x + tw[i] / 2, Y0 + 32, label, () => { this.tab = k; this.sel = null; this.render(); }, { w: tw[i], h: 40, size: 15, ...(this.tab === k ? {} : SECONDARY) })); x += tw[i] + 8; }); };
+    const tw = [70, 92, 122, 82, 84], tx0 = L + 176;
+    this.drawTabs = () => {
+      this.tabsC?.destroy(); this.tabsC = this.add.container(0, 0);
+      let x = tx0;
+      tabs.forEach(([k, label], i) => {
+        const on = this.tab === k;
+        const b = gbtn(this, x + tw[i] / 2, Y0 + 32 - (on ? 3 : 0), tw[i], on ? 42 : 38, label, on ? PAL.yellow : PAL.blue, () => { this.tab = k; this.sel = null; this.page = -1; this.render(); }, 15);
+        if (!on) b.c.setAlpha(0.92);
+        this.tabsC!.add(b.c); x += tw[i] + 6;
+      });
+    };
     this.input.keyboard?.once('keydown-ESC', () => this.close());
     this.events.on('shopClosed', () => this.render());
     this.render();
   }
-  private balR = 0;
+  private balR = 0; private balY = 0;
 
   private close() {
     this.scene.stop();
     const f = this.scene.get(this.from); this.scene.resume(this.from); f.events.emit('shopClosed');
   }
 
-  /** Carte de boutique (fond + liseré), en coordonnées de monde. */
-  private card(add: <O extends Phaser.GameObjects.GameObject>(o: O) => O, x: number, y: number, w: number, h: number, edge: number = C.border, fill: number = C.panel2) {
-    const g = add(this.add.graphics()), p = new Painter(g);
-    const face = fill === C.panel2 || fill === C.panel ? 0x4a3fb0 : fill, rim = edge === C.border ? 0x7d70ee : edge;
-    const dkr = Phaser.Display.Color.IntegerToColor(rim).darken(30).color;
-    g.fillStyle(0x14112a).fillRoundedRect(x - 3, y - 3, w + 6, h + 12, 17);
-    g.fillStyle(dkr).fillRoundedRect(x, y, w, h + 6, 14);
-    g.fillStyle(rim).fillRoundedRect(x, y, w, h, 14);
-    g.fillStyle(face).fillRoundedRect(x + 4, y + 4, w - 8, h - 8, 11);
-    g.fillStyle(0xffffff, 0.08).fillRoundedRect(x + 4, y + 4, w - 8, Math.min(30, h * 0.25), { tl: 11, tr: 11, bl: 0, br: 0 });
-    return p;
+  /** Solde : pilule en relief (rose si un achat attend des Bzz). */
+  private drawBal() {
+    const short = this.need > save.gems;
+    this.bal.setText(short ? `${bz(save.gems)} · il manque ${bz(this.need - save.gems)}` : bz(save.gems)).setColor(short ? '#ff9fab' : '#ffffff');
+    const w = this.bal.width + 52, x = this.balR - w, y = this.balY, g = this.balG.clear();
+    g.fillStyle(OUT).fillRoundedRect(x - 3, y - 19, w + 6, 40, 20).fillStyle(0x2a2270).fillRoundedRect(x, y - 16, w, 34, 17).fillStyle(0x3d3399).fillRoundedRect(x, y - 16, w, 30, 15);
+    this.bal.x = this.balR - 12; this.balIc.x = x + 18;
   }
 
   private render() {
     if (this.detail && !this.detail.active) this.detail = null;
-    this.drawTabs(); this.body?.destroy(); const c = this.body = this.add.container(0, 0);
-    const short = this.need > save.gems;
-    this.bal.setText(short ? `${bz(save.gems)} · il manque ${bz(this.need - save.gems)}` : bz(save.gems)).setColor(short ? T.rose : T.white);
-    this.bal.x = this.balR; this.balIc.x = this.bal.x - this.bal.width - 18;
-    const add = <O extends Phaser.GameObjects.GameObject>(o: O) => { c.add(o); return o; };
-    const A = this.A;
+    this.drawTabs(); this.drawBal(); this.body?.destroy(); const c = this.body = this.add.container(0, 0);
+    const add: Add = o => { c.add(o); return o; };
     if (this.tab === 'style') return this.renderStyle(add);
     if (this.tab === 'offers') return this.renderOffers(add);
     if (this.tab === 'champs') return this.renderChamps(add);
-    if (this.tab === 'gems') {
-      // Une rangée de cartes verticales : Bzz Pass en tête, puis les packs.
-      const packs = PACKS.filter(pk => !(pk.once && save.bought[pk.id]));
-      const n = packs.length + (passState().premium ? 0 : 1), gap = 12, cw = Math.min(190, (A.w - gap * (n - 1)) / n), ch = Math.min(A.h - 30, 380);
-      let x = A.x + (A.w - (n * (cw + gap) - gap)) / 2; const y = A.y + 8, mx = (k: number) => x + k;
-      if (!passState().premium) {
-        this.card(add, x, y, cw, ch, C.gold, 0x2a2140);
-        const cr = add(this.add.image(mx(cw / 2), y + 100, 'crown').setScale(3));
-        this.tweens.add({ targets: cr, y: y + 92, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-        add(text(this, mx(cw / 2), y + 32, 'BZZ PASS', 22, T.gold));
-        add(text(this, mx(cw / 2), y + 180, SEASON.name.replace('Saison 1 · ', 'Saison '), 14, T.white));
-        add(text(this, mx(cw / 2), y + 204, '30 récompenses\nskins, Bzzlood, Bzz', 13, T.dim));
-        add(button(this, mx(cw / 2), y + ch - 40, SEASON.price, () => this.openPass(), { w: cw - 28, h: 50, size: 22, fill: 0xffd166, shadow: 0xb08a2a, font: NUM }));
-        x += cw + gap;
-      }
-      for (const pk of packs) {
-        const big = pk.id === 'starter', edge = big ? 0x7dffa8 : pk.tag ? C.pink : C.border, cx = x + cw / 2;
-        this.card(add, x, y, cw, ch, edge);
-        if (pk.tag || big) add(text(this, cx, y - 2, big ? 'UNE SEULE FOIS' : pk.tag!, 12, '#ffffff', { fontFamily: NUM, backgroundColor: big ? '#2f8a4a' : '#d63a55', padding: { x: 8, y: 3 }, stroke: undefined, strokeThickness: 0 }));
-        add(text(this, cx, y + 32, pk.name, 15, T.white, { wordWrap: { width: cw - 20 } }));
-        const sc = pk.gems >= 20000 ? 2.8 : pk.gems >= 10000 ? 2.5 : pk.gems >= 5000 ? 2.2 : 1.9;
-        add(this.add.image(cx, y + 108, 'globule').setScale(sc));
-        if (pk.gems >= 10000) { add(this.add.image(cx - 34, y + 128, 'globule').setScale(sc * 0.6)); add(this.add.image(cx + 34, y + 128, 'globule').setScale(sc * 0.6)); }
-        add(text(this, cx, y + 178, bz(pk.gems), 26, T.white, { fontFamily: NUM }));
-        if (pk.bonus) add(text(this, cx, y + 206, `+${bz(pk.bonus)} offerts`, 14, T.green, { fontFamily: NUM }));
-        if (pk.items) {
-          const ids = Object.keys(pk.items) as BId[], per = Math.min(6, ids.length), sp = Math.min(26, (cw - 30) / per);
-          ids.forEach((id, i) => add(this.add.image(cx - (per - 1) * sp / 2 + i * sp, y + 238, 'b_' + id).setScale(0.42)));
-          add(text(this, cx, y + 262, `×${Object.values(pk.items)[0]} de chaque bonus`, 12, T.dim));
-        }
-        if (big) {
-          add(this.add.zone(x, y, cw, ch - 70).setOrigin(0).setInteractive({ useHandCursor: true })).on('pointerup', () => { sfx.play('click'); this.openPack(pk); });
-          add(text(this, cx, y + ch - 84, 'Voir le détail ›', 13, T.sky));
-        }
-        add(button(this, cx, y + ch - 40, pk.price, async () => {
-          if (await purchase(pk)) { sfx.play('coin'); this.toast(`+${bz(pk.gems + (pk.bonus || 0))} Bzz !`); this.render(); }
-        }, { w: cw - 28, h: 50, size: 21, fill: 0x7dffa8, shadow: 0x3fae6a, font: NUM }));
-        x += cw + gap;
-      }
-      add(text(this, A.x + A.w / 2, A.y + A.h - 10, 'Démo : les achats sont simulés, rien n’est débité.', 13, T.dim));
-    } else {
-      // Bonus : grille 3 × 2
-      const cols = 3, gap = 14, cw = (A.w - gap * (cols - 1)) / cols, ch = (A.h - 40 - gap) / 2;
-      BOOSTERS.forEach((b, i) => {
-        const x = A.x + (i % cols) * (cw + gap), y = A.y + 4 + Math.floor(i / cols) * (ch + gap), ok = isUnlocked(b.id), cy = y + ch / 2;
-        this.card(add, x, y, cw, ch);
-        add(this.add.image(x + 50, cy - 18, 'b_' + b.id).setScale(1.2).setAlpha(ok ? 1 : 0.35));
-        if (ok) add(text(this, x + 50, cy + 32, `Stock : ${count(b.id)}`, 13, T.ice));
-        add(text(this, x + 100, y + 30, b.name, 18, ok ? T.white : '#c9c3ee').setOrigin(0, 0.5));
-        add(text(this, x + 100, y + 58, ok ? b.short : `Débloqué après ${b.need} missions`, 13, ok ? T.dim : '#c9c3ee', { align: 'left', wordWrap: { width: cw - 116 } }).setOrigin(0, 0));
-        if (ok) for (const [n, k] of [[1, 0], [3, 1]] as const) {
-          const price = bundlePrice(b.id, n), bw = (cw - 116 - 10) / 2;
-          add(button(this, x + 100 + bw / 2 + k * (bw + 10), y + ch - 34, `×${n} · ${bz(price)}`, () => {
-            if (buyBooster(b.id, n)) { sfx.play('coin'); this.toast(`+${n} ${b.name}`); this.render(); }
-            else { this.need = price; this.tab = 'gems'; this.render(); }
-          }, { w: bw, h: 44, size: 15, font: NUM, ...(n === 3 ? { fill: C.gold } : SECONDARY) }));
-        }
-      });
-      add(text(this, A.x + A.w / 2, A.y + A.h - 12, 'Lot de 3 : tu paies 2,5', 15, T.dim, { fontFamily: NUM }));
+    if (this.tab === 'gems') return this.renderGems(add);
+    return this.renderBoosters(add);
+  }
+
+  /** Petite entrée en cascade des cartes. */
+  private pop(objs: Phaser.GameObjects.GameObject[], i: number) {
+    for (const o of objs as (Phaser.GameObjects.GameObject & { y: number; alpha: number })[]) {
+      if (typeof o.y !== 'number') continue;
+      const y0 = o.y; o.y = y0 + 24; o.alpha = 0;
+      this.tweens.add({ targets: o, y: y0, alpha: 1, duration: 300, delay: i * 45, ease: 'Back.out' });
     }
   }
 
-  /** Onglet CHAMPIONS : ADN du jour (3 offres) + chances des coffres. */
-  private renderChamps(add: <O extends Phaser.GameObjects.GameObject>(o: O) => O) {
-    const A = this.A, offers = fragOffers(), oddsW = Math.min(330, A.w * 0.34), gap = 14;
+  /** Onglet BZZ : Bzz Pass puis les packs, en cartes verticales. */
+  private renderGems(add: Add) {
+    const A = this.A, packs = PACKS.filter(pk => !(pk.once && save.bought[pk.id]));
+    const n = packs.length + (passState().premium ? 0 : 1), gap = 12, cw = Math.min(170, (A.w - gap * (n - 1)) / n), ch = A.h - 30, f = Math.max(1, (ch - 70) / 260);
+    let x = A.x + (A.w - (n * (cw + gap) - gap)) / 2, k = 0; const y = A.y + 14;
+    const card = (p: Pal, draw: (cx: number) => void) => {
+      const first = this.body!.length, g = add(this.add.graphics()); card3(g, x, y, cw, ch, p);
+      draw(x + cw / 2); this.pop(this.body!.list.slice(first), k++); x += cw + gap;
+    };
+    if (!passState().premium) card(PAL.red, cx => {
+      add(glowAt(this, cx, y + 106 * f, cw * 1.3, 150, 0xffcc33, 0.55));
+      const cr = add(fit(this.add.image(cx, y + 106 * f, 'crown'), Math.min(96, cw - 40)));
+      this.tweens.add({ targets: cr, y: y + 98 * f, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      add(ribbon(this, cx, y + 4, cw - 18, 28, PAL.red, 'BZZ PASS', 15).g); add(this.children.list[this.children.list.length - 1]);
+      add(hd(this, cx, y + 176 * f, SEASON.name.replace('Saison 1 · ', 'Saison '), 17));
+      add(text(this, cx, y + 204 * f, '30 récompenses\nskins, Bzzlood, Bzz', 12, '#e4def9'));
+      add(gbtn(this, cx, y + ch - 36, cw - 22, 48, SEASON.price, PAL.yellow, () => this.openPass(), 20).c);
+    });
+    for (const pk of packs) {
+      const big = pk.id === 'starter', p = big ? PAL.green : pk.tag ? PAL.purple : PAL.blue;
+      card(p, cx => {
+        if (pk.tag || big) { const r = ribbon(this, cx, y + 4, cw - 18, 26, big ? PAL.green : PAL.red, big ? 'UNE SEULE FOIS' : pk.tag!, 13); add(r.g); add(r.t); }
+        add(hd(this, cx, y + 44 * f, pk.name, 15, '#ffffff', { wordWrap: { width: cw - 24 }, align: 'center' }));
+        const sc = pk.gems >= 20000 ? 74 : pk.gems >= 10000 ? 66 : pk.gems >= 5000 ? 58 : 50;
+        add(glowAt(this, cx, y + 112 * f, cw * 1.2, 130, 0xffcc33, 0.4));
+        if (pk.gems >= 10000) { add(fit(this.add.image(cx - 30, y + 128 * f, 'globule'), sc * 0.6)); add(fit(this.add.image(cx + 30, y + 128 * f, 'globule'), sc * 0.6)); }
+        const gl = add(fit(this.add.image(cx, y + 112 * f, 'globule'), sc));
+        this.tweens.add({ targets: gl, scale: gl.scale * 1.06, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+        add(hd(this, cx, y + 170 * f, bz(pk.gems), 26, '#ffe27a'));
+        if (pk.bonus) { const c = chip(this, cx, y + 200 * f, `+${bz(pk.bonus)} offerts`, PAL.green, 12); add(c.g); add(c.t); }
+        if (pk.items) {
+          const ids = Object.keys(pk.items) as BId[], per = Math.min(6, ids.length), sp = Math.min(24, (cw - 26) / per);
+          ids.forEach((id, i) => add(fit(this.add.image(cx - (per - 1) * sp / 2 + i * sp, y + 232 * f, 'b_' + id), 24)));
+          add(text(this, cx, y + 254 * f, `×${Object.values(pk.items)[0]} de chaque bonus`, 11, '#d9d3ff'));
+        }
+        if (big) add(this.add.zone(x, y, cw, ch - 70).setOrigin(0).setInteractive({ useHandCursor: true })).on('pointerup', () => { sfx.play('click'); this.openPack(pk); });
+        add(gbtn(this, cx, y + ch - 36, cw - 22, 48, pk.price, PAL.green, async () => {
+          if (await purchase(pk)) { sfx.play('coin'); this.toast(`+${bz(pk.gems + (pk.bonus || 0))} Bzz !`); this.render(); }
+        }, 20).c);
+      });
+    }
+    add(text(this, A.x + A.w / 2, A.y + A.h - 4, 'Démo : les achats sont simulés, rien n’est débité.', 11, '#c9c3ee'));
+  }
+
+  /** Onglet BONUS : grille 3 × 2 ; icône dans un écrin à gauche, achat ×1 / ×3 en bas. */
+  private renderBoosters(add: Add) {
+    const A = this.A, cols = 3, gap = 16, cw = (A.w - gap * (cols - 1)) / cols, ch = (A.h - 12 - gap) / 2;
+    BOOSTERS.forEach((b, i) => {
+      const first = this.body!.length;
+      const x = A.x + (i % cols) * (cw + gap), y = A.y + 8 + Math.floor(i / cols) * (ch + gap), ok = isUnlocked(b.id);
+      const g = add(this.add.graphics()); card3(g, x, y, cw, ch, ok ? PAL.purple : PAL.grey, { face: ok ? 0x4a3fb0 : 0x3a3478 });
+      const ws = Math.min(ch - 30, 120), wx = x + 14, wy = y + (ch - ws) / 2 - 2;
+      well(g, wx, wy, ws, ws, 16, ok ? 0x2a2270 : 0x241f52);
+      if (ok) add(glowAt(this, wx + ws / 2, wy + ws / 2, ws * 1.6, ws * 1.6, 0xb38cff, 0.5));
+      const ic = add(fit(this.add.image(wx + ws / 2, wy + ws / 2, 'b_' + b.id), ws * 0.66));
+      if (!ok) ic.setTint(0x9a94c8).setAlpha(0.55);
+      else this.tweens.add({ targets: ic, angle: { from: -4, to: 4 }, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      if (ok) { const bd = badge(this, wx + ws - 6, wy + 8, '×' + count(b.id), 0x8c60ff, 14); add(bd.g); add(bd.t); }
+      else { const lg = add(this.add.graphics()); lg.fillStyle(OUT).fillCircle(wx + ws - 8, wy + 10, 17).fillStyle(0x3a3478).fillCircle(wx + ws - 8, wy + 10, 14); add(fit(this.add.image(wx + ws - 8, wy + 10, 'lock'), 22)); }
+      const tx = wx + ws + 14, tw = x + cw - 14 - tx;
+      add(hd(this, tx, y + 34, b.name, 21).setOrigin(0, 0.5));
+      add(text(this, tx, y + 58, b.short, 15, '#e4def9', { align: 'left', wordWrap: { width: tw } }).setOrigin(0, 0));
+      if (ok) {
+        const bw = (tw - 8) / 2, by = y + ch - 32;
+        add(gbtnIco(this, tx + bw / 2, by, bw, 40, `×1 · ${bz(bundlePrice(b.id, 1))}`, PAL.blue, () => this.buyB(b.id, b.name, 1), 13).c);
+        add(gbtnIco(this, tx + bw * 1.5 + 8, by, bw, 40, `×3 · ${bz(bundlePrice(b.id, 3))}`, PAL.yellow, () => this.buyB(b.id, b.name, 3), 13).c);
+        const st = chip(this, tx + bw * 1.5 + 8, by - 28, '−17 %', PAL.red, 11); add(st.g); add(st.t);
+      } else {
+        const done = Math.min(doneCount(), b.need), by = y + ch - 40;
+        add(hd(this, tx, by - 18, `Termine ${b.need} missions`, 15, '#ffe27a').setOrigin(0, 0.5));
+        const pg = add(this.add.graphics()); gbar(pg, tx, by, tw, 20, done / b.need, 0xffcc33);
+        add(hd(this, tx + tw / 2, by + 10, `${done} / ${b.need}`, 13));
+      }
+      this.pop(this.body!.list.slice(first), i);
+    });
+  }
+  private buyB(id: BId, name: string, n: number) {
+    const price = bundlePrice(id, n);
+    if (buyBooster(id, n)) { sfx.play('coin'); this.toast(`+${n} ${name}`); this.render(); }
+    else { this.need = price; this.tab = 'gems'; this.render(); }
+  }
+
+  /** Onglet CHAMPIONS : Bzzlood du jour (3 offres) + chances des coffres. */
+  private renderChamps(add: Add) {
+    const A = this.A, offers = fragOffers(), oddsW = Math.min(300, A.w * 0.32), gap = 16;
     const ow = A.w - oddsW - gap, n = Math.max(1, offers.length), cw = (ow - gap * (n - 1)) / n, ch = A.h - 34;
     const left = () => { const ms = msToMidnight(); return `Bzzlood du jour · nouvelles offres dans ${Math.floor(ms / 3600000)} h ${String(Math.floor(ms / 60000) % 60).padStart(2, '0')}`; };
-    add(text(this, A.x + ow / 2, A.y + 6, left(), 14, T.dim, { fontFamily: NUM }));
-    if (!offers.length) add(text(this, A.x + ow / 2, A.y + A.h / 2, 'Débloque un champion pour recevoir des offres', 16, T.dim));
+    add(hd(this, A.x + ow / 2, A.y + 6, left(), 13, '#e4def9'));
+    if (!offers.length) add(hd(this, A.x + ow / 2, A.y + A.h / 2, 'Débloque un champion pour recevoir des offres', 16, '#e4def9'));
     offers.forEach((o, i) => {
-      const x = A.x + i * (cw + gap), y = A.y + 28, cx = x + cw / 2, done = offerBought(o), hl = i === 2;
-      this.card(add, x, y, cw, ch, hl ? C.gold : 0x8e6cff);
-      if (i === 0) add(text(this, cx, y - 2, 'TON CHAMPION', 12, '#ffffff', { fontFamily: NUM, backgroundColor: '#6a4fd8', padding: { x: 8, y: 3 }, stroke: undefined, strokeThickness: 0 }));
-      if (hl) add(text(this, cx, y - 2, 'MEILLEURE AFFAIRE', 12, '#1a1530', { fontFamily: NUM, backgroundColor: '#ffd166', padding: { x: 8, y: 3 }, stroke: undefined, strokeThickness: 0 }));
-      const g = new Painter(add(this.add.graphics())); g.circle(cx, y + 104, 58, 0x2a2450);
-      const im = add(this.add.image(cx, y + 104, mosKey('a', 2, o.id)).setScale(2)); liveAntennae(this, im);
-      this.tweens.add({ targets: im, y: y + 96, duration: 900 + i * 120, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-      add(text(this, cx, y + 186, champName(o.id), 17, T.white, { wordWrap: { width: cw - 16 } }));
-      add(text(this, cx, y + 216, `+${o.n} Bzzlood`, 26, '#ff7a8a', { fontFamily: NUM }));
-      const nc = nextCost(o.id);
-      add(text(this, cx, y + 244, nc ? `Niv. ${level(o.id)} · ${frags(o.id)} / ${nc.frags} Bzzlood` : 'Niveau max', 12, T.dim));
-      if (done) add(text(this, cx, y + ch - 40, 'ACHETÉ', 18, T.green, { fontFamily: NUM }));
-      else add(button(this, cx, y + ch - 40, bz(o.price), () => {
+      const first = this.body!.length;
+      const x = A.x + i * (cw + gap), y = A.y + 30, cx = x + cw / 2, done = offerBought(o), hl = i === 2;
+      const rar = rp(item(o.id, 'skin')?.rarity ?? 'base');
+      const g = add(this.add.graphics()); card3(g, x, y, cw, ch, hl ? PAL.yellow : i === 0 ? PAL.purple : PAL.blue);
+      if (i === 0 || hl) { const r = ribbon(this, cx, y + 2, Math.min(cw - 16, 170), 26, hl ? PAL.yellow : PAL.purple, hl ? 'MEILLEURE AFFAIRE' : 'TON CHAMPION', 12); add(r.g); add(r.t); }
+      // Mini-socle + champion
+      const f = Math.max(1, (ch - 60) / 270), sy = y + 30 + 86 * f;
+      add(glowAt(this, cx, sy - 20, cw * 1.1, 150, rar[0], 0.5));
+      const s = add(this.add.graphics());
+      s.fillStyle(OUT).fillEllipse(cx, sy + 30, 124, 34).fillStyle(rar[1]).fillEllipse(cx, sy + 31, 118, 28).fillStyle(rar[0]).fillEllipse(cx, sy + 26, 118, 22).fillStyle(rar[2], 0.6).fillEllipse(cx - 10, sy + 23, 70, 6);
+      const im = add(fit(this.add.image(cx, sy - 8, mosKey('a', 2, o.id)), Math.min(130 * Math.min(f, 1.4), cw - 40))); liveAntennae(this, im);
+      this.tweens.add({ targets: im, y: sy - 16, duration: 900 + i * 120, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      add(hd(this, cx, sy + 96, champName(o.id), 19));
+      add(hd(this, cx, sy + 96 + 36 * f, `+${o.n}`, 36, '#ff5d73'));
+      add(text(this, cx, sy + 96 + 60 * f, 'Bzzlood', 13, '#ff9fab'));
+      const nc = nextCost(o.id), bw = cw - 44, bx = cx - bw / 2, by = y + ch - 96;
+      const pg = add(this.add.graphics());
+      if (nc) {
+        gbar(pg, bx, by, bw, 16, frags(o.id) / nc.frags, 0xe8283c);
+        const after = Math.min(1, (frags(o.id) + o.n) / nc.frags), now = Math.min(1, frags(o.id) / nc.frags);
+        if (!done && after > now) { const gp = add(this.add.graphics()); gp.fillStyle(0xffffff, 0.85).fillRoundedRect(bx + bw * now, by, Math.max(6, bw * (after - now)), 14, 7); this.tweens.add({ targets: gp, alpha: 0.25, duration: 700, yoyo: true, repeat: -1 }); }
+        add(hd(this, cx, by + 7, `Niv. ${level(o.id)} · ${frags(o.id)} / ${nc.frags}`, 11));
+      } else add(hd(this, cx, by + 7, 'Niveau max', 13, '#ffe27a'));
+      if (done) { const c = chip(this, cx, y + ch - 36, '✓ ACHETÉ', PAL.grey, 16, cw - 40); add(c.g); add(c.t); }
+      else add(gbtnIco(this, cx, y + ch - 36, cw - 24, 48, bz(o.price), PAL.green, () => {
         if (buyFragOffer(o)) { sfx.play('coin'); this.toast(`+${o.n} Bzzlood ${champName(o.id)}`); this.render(); }
         else { this.need = o.price; this.tab = 'gems'; this.render(); }
-      }, { w: cw - 24, h: 50, size: 21, font: NUM, fill: 0x7dffa8, shadow: 0x3fae6a, icon: 'globule', iconScale: 0.8 }));
+      }, 20).c);
+      this.pop(this.body!.list.slice(first), i);
     });
     // Chances des coffres (obligatoire en boutique : on affiche les vraies probabilités)
-    const ox = A.x + A.w - oddsW, oy = A.y + 28, P = this.card(add, ox, oy, oddsW, ch, C.border, C.panel);
-    add(text(this, ox + oddsW / 2, oy + 26, 'CHANCES DES COFFRES', 15, T.gold));
-    add(text(this, ox + oddsW / 2, oy + 48, 'Coffres cachés dans les missions', 11, T.dim));
+    const ox = A.x + A.w - oddsW, oy = A.y + 30, g = add(this.add.graphics());
+    card3(g, ox, oy, oddsW, ch, PAL.purple, { face: 0x3d3399 });
+    add(hd(this, ox + oddsW / 2, oy + 26, 'CHANCES DES COFFRES', 15, '#ffe27a'));
+    add(text(this, ox + oddsW / 2, oy + 46, 'Coffres cachés dans les missions', 11, '#d9d3ff'));
+    const rh = Math.min(48, (ch - 150) / 4);
     TIER_ORDER.forEach((t, i) => {
-      const y = oy + 84 + i * 50, inf = TIERS_INFO[t];
-      const cg = add(this.add.graphics()); drawChest(cg, ox + 38, y + 10, 0.8, equipped('chest'), t, 0, 0);
-      add(text(this, ox + 78, y - 6, inf.name, 13, inf.css).setOrigin(0, 0.5));
-      add(text(this, ox + 78, y + 12, `${ODDS[t]} %  ·  boss : ${ODDS_BOSS[t]} %`, 12, T.white, { fontFamily: NUM }).setOrigin(0, 0.5));
+      const y = oy + 62 + i * (rh + 6), inf = TIERS_INFO[t];
+      well(g, ox + 12, y, oddsW - 24, rh, 12, 0x2a2270);
+      const cg = add(this.add.graphics()); drawChest(cg, ox + 38, y + rh / 2 + 4, 0.7, equipped('chest'), t, 0, 0);
+      add(hd(this, ox + 66, y + rh * 0.32, inf.name, 13, inf.css).setOrigin(0, 0.5));
+      add(text(this, ox + 66, y + rh * 0.72, `boss : ${ODDS_BOSS[t]} %`, 11, '#d9d3ff').setOrigin(0, 0.5));
+      add(hd(this, ox + oddsW - 22, y + rh / 2, `${ODDS[t]} %`, 17).setOrigin(1, 0.5));
     });
-    const ty = oy + 84 + 4 * 50 + 4;
-    P.rect(ox + 16, ty - 14, oddsW - 32, 2, C.border);
-    add(text(this, ox + 16, ty, 'Bzzlood par coffre : bois 3–6 · argent 10–18\nmagique 25–40 ×2 · or 60–100 ×3\nNouveau champion : 5 % argent, 25 % magique,\n60 % or (jamais en bois)', 11, T.dim, { align: 'left', lineSpacing: 3 }).setOrigin(0, 0));
+    const ty = oy + 62 + 4 * (rh + 6) + 4;
+    add(text(this, ox + 16, ty, 'Bzzlood : bois 3–6 · argent 10–18 · magique 25–40 ×2 · or 60–100 ×3. Nouveau champion : 5 % argent, 25 % magique, 60 % or.', 10, '#d9d3ff', { align: 'left', wordWrap: { width: oddsW - 32 }, lineSpacing: 2 }).setOrigin(0, 0));
   }
 
   /** Onglet STYLE : catégories à gauche, grille de cartes, détail de l'objet choisi. */
-  private renderStyle(add: <O extends Phaser.GameObjects.GameObject>(o: O) => O) {
+  private renderStyle(add: Add) {
     for (const i of checkQuests()) this.toast('Défi réussi : ' + i.name + ' !');
     const A = this.A, cats: [Kind, string][] = [['skin', 'Moustiques'], ['trail', 'Traînées'], ['crack', 'Craquages'], ['win', 'Victoires'], ['chest', 'Coffres']];
-    const lw = 130;
-    cats.forEach(([k, label], i) => add(button(this, A.x + lw / 2, A.y + 24 + i * 54, label, () => { this.kind = k; this.sel = null; this.page = -1; this.render(); }, { w: lw, h: 44, size: 15, ...(this.kind === k ? { fill: C.gold } : SECONDARY) })));
+    const lw = 128;
+    cats.forEach(([k, label], i) => {
+      const on = this.kind === k;
+      add(gbtn(this, A.x + lw / 2 + (on ? 6 : 0), A.y + 28 + i * 52, lw, 42, label, on ? PAL.yellow : PAL.blue, () => { this.kind = k; this.sel = null; this.page = -1; this.render(); }, 15).c);
+    });
     const list = ITEMS.filter(i => i.kind === this.kind), eq = equipped(this.kind);
     if (!this.sel || this.sel.kind !== this.kind) this.sel = list.find(i => i.id === eq) || list[0];
-    const gx = A.x + lw + 20, gw = A.w - lw - 20, gap = 10, rows = 2, gh = A.h - 56;
-    const ch = (gh - gap * (rows - 1)) / rows, cw = Math.min(170, ch * 1.2), cols = Math.max(1, Math.floor((gw + gap) / (cw + gap))), PER = cols * rows, pages = Math.ceil(list.length / PER);
+    const gx = A.x + lw + 24, gw = A.w - lw - 24, gap = 14, rows = 2, gh = A.h - 52;
+    const ch = (gh - gap * (rows - 1)) / rows - 6, cw = Math.min(150, ch * 0.92), cols = Math.max(1, Math.floor((gw + gap) / (cw + gap))), PER = cols * rows, pages = Math.ceil(list.length / PER);
     const ox = gx + (gw - (cols * (cw + gap) - gap)) / 2;
     if (this.page < 0) this.page = Math.max(0, Math.floor(list.indexOf(this.sel!) / PER));
     this.page = Math.min(this.page, pages - 1);
-    const py = A.y + A.h - 20, pcx = gx + gw / 2;
+    const py = A.y + A.h - 18, pcx = gx + gw / 2;
     if (pages > 1) {
       const go = (d: number) => { this.page = (this.page + d + pages) % pages; sfx.play('click'); this.render(); };
-      add(button(this, pcx - 100, py, '‹', () => go(-1), { w: 56, h: 36, size: 20, ...SECONDARY }));
-      add(button(this, pcx + 100, py, '›', () => go(1), { w: 56, h: 36, size: 20, ...SECONDARY }));
-      add(text(this, pcx, py, `${this.page + 1} / ${pages}`, 17, T.white, { fontFamily: NUM }));
-    } else add(text(this, pcx, py, 'Touche un objet pour le voir en grand', 13, T.dim));
+      add(gbtn(this, pcx - 90, py, 52, 34, '‹', PAL.blue, () => go(-1), 20).c);
+      add(gbtn(this, pcx + 90, py, 52, 34, '›', PAL.blue, () => go(1), 20).c);
+      add(hd(this, pcx, py - 2, `${this.page + 1} / ${pages}`, 17));
+    } else add(text(this, pcx, py, 'Touche un objet pour le voir en grand', 12, '#d9d3ff'));
     list.slice(this.page * PER, this.page * PER + PER).forEach((it, n) => {
-      const cx = ox + (n % cols) * (cw + gap) + cw / 2, cy = A.y + 4 + Math.floor(n / cols) * (ch + gap) + ch / 2, R = RARITY[it.rarity], sel = this.sel === it, own = owned(it);
-      const g = add(this.add.graphics()); const p = new Painter(g);
-      p.rrect(cx - cw / 2 - 3, cy - ch / 2 - 3, cw + 6, ch + 6, 14, sel ? 0xffffff : R.color);
-      p.rrect(cx - cw / 2, cy - ch / 2, cw, ch, 12, C.panel2);
-      p.rrect(cx - cw / 2, cy + ch / 2 - 30, cw, 30, 10, R.color, 0.35);
-      for (const o of preview(this, it, cx, cy - 18, Math.min(1.1, ch / 150))) add(o);
-      const lk = !own && it.rarity !== 'pass' ? locked(it) : null, q = it.quest;
-      const tag = it.id === eq ? 'ÉQUIPÉ' : own ? 'À toi' : it.rarity === 'pass' ? 'BZZ PASS' : q ? `DÉFI ${Math.min(q.cur(), q.max) >= 1000 ? Math.floor(q.cur() / 1000) + 'k' : Math.min(q.cur(), q.max)}/${q.max >= 1000 ? q.max / 1000 + 'k' : q.max}` : lk ? `${NEED[it.rarity]} ★` : bz(it.price);
-      const coin = !own && it.rarity !== 'pass' && !lk;
-      const tt = add(text(this, cx + (coin ? 10 : 0), cy + ch / 2 - 15, tag, 15, it.id === eq ? T.green : own ? T.white : q ? '#9dffbf' : lk ? '#8a84b0' : T.gold, { fontFamily: NUM }));
-      if (coin) add(this.add.image(tt.x - tt.width / 2 - 12, tt.y, 'globule').setScale(0.6));
-      if (!own) add(this.add.image(cx + cw / 2 - 16, cy - ch / 2 + 16, 'lock').setScale(0.5).setAlpha(0.8));
+      const first = this.body!.length;
+      const x = ox + (n % cols) * (cw + gap), y = A.y + 6 + Math.floor(n / cols) * (ch + gap + 6), cx = x + cw / 2, cy = y + ch / 2;
+      const own = owned(it), p = rp(it.rarity), isEq = it.id === eq;
+      const g = add(this.add.graphics()); card3(g, x, y, cw, ch, p, { face: own ? 0x4a3fb0 : 0x3a3478, sel: this.sel === it, r: 14 });
+      add(glowAt(this, cx, cy - 14, cw * 1.2, ch * 0.9, p[0], own ? 0.45 : 0.25));
+      const pv = preview(this, it, cx, cy - 14, Math.min(0.9, ch / 165));
+      for (const o of pv) { add(o); if (!own && it.kind === 'skin') (o as Phaser.GameObjects.Image).setTint?.(0x8c86b8); }
+      const lk = !own && it.rarity !== 'pass' ? locked(it) : null, q = it.quest, fy = y + ch - 18;
+      if (isEq) { const c = chip(this, cx, fy, '✓ ÉQUIPÉ', PAL.green, 12, cw - 24); add(c.g); add(c.t); }
+      else if (own) { const c = chip(this, cx, fy, 'À TOI', PAL.purple, 12, cw - 24); add(c.g); add(c.t); }
+      else if (it.rarity === 'pass') { const c = chip(this, cx, fy, 'BZZ PASS', PAL.red, 12, cw - 24); add(c.g); add(c.t); }
+      else if (q) { const c = chip(this, cx, fy, `DÉFI ${Math.min(q.cur(), q.max)}/${q.max}`, PAL.grey, 12, cw - 24); add(c.g); add(c.t); }
+      else if (lk) { const c = chip(this, cx, fy, `${NEED[it.rarity]} ★`, PAL.grey, 13, cw - 24); add(c.g); add(c.t); }
+      else { const c = chip(this, cx + 8, fy, bz(it.price), PAL.green, 13, cw - 40); add(c.g); add(c.t); add(fit(this.add.image(cx - c.w / 2 + 4, fy - 1, 'globule'), 22)); }
+      if (!own) { const lg = add(this.add.graphics()); lg.fillStyle(OUT).fillCircle(x + cw - 12, y + 12, 13).fillStyle(0x3a3478).fillCircle(x + cw - 12, y + 12, 10.5); add(fit(this.add.image(x + cw - 12, y + 12, 'lock'), 16)); }
       const z = add(this.add.zone(cx, cy, cw, ch).setInteractive({ useHandCursor: true }));
       z.on('pointerup', () => { sfx.play('click'); this.sel = it; this.render(); this.openDetail(it); });
+      this.pop(this.body!.list.slice(first), n);
     });
   }
 
-  /** Fond + cadre des fenêtres de détail (paysage : 820 × 500 au centre). */
-  private detailFrame(c: Phaser.GameObjects.Container, edge: number) {
+  /** Fond + cadre des fenêtres de détail (grand panneau au centre). */
+  private detailFrame(c: Phaser.GameObjects.Container, edge: Pal) {
     const v = view(this), bg = this.add.graphics(); c.add(bg);
-    new Painter(bg).rect(v.x0, v.y0, v.VW, v.VH, 0x05040c, 0.82);
-    const PW = Math.min(840, v.VW - 40), PH = Math.min(510, v.VH - 40), X0 = W / 2 - PW / 2, Y0 = 480 - PH / 2;
+    new Painter(bg).rect(v.x0, v.y0, v.VW, v.VH, 0x05040c, 0.8);
+    const PW = Math.min(840, v.VW - 40), PH = Math.min(500, v.VH - 40), X0 = W / 2 - PW / 2, Y0 = 480 - PH / 2;
     const shield = this.add.zone(v.x0, v.y0, v.VW, v.VH).setOrigin(0).setInteractive(); c.add(shield);
     shield.on('pointerup', (pt: Phaser.Input.Pointer) => { const wp = this.cameras.main.getWorldPoint(pt.x, pt.y); if (wp.y < Y0 || wp.y > Y0 + PH || wp.x < X0 || wp.x > X0 + PW) this.closeDetail(); });
     const g = this.add.graphics(), P = new Painter(g); c.add(g);
-    P.rrect(X0 - 4, Y0 - 4, PW + 8, PH + 8, 20, edge); P.rrect(X0, Y0, PW, PH, 17, C.panel);
-    c.add(button(this, X0 + PW - 30, Y0 + 26, '×', () => this.closeDetail(), { w: 44, h: 40, size: 22, ...SECONDARY }));
-    c.setAlpha(0); this.tweens.add({ targets: c, alpha: 1, duration: 160 });
+    card3(g, X0, Y0, PW, PH, edge, { face: 0x3d3399, r: 24 });
+    c.add(closeBtn3(this, X0 + PW - 30, Y0 + 28, () => this.closeDetail()).c);
+    c.setScale(0.92).setAlpha(0); c.setPosition(W / 2 * 0.08, 480 * 0.08);
+    this.tweens.add({ targets: c, alpha: 1, scale: 1, x: 0, y: 0, duration: 220, ease: 'Back.out' });
     return { X0, Y0, PW, PH, P, g };
   }
 
@@ -305,15 +367,14 @@ export class ShopScene extends Phaser.Scene {
   private closeDetail() { this.detailStop?.(); this.detailStop = null; this.detail?.destroy(); this.detail = null; }
   private openDetail(it: Item) {
     this.closeDetail();
-    const c = this.detail = this.add.container(0, 0).setDepth(50), R = RARITY[it.rarity], own = owned(it), eq = it.id === equipped(it.kind);
-    const { X0, Y0, PW, PH, P } = this.detailFrame(c, R.color);
+    const c = this.detail = this.add.container(0, 0).setDepth(50), R = RARITY[it.rarity], p = rp(it.rarity), own = owned(it), eq = it.id === equipped(it.kind);
+    const { X0, Y0, PW, PH, g } = this.detailFrame(c, p);
     const sx = X0 + 22, sy = Y0 + 22, sw = Math.round(PW * 0.5), sh = PH - 44, cx = sx + sw / 2, cy = sy + sh / 2;
-    P.rrect(sx, sy, sw, sh, 14, 0x0d0a1c);
-    for (let k = 0; k < 26; k++) { const h = (k * 7919) % 997; P.rect(sx + 10 + (h * 13) % (sw - 20), sy + 10 + (h * 31) % (sh - 20), 2, 2, 0xffffff, 0.25 + (k % 3) * 0.15); }
-    P.rrect(sx, sy + sh - 40, sw, 40, 12, R.color, 0.18);
+    well(g, sx, sy, sw, sh, 18, 0x1a1550);
+    const gl = glowAt(this, cx, cy, sw * 1.1, sh * 1.1, p[0], 0.45); c.add(gl);
     // Scène animée, découpée au cadre
     const stage = this.add.container(0, 0); c.add(stage);
-    const mk = this.make.graphics({}, false); mk.fillStyle(0xffffff).fillRoundedRect(sx, sy, sw, sh, 14);
+    const mk = this.make.graphics({}, false); mk.fillStyle(0xffffff).fillRoundedRect(sx, sy, sw, sh, 18);
     stage.setMask(mk.createGeometryMask());
     const fxg = this.add.graphics(), FP = new Painter(fxg), fx = new CosFx(); stage.add(fxg);
     const pool = new TxtPool(this, 51, o => stage.add(o));
@@ -353,40 +414,41 @@ export class ShopScene extends Phaser.Scene {
     this.detailStop = () => { ev.remove(); cel?.stop(); mk.destroy(); };
     // Infos (colonne de droite)
     const ix = sx + sw + (X0 + PW - sx - sw) / 2, iw = X0 + PW - sx - sw - 40;
-    const cat = ({ skin: 'Moustique', trail: 'Traînée', crack: 'Craquage', win: 'Victoire', chest: 'Coffre' } as const)[it.kind];
-    c.add(text(this, ix, Y0 + 84, it.name, 28, T.white, { fontFamily: FONT, wordWrap: { width: iw } }));
-    c.add(text(this, ix, Y0 + 130, `${R.label.toUpperCase()}  ·  ${cat.toUpperCase()}`, 13, R.css, { fontFamily: NUM, backgroundColor: '#1d1838', padding: { x: 10, y: 5 } }));
-    c.add(text(this, ix, Y0 + 186, it.desc, 16, T.dim, { wordWrap: { width: iw } }));
+    const cat = KIND_LABEL[it.kind];
+    const ch1 = chip(this, ix, Y0 + 60, `${R.label.toUpperCase()} · ${cat.toUpperCase()}`, p, 12); c.add(ch1.g); c.add(ch1.t);
+    c.add(hd(this, ix, Y0 + 104, it.name, 34, '#ffffff', { wordWrap: { width: iw }, align: 'center' }));
+    c.add(text(this, ix, Y0 + 150, it.desc, 15, '#e4def9', { wordWrap: { width: iw } }).setOrigin(0.5, 0));
     if (it.kind === 'skin' && isChampion(it.id)) {
-      const sy2 = Y0 + 250, bw = iw - 150;
+      const sy2 = Y0 + 232, bw = iw - 150, x0 = ix - iw / 2;
+      well(g, x0 - 8, sy2 - 20, iw + 16, 92, 14, 0x2a2270);
       (['spd', 'pow', 'res'] as StatId[]).forEach((s, i) => {
-        const yy = sy2 + i * 26, x0 = ix - iw / 2;
-        c.add(text(this, x0, yy, STAT_NAME[s], 13, T.white).setOrigin(0, 0.5));
-        bar(P, x0 + 100, yy - 5, bw, 10, statFrac(stat(it.id, s, 1)), STAT_COL[s], 0x2a2244);
-        c.add(text(this, x0 + 110 + bw, yy, String(stat(it.id, s, 1)), 13, T.white).setOrigin(0, 0.5));
+        const yy = sy2 + i * 26, v = stat(it.id, s, 1);
+        c.add(hd(this, x0 + 6, yy, STAT_NAME[s], 13).setOrigin(0, 0.5));
+        gbar(g, x0 + 100, yy - 6, bw, 12, statFrac(v), STAT_COL[s]);
+        c.add(hd(this, x0 + 110 + bw, yy, String(v), 13).setOrigin(0, 0.5));
       });
     }
-    const why = !own && it.rarity !== 'pass' ? locked(it) : null, q = it.quest, by = Y0 + PH - 60, ty = by - 52, bw2 = Math.min(320, iw);
-    if (eq) { c.add(text(this, ix, ty, 'Équipé', 16, T.green, { fontFamily: NUM })); c.add(button(this, ix, by, 'ÉQUIPÉ ✓', () => {}, { w: bw2, h: 60, size: 22, fill: 0x2f8a4a, shadow: 0x1f5a32 })); }
-    else if (own) { c.add(text(this, ix, ty, 'Dans ta collection', 16, T.dim, { fontFamily: NUM })); c.add(button(this, ix, by, 'ÉQUIPER', () => { equip(it); sfx.play('power'); this.toast(it.name + ' équipé !'); this.render(); this.openDetail(it); }, { w: bw2, h: 60, size: 24 })); }
-    else if (it.rarity === 'pass') { c.add(text(this, ix, ty, 'Récompense du Bzz Pass', 16, T.rose, { fontFamily: NUM })); c.add(button(this, ix, by, 'VOIR LE BZZ PASS', () => { this.closeDetail(); this.openPass(); }, { w: bw2, h: 60, size: 20, fill: 0xff5d73, shadow: 0xa8304a })); }
+    const why = !own && it.rarity !== 'pass' ? locked(it) : null, q = it.quest, by = Y0 + PH - 58, ty = by - 50, bw2 = Math.min(320, iw);
+    if (eq) c.add(gbtn(this, ix, by, bw2, 58, '✓ ÉQUIPÉ', PAL.green, () => {}, 22).c);
+    else if (own) { c.add(text(this, ix, ty, 'Dans ta collection', 14, '#e4def9')); c.add(gbtn(this, ix, by, bw2, 58, 'ÉQUIPER', PAL.blue, () => { equip(it); sfx.play('power'); this.toast(it.name + ' équipé !'); this.render(); this.openDetail(it); }, 24).c); }
+    else if (it.rarity === 'pass') { c.add(hd(this, ix, ty, 'Récompense du Bzz Pass', 15, '#ff9fab')); c.add(gbtn(this, ix, by, bw2, 58, 'VOIR LE BZZ PASS', PAL.red, () => { this.closeDetail(); this.openPass(); }, 20).c); }
     else if (q) {
-      const cur = Math.min(q.cur(), q.max), k = cur / q.max;
-      c.add(text(this, ix, ty, `Défi : ${q.label}`, 15, '#9dffbf', { fontFamily: NUM, wordWrap: { width: iw } }));
-      P.rrect(ix - bw2 / 2, by - 14, bw2, 28, 14, 0x1d1838); P.rrect(ix - bw2 / 2, by - 14, Math.max(28, bw2 * k), 28, 14, 0x7dffa8);
-      c.add(text(this, ix, by, `${bz(cur)} / ${bz(q.max)}`, 16, T.white, { fontFamily: NUM }));
+      const cur = Math.min(q.cur(), q.max);
+      c.add(hd(this, ix, ty, `Défi : ${q.label}`, 15, '#9dffbf', { wordWrap: { width: iw }, align: 'center' }));
+      gbar(g, ix - bw2 / 2, by - 12, bw2, 24, cur / q.max, 0x5fd63b);
+      c.add(hd(this, ix, by, `${bz(cur)} / ${bz(q.max)}`, 15));
     }
     else if (why) {
-      c.add(text(this, ix, ty, `Il te faut ${NEED[it.rarity]} ★ de campagne (tu en as ${starsHave()})`, 14, T.rose, { fontFamily: NUM, wordWrap: { width: iw } }));
-      c.add(button(this, ix, by, bz(it.price), () => {}, { w: bw2, h: 60, size: 26, font: NUM, icon: 'lock', iconScale: 0.7, fill: 0x4a4570, shadow: 0x2a2648, color: '#8a84b0' }));
+      c.add(hd(this, ix, ty, `Il te faut ${NEED[it.rarity]} ★ de campagne (tu en as ${starsHave()})`, 14, '#ff9fab', { wordWrap: { width: iw }, align: 'center' }));
+      c.add(gbtnIco(this, ix, by, bw2, 58, bz(it.price), PAL.grey, () => {}, 24, 'lock').c);
     }
     else {
       const ok = save.gems >= it.price;
-      c.add(text(this, ix, ty, ok ? `Tu as ${bz(save.gems)} Bzz` : `Il te manque ${bz(it.price - save.gems)} Bzz`, 15, ok ? T.dim : T.rose, { fontFamily: NUM }));
-      c.add(button(this, ix, by, bz(it.price), () => {
+      c.add(text(this, ix, ty, ok ? `Tu as ${bz(save.gems)} Bzz` : `Il te manque ${bz(it.price - save.gems)} Bzz`, 14, ok ? '#e4def9' : '#ff9fab'));
+      c.add(gbtnIco(this, ix, by, bw2, 58, bz(it.price), PAL.green, () => {
         if (buy(it)) { sfx.play('coin'); this.toast(it.name + ' !'); this.render(); this.openDetail(it); }
         else { this.closeDetail(); this.need = it.price; this.tab = 'gems'; this.render(); }
-      }, { w: bw2, h: 60, size: 28, font: NUM, fill: 0x7dffa8, shadow: 0x3fae6a, icon: 'globule', iconScale: 1 }));
+      }, 26).c);
     }
   }
 
@@ -394,96 +456,112 @@ export class ShopScene extends Phaser.Scene {
   private openPack(pk: Pack) {
     this.closeDetail();
     const c = this.detail = this.add.container(0, 0).setDepth(50);
-    const { X0, Y0, PW, PH, P } = this.detailFrame(c, 0x7dffa8);
+    const { X0, Y0, PW, PH, g } = this.detailFrame(c, PAL.green);
     const lx = X0 + PW * 0.27;
-    c.add(text(this, lx, Y0 + 50, pk.name, 28, T.white, { fontFamily: FONT }));
-    c.add(text(this, lx, Y0 + 86, pk.once ? 'Une seule fois · pour bien démarrer' : 'Ce qu’il y a dedans', 14, T.green, { fontFamily: NUM }));
-    P.rrect(X0 + 24, Y0 + 116, PW * 0.54 - 48, 200, 14, 0x0d0a1c);
-    const gl = this.add.image(lx, Y0 + 190, 'globule').setScale(3.4); c.add(gl);
-    this.tweens.add({ targets: gl, y: Y0 + 180, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    c.add(text(this, lx, Y0 + 268, `${bz(pk.gems + (pk.bonus || 0))} Bzz`, 30, T.gold, { fontFamily: NUM }));
-    c.add(text(this, lx, Y0 + 298, 'De quoi t’offrir tes premiers looks', 13, T.dim));
+    c.add(hd(this, lx, Y0 + 50, pk.name, 28));
+    c.add(text(this, lx, Y0 + 84, pk.once ? 'Une seule fois · pour bien démarrer' : 'Ce qu’il y a dedans', 13, '#9dffbf'));
+    well(g, X0 + 24, Y0 + 108, PW * 0.54 - 48, 200, 16, 0x1a1550);
+    c.add(glowAt(this, lx, Y0 + 180, 300, 220, 0xffcc33, 0.5));
+    const gl = fit(this.add.image(lx, Y0 + 180, 'globule'), 110); c.add(gl);
+    this.tweens.add({ targets: gl, y: Y0 + 170, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    c.add(hd(this, lx, Y0 + 266, `${bz(pk.gems + (pk.bonus || 0))} Bzz`, 30, '#ffe27a'));
     const items = Object.entries(pk.items || {}) as [BId, number][];
     let value = pk.gems + (pk.bonus || 0);
     const rx = X0 + PW * 0.54, step = Math.min(58, (PH - 120) / Math.max(1, items.length));
-    c.add(text(this, rx, Y0 + 50, 'BONUS', 13, T.dim, { fontFamily: NUM }).setOrigin(0, 0.5));
+    c.add(hd(this, rx, Y0 + 50, 'BONUS', 15, '#ffe27a').setOrigin(0, 0.5));
     items.forEach(([id, n], i) => {
       const b = BOOSTERS.find(x => x.id === id)!, y = Y0 + 92 + i * step; value += b.price * n;
-      c.add(this.add.image(rx + 22, y, 'b_' + id).setScale(0.62));
-      c.add(text(this, rx + 52, y - 9, b.name, 16, T.white).setOrigin(0, 0.5));
-      c.add(text(this, rx + 52, y + 11, b.kind === 'pre' ? `${b.short} · avant la mission` : `${b.short} · en partie`, 12, T.dim, { align: 'left' }).setOrigin(0, 0.5));
-      c.add(text(this, X0 + PW - 28, y, `×${n}`, 20, T.green, { fontFamily: NUM }).setOrigin(1, 0.5));
+      c.add(fit(this.add.image(rx + 22, y, 'b_' + id), 36));
+      c.add(hd(this, rx + 52, y - 9, b.name, 15).setOrigin(0, 0.5));
+      c.add(text(this, rx + 52, y + 11, b.kind === 'pre' ? `${b.short} · avant la mission` : `${b.short} · en partie`, 11, '#d9d3ff', { align: 'left' }).setOrigin(0, 0.5));
+      c.add(hd(this, X0 + PW - 28, y, `×${n}`, 20, '#7dffa8').setOrigin(1, 0.5));
     });
-    const by = Y0 + PH - 56;
-    c.add(text(this, lx, by - 92, `Vaut ${bz(value)} Bzz en boutique`, 16, T.gold, { fontFamily: NUM }));
-    c.add(text(this, lx, by - 66, 'Les bonus pas encore débloqués\nt’attendent dans ton stock.', 12, T.dim));
-    c.add(button(this, lx, by, pk.price, async () => {
+    const by = Y0 + PH - 54;
+    c.add(hd(this, lx, by - 84, `Vaut ${bz(value)} Bzz en boutique`, 16, '#ffe27a'));
+    c.add(text(this, lx, by - 58, 'Les bonus pas encore débloqués t’attendent dans ton stock.', 11, '#d9d3ff'));
+    c.add(gbtn(this, lx, by, 300, 58, pk.price, PAL.green, async () => {
       if (await purchase(pk)) { sfx.play('coin'); this.closeDetail(); this.toast(`+${bz(pk.gems + (pk.bonus || 0))} Bzz !`); this.render(); }
-    }, { w: 300, h: 60, size: 28, font: NUM, fill: 0x7dffa8, shadow: 0x3fae6a }));
+    }, 26).c);
   }
 
   /** Onglet OFFRES : offres du jour + lot du week-end, en cartes côte à côte. */
-  private renderOffers(add: <O extends Phaser.GameObjects.GameObject>(o: O) => O) {
+  private renderOffers(add: Add) {
     const A = this.A, { offers, weekend } = dailyOffers();
     const left = () => { const ms = msToMidnight(); return `Nouvelles offres dans ${Math.floor(ms / 3600000)} h ${String(Math.floor(ms / 60000) % 60).padStart(2, '0')}`; };
-    const cd = add(text(this, A.x + A.w / 2, A.y + 6, left(), 14, T.dim, { fontFamily: NUM }));
+    const cd = add(hd(this, A.x + A.w / 2, A.y + 6, left(), 13, '#e4def9'));
     this.time.addEvent({ delay: 30000, loop: true, callback: () => cd.active && cd.setText(left()) });
-    const all: (Offer | null)[] = [...offers, weekend], n = all.length, gap = 14, cw = Math.min(260, (A.w - gap * (n - 1)) / n), ch = A.h - 100;
-    let x = A.x + (A.w - (n * (cw + gap) - gap)) / 2; const y = A.y + 30;
+    const all: (Offer | null)[] = [...offers, weekend], n = all.length, gap = 16, cw = Math.min(240, (A.w - gap * (n - 1)) / n), ch = A.h - 92, f = Math.max(1, (ch - 60) / 230);
+    let x = A.x + (A.w - (n * (cw + gap) - gap)) / 2; const y = A.y + 32;
     all.forEach((o, k) => {
-      const cx = x + cw / 2, isWe = k === all.length - 1;
+      const first = this.body!.length, cx = x + cw / 2, isWe = k === all.length - 1;
       if (!o) {
-        this.card(add, x, y, cw, ch, C.border, C.panel);
-        add(text(this, cx, y + ch / 2 - 20, 'LOT DU WEEK-END', 17, T.gold));
-        add(text(this, cx, y + ch / 2 + 14, 'Revient samedi :\nun skin + une traînée à −30 %', 13, T.dim));
-        x += cw + gap; return;
+        const g = add(this.add.graphics()); card3(g, x, y, cw, ch, PAL.grey, { face: 0x3a3478 });
+        add(fit(this.add.image(cx, y + ch / 2 - 70, 'lock'), 54)).setAlpha(0.8); add(hd(this, cx, y + ch / 2 - 22, 'LOT DU WEEK-END', 17, '#ffe27a'));
+        add(text(this, cx, y + ch / 2 + 12, 'Revient samedi :\nun skin + une traînée à −30 %', 12, '#d9d3ff'));
+        this.pop(this.body!.list.slice(first), k); x += cw + gap; return;
       }
-      const R = RARITY[o.items[0].rarity], hl = k === 0 || isWe;
-      this.card(add, x, y, cw, ch, hl ? C.gold : R.color);
-      add(text(this, cx, y - 2, isWe ? 'WEEK-END' : o.tag, 12, '#1a1530', { fontFamily: NUM, backgroundColor: '#ffd166', padding: { x: 8, y: 3 }, stroke: undefined, strokeThickness: 0 }));
-      o.items.forEach((it, i) => { for (const ob of preview(this, it, cx + (o.items.length > 1 ? (i - 0.5) * 80 : 0), y + 96, 0.95)) add(ob); });
-      add(text(this, cx, y + 176, o.items.map(i => i.name).join(' + '), 16, T.white, { wordWrap: { width: cw - 20 } }));
-      add(text(this, cx, y + 208, o.items.length > 1 ? 'Lot · 2 objets' : R.label + ' · ' + ({ skin: 'Moustique', trail: 'Traînée', crack: 'Craquage', win: 'Victoire', chest: 'Coffre' } as const)[o.items[0].kind], 12, o.items.length > 1 ? T.gold : R.css, { fontFamily: NUM }));
-      const full = add(text(this, cx, y + 232, `${bz(o.full)} Bzz`, 14, '#8a84b0', { fontFamily: NUM }));
-      const st = add(this.add.graphics()); st.fillStyle(0xff5d73, 1).fillRect(full.x - full.width / 2 - 2, full.y - 1, full.width + 4, 2);
-      if (o.items.every(owned)) add(text(this, cx, y + ch - 40, 'ACHETÉ', 18, T.green, { fontFamily: NUM }));
-      else add(button(this, cx, y + ch - 40, bz(o.price), () => {
+      const p = rp(o.items[0].rarity), hl = k === 0 || isWe;
+      const g = add(this.add.graphics()); card3(g, x, y, cw, ch, hl ? PAL.yellow : p);
+      const r = ribbon(this, cx, y + 2, Math.min(cw - 16, 160), 26, isWe ? PAL.red : PAL.yellow, isWe ? 'WEEK-END' : o.tag, 13); add(r.g); add(r.t);
+      const py = y + 30 + 66 * f; add(glowAt(this, cx, py, cw * 1.3, 170 * f, p[0], 0.5));
+      o.items.forEach((it, i) => { for (const ob of preview(this, it, cx + (o.items.length > 1 ? (i - 0.5) * 80 : 0), py, 0.9 * Math.min(f, 1.35))) add(ob); });
+      const ny = y + ch - 150; add(hd(this, cx, ny, o.items.map(i => i.name).join(' + '), 16, '#ffffff', { wordWrap: { width: cw - 20 }, align: 'center' }));
+      add(text(this, cx, ny + 26, o.items.length > 1 ? 'Lot · 2 objets' : RARITY[o.items[0].rarity].label + ' · ' + KIND_LABEL[o.items[0].kind], 12, o.items.length > 1 ? '#ffe27a' : RARITY[o.items[0].rarity].css));
+      const full = add(hd(this, cx, ny + 52, `${bz(o.full)} Bzz`, 16, '#c9c3ee'));
+      const st = add(this.add.graphics()); st.fillStyle(0xff3b55, 1).fillRect(full.x - full.width / 2 - 3, full.y - 1, full.width + 6, 3);
+      const pct = Math.round((1 - o.price / o.full) * 100);
+      if (o.items.every(owned)) { const c = chip(this, cx, y + ch - 36, '✓ ACHETÉ', PAL.grey, 16, cw - 40); add(c.g); add(c.t); }
+      else add(gbtnIco(this, cx, y + ch - 36, cw - 24, 48, bz(o.price), PAL.green, () => {
         if (buyOffer(o)) { sfx.play('coin'); this.toast('Offre achetée !'); this.render(); }
         else { this.need = o.price; this.tab = 'gems'; this.render(); }
-      }, { w: cw - 28, h: 50, size: 22, font: NUM, fill: 0x7dffa8, shadow: 0x3fae6a, icon: 'globule', iconScale: 0.8 }));
+      }, 20).c);
+      this.pop(this.body!.list.slice(first), k);
       x += cw + gap;
     });
-    if (!offers.length) add(text(this, A.x + A.w / 2, A.y + A.h / 2, 'Gagne des étoiles pour débloquer les offres', 16, T.dim));
-    add(button(this, A.x + A.w / 2, A.y + A.h - 30, 'BZZ PASS · SAISON NOËL', () => this.openPass(), { w: 360, h: 50, size: 18, fill: 0xff5d73, shadow: 0xa8304a }));
+    if (!offers.length) add(hd(this, A.x + A.w / 2, A.y + A.h / 2, 'Gagne des étoiles pour débloquer les offres', 16, '#e4def9'));
+    add(gbtn(this, A.x + A.w / 2, A.y + A.h - 30, 360, 48, 'BZZ PASS · SAISON NOËL', PAL.red, () => this.openPass(), 18).c);
   }
 
   private openPass() { this.scene.launch('Pass', { from: 'Shop' }); this.scene.pause(); }
 
   private toast(s: string) {
-    const t = text(this, W / 2, 470, s, 28, T.green).setDepth(60);
+    const t = hd(this, W / 2, 470, s, 30, '#7dffa8').setDepth(60);
     this.tweens.add({ targets: t, y: 420, alpha: 0, duration: 1100, ease: 'Cubic.out', onComplete: () => t.destroy() });
   }
 }
 
-/** Seconde chance après un échec : on paie en Bzz pour reprendre la partie. */
+/** Popup commun : voile, planche centrée, ruban-titre. Retourne le centre et la taille. */
+function popup(s: Phaser.Scene, title: string, rp: Pal, pw0 = 620, ph0 = 360, a = 0.8) {
+  const v = centerCam(s); veil(s, a);
+  const CX = (v.x0 + v.x1) / 2, CY = (v.y0 + v.y1) / 2 + 10;
+  const pw = Math.min(v.VW - 60, pw0), ph = Math.min(v.VH - 70, ph0), px = CX - pw / 2, py = CY - ph / 2;
+  const g = s.add.graphics(); board(g, px, py, pw, ph);
+  const c = s.add.container(0, 0); c.add(g);
+  const r = ribbon(s, CX, py - 8, Math.min(pw - 60, 340), 46, rp, title, 26); c.add(r.g); c.add(r.t);
+  c.setScale(0.9).setAlpha(0).setPosition(CX * 0.1, CY * 0.1);
+  s.tweens.add({ targets: c, scale: 1, alpha: 1, x: 0, y: 0, duration: 220, ease: 'Back.out' });
+  return { CX, CY, pw, ph, px, py, g, c };
+}
+
+/** Seconde chance après un échec : continuer contre des Bzz, ou abandonner. */
 export class ContinueScene extends Phaser.Scene {
   landscapeReady = true;
   constructor() { super('Continue'); }
   create(d: { title: string; sub: string; left: string; n: number; timeout: boolean; onYes: () => void; onNo: () => void }) {
-    centerCam(this); veil(this, 0.78);
-    panel(this, 60, 230, W - 120, 520, 0x2a1220, C.pink);
-    text(this, W / 2, 290, d.title, 36, T.pink);
-    text(this, W / 2, 334, d.sub, 16, T.dim, { wordWrap: { width: W - 180 } });
-    text(this, W / 2, 392, 'Si près du but…', 18, T.white);
-    text(this, W / 2, 428, d.left, 18, T.gold, { wordWrap: { width: W - 180 } }).setOrigin(0.5, 0);
+    const { CX, py, pw, ph, g, c } = popup(this, d.title, PAL.red, 640, 380, 0.78);
+    c.add(text(this, CX, py + 46, d.sub, 15, '#e4def9', { wordWrap: { width: pw - 80 } }));
+    well(g, CX - pw / 2 + 30, py + 70, pw - 60, 96, 16, 0x2a2270);
+    c.add(hd(this, CX, py + 92, 'Si près du but…', 18));
+    c.add(hd(this, CX, py + 122, d.left, 17, '#ffe27a', { wordWrap: { width: pw - 100 }, align: 'center' }).setOrigin(0.5, 0));
     const price = CONTINUE_PRICE[Math.min(d.n, CONTINUE_PRICE.length - 1)];
-    text(this, W / 2, 528, d.timeout ? '+20 secondes pour finir' : 'Reprends là où tu en étais, avec 2 vies', 16, T.ice);
+    c.add(text(this, CX, py + 188, d.timeout ? '+20 secondes pour finir' : 'Reprends là où tu en étais, avec 2 vies', 15, '#9de8ff'));
     // Pas de boutique en plein niveau : sans assez de Bzz, le bouton est grisé.
     const ok = save.gems >= price;
     const yes = () => { if (ok && spend(price)) { sfx.play('power'); this.scene.stop(); d.onYes(); } else sfx.play('miss'); };
-    button(this, W / 2, 600, `CONTINUER · ${bz(price)}`, yes, { w: 320, h: 62, size: 26, font: NUM, icon: 'globule', iconScale: 1, ...(ok ? { fill: 0x7dffa8, shadow: 0x3fae6a } : { fill: 0x4a4570, shadow: 0x2a2648, color: '#8a84b0' }) });
-    text(this, W / 2, 650, ok ? `Tu as ${bz(save.gems)} Bzz` : `Pas assez de Bzz (tu en as ${bz(save.gems)})`, 16, ok ? T.dim : T.rose, { fontFamily: NUM });
-    button(this, W / 2, 704, 'Abandonner', () => { this.scene.stop(); d.onNo(); }, { w: 200, h: 46, size: 17, ...SECONDARY });
+    const b = gbtnIco(this, CX + 90, py + ph - 70, 300, 60, `CONTINUER · ${bz(price)}`, ok ? PAL.green : PAL.grey, yes, 22);
+    c.add(b.c); if (ok) this.tweens.add({ targets: b.c, scale: 1.04, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    c.add(hd(this, CX + 90, py + ph - 28, ok ? `Tu as ${bz(save.gems)} Bzz` : `Pas assez de Bzz (tu en as ${bz(save.gems)})`, 13, ok ? '#d9d3ff' : '#ff9fab'));
+    c.add(gbtn(this, CX - 170, py + ph - 70, 160, 52, 'Abandonner', PAL.red, () => { this.scene.stop(); d.onNo(); }, 15).c);
   }
 }
 
@@ -492,16 +570,18 @@ export class PauseScene extends Phaser.Scene {
   landscapeReady = true;
   constructor() { super('Pause'); }
   create(d: { name: string; obj: string; online: boolean; onResume: () => void; onRestart?: () => void; onQuit: () => void }) {
-    centerCam(this); veil(this, 0.8);
-    panel(this, 70, 250, W - 140, 470, C.panel, C.gold);
-    text(this, W / 2, 304, 'PAUSE', 40, T.gold, { fontFamily: FONT });
-    text(this, W / 2, 352, d.name, 18, T.white);
-    text(this, W / 2, 392, d.obj, 16, T.dim, { wordWrap: { width: W - 200 } }).setOrigin(0.5, 0);
-    if (d.online) text(this, W / 2, 448, 'En ligne, la partie continue pendant la pause.', 14, T.rose);
+    const { CX, py, pw, ph, g, c } = popup(this, 'PAUSE', PAL.yellow, 560, 350);
+    c.add(hd(this, CX, py + 50, d.name, 20));
+    well(g, CX - pw / 2 + 30, py + 72, pw - 60, 64, 14, 0x2a2270);
+    c.add(text(this, CX, py + 104, d.obj, 14, '#e4def9', { wordWrap: { width: pw - 90 } }));
+    if (d.online) c.add(hd(this, CX, py + 152, 'En ligne, la partie continue pendant la pause.', 13, '#ff9fab'));
     const close = (f: () => void) => { this.scene.stop(); f(); };
-    button(this, W / 2, 510, 'REPRENDRE', () => close(d.onResume), { w: 320, h: 64, size: 24, fill: 0x7dffa8, shadow: 0x3fae6a });
-    if (d.onRestart) button(this, W / 2, 590, 'Recommencer', () => close(d.onRestart!), { w: 260, h: 52, size: 19, ...SECONDARY });
-    button(this, W / 2, d.onRestart ? 660 : 600, d.online ? 'Quitter la salle' : 'Quitter le niveau', () => close(d.onQuit), { w: 260, h: 52, size: 19, fill: 0x4a2030, shadow: 0x2a1018, color: '#ffb3c0' });
+    c.add(gbtn(this, CX, py + ph - 116, 300, 60, 'REPRENDRE', PAL.green, () => close(d.onResume), 24).c);
+    const y2 = py + ph - 46;
+    if (d.onRestart) {
+      c.add(gbtn(this, CX - 110, y2, 200, 48, 'Recommencer', PAL.blue, () => close(d.onRestart!), 16).c);
+      c.add(gbtn(this, CX + 110, y2, 200, 48, d.online ? 'Quitter la salle' : 'Quitter', PAL.red, () => close(d.onQuit), 16).c);
+    } else c.add(gbtn(this, CX, y2, 240, 48, d.online ? 'Quitter la salle' : 'Quitter le niveau', PAL.red, () => close(d.onQuit), 16).c);
     this.input.keyboard?.once('keydown-ESC', () => close(d.onResume));
   }
 }
@@ -511,35 +591,36 @@ export class LivesScene extends Phaser.Scene {
   landscapeReady = true;
   constructor() { super('Lives'); }
   create(d: { from: string; onReady?: () => void }) {
-    centerCam(this); veil(this);
+    const k = lives(), full = k >= MAX_LIVES;
+    const { CX, py, pw, ph, g, c } = popup(this, full ? 'VIES AU MAX' : k ? 'TES VIES' : 'PLUS DE VIES !', PAL.red, 600, full && !d.onReady ? 230 : 380, 0.9);
     const close = (ready = false) => {
       this.scene.stop(); this.scene.resume(d.from); this.scene.get(d.from).events.emit('shopClosed');
       if (ready && d.onReady) d.onReady();
     };
-    panel(this, 60, 200, W - 120, 560, 0x2a1220, C.pink);
-    const k = lives(), full = k >= MAX_LIVES;
-    text(this, W / 2, 244, full ? 'VIES AU MAX' : k ? 'TES VIES' : 'PLUS DE VIES !', 32, T.pink);
-    const hy = 304;
-    for (let i = 0; i < MAX_LIVES; i++) this.add.image(W / 2 + (i - 2) * 64, hy, 'heart').setScale(1.7).setAlpha(i < k ? 1 : 0.22);
-    const timer = text(this, W / 2, 360, '', 20, T.white, { fontFamily: NUM });
+    c.add(closeBtn3(this, CX + pw / 2 - 14, py + 14, () => close(false)).c);
+    well(g, CX - 170, py + 40, 340, 74, 18, 0x2a2270);
+    c.add(glowAt(this, CX, py + 77, 420, 140, 0xff5d73, 0.35));
+    for (let i = 0; i < MAX_LIVES; i++) {
+      const h = c.add(fit(this.add.image(CX + (i - 2) * 62, py + 77, 'heart'), 48).setAlpha(i < k ? 1 : 0.25)) as unknown as Phaser.GameObjects.Image;
+      if (i < k) this.tweens.add({ targets: h, scale: h.scale * 1.1, duration: 500, delay: i * 90, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    }
+    const timer = hd(this, CX, py + 138, '', 19); c.add(timer);
     const upd = () => {
-      const ms = nextIn();
-      timer.setText(lives() >= MAX_LIVES ? 'Tu as toutes tes vies !' : `Prochaine vie dans ${fmt(ms)}`);
+      timer.setText(lives() >= MAX_LIVES ? 'Tu as toutes tes vies !' : `Prochaine vie dans ${fmt(nextIn())}`);
       if (lives() !== k) this.scene.restart(d);
     };
     upd(); this.time.addEvent({ delay: 1000, loop: true, callback: upd });
-    text(this, W / 2, 392, 'Une vie revient toutes les 20 min', 16, T.dim, { fontFamily: NUM });
+    c.add(text(this, CX, py + 164, 'Une vie revient toutes les 20 min', 13, '#d9d3ff'));
     if (!full) {
-      button(this, W / 2, 458, 'Regarder une pub · +1', () => this.ad(() => { addLife(1); sfx.play('power'); close(true); }),
-        { w: 380, h: 60, size: 22, ...SECONDARY, font: NUM });
-      button(this, W / 2, 538, `Le plein (5) · ${bz(REFILL_PRICE)}`, () => {
+      const bw = (pw - 80) / 2, by = py + ph - 80;
+      c.add(gbtn(this, CX - bw / 2 - 10, by, bw, 60, 'PUB · +1 VIE', PAL.blue, () => this.ad(() => { addLife(1); sfx.play('power'); close(true); }), 19).c);
+      c.add(gbtnIco(this, CX + bw / 2 + 10, by, bw, 60, `LE PLEIN · ${bz(REFILL_PRICE)}`, PAL.green, () => {
         if (spend(REFILL_PRICE)) { addLife(MAX_LIVES); sfx.play('coin'); close(true); }
         else { this.scene.launch('Shop', { from: 'Lives', tab: 'gems', need: REFILL_PRICE }); this.scene.pause(); }
-      }, { w: 380, h: 62, size: 24, font: NUM, fill: 0x7dffa8, shadow: 0x3fae6a, icon: 'globule', iconScale: 1 });
-      text(this, W / 2, 586, `Tu as ${bz(save.gems)} Bzz`, 16, T.dim, { fontFamily: NUM });
-    }
+      }, 18).c);
+      c.add(hd(this, CX + bw / 2 + 10, by + 44, `Tu as ${bz(save.gems)} Bzz`, 12, '#d9d3ff'));
+    } else if (d.onReady) c.add(gbtn(this, CX, py + ph - 70, 260, 60, 'JOUER', PAL.green, () => close(true), 24).c);
     this.events.on('shopClosed', () => this.scene.restart(d));
-    button(this, W / 2, 700, full && d.onReady ? 'Jouer' : 'Fermer', () => close(full), { w: 200, h: 48, size: 18, ...(full && d.onReady ? {} : SECONDARY) });
   }
 
   /** Pub simulée : 5 secondes d'écran « publicité ». */
@@ -548,9 +629,10 @@ export class LivesScene extends Phaser.Scene {
     const vw = view(this);
     const g = this.add.graphics(); new Painter(g).rect(vw.x0, vw.y0, vw.VW, vw.VH, 0x000000, 1); v.add(g);
     v.add(this.add.zone(vw.x0, vw.y0, vw.VW, vw.VH).setOrigin(0).setInteractive());
-    v.add(text(this, W / 2, 420, 'PUBLICITÉ', 34, T.white));
-    v.add(text(this, W / 2, 470, '(démo : pas de vraie pub)', 16, T.dim));
-    const c = text(this, W / 2, 560, '5', 48, T.gold, { fontFamily: NUM }); v.add(c);
+    const cx = (vw.x0 + vw.x1) / 2, cy = (vw.y0 + vw.y1) / 2;
+    v.add(hd(this, cx, cy - 50, 'PUBLICITÉ', 34));
+    v.add(text(this, cx, cy - 10, '(démo : pas de vraie pub)', 15, '#a9a4cf'));
+    const c = hd(this, cx, cy + 60, '5', 52, '#ffe27a'); v.add(c);
     let n = 5;
     this.time.addEvent({ delay: 1000, repeat: 4, callback: async () => {
       n--; c.setText(String(n));

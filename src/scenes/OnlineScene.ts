@@ -83,7 +83,7 @@ export class OnlineScene extends Phaser.Scene {
       : [['star', 'Mêmes missions', 'L’hôte choisit le niveau'], ['drop', 'Score commun', 'Vos piqûres s’additionnent']];
     tips.forEach(([ic, t1, t2], k) => {
       const x = X - 227 + k * 234, y = Y0 + 372;
-      P.rrect(x, y, 220, 92, 14, C.ink); P.rrect(x + 3, y + 3, 214, 86, 12, 0x1d1838);
+      panel(this, x, y, 220, 92, C.panel2);
       this.add.image(x + 40, y + 46, ic).setScale(ic === 'crown' ? 1.6 : 1.4);
       text(this, x + 74, y + 30, t1, 18, T.white, { align: 'left' }).setOrigin(0, 0.5);
       text(this, x + 74, y + 62, t2, 13, T.dim, { align: 'left', wordWrap: { width: 136 } }).setOrigin(0, 0.5);
@@ -178,7 +178,7 @@ export class OnlineScene extends Phaser.Scene {
     for (let s = 0; s < L.max; s++) {
       const p = L.players.find(x => x.slot === s), y = this.Y0 + 74 + s * 70, R0 = this.R0, RW = this.RW;
       const brawl = L.mode === 'brawl', tm = s % 2;
-      c.add(panel(this, R0, y, RW, 60, p ? C.panel2 : 0x141226, p && p.id === room.id ? C.gold : brawl ? (tm ? 0xff8a9a : 0x9be7ff) : C.border));
+      c.add(panel(this, R0, y, RW, 60, p ? C.panel2 : C.panel, p && p.id === room.id ? C.gold : brawl ? (tm ? 0xff8a9a : 0x9be7ff) : C.border));
       if (!p) { c.add(text(this, R0 + RW / 2, y + 30, brawl ? `Place libre · ${TEAM_NAME[tm]}` : 'En attente d’un joueur…', 16, '#c9c3ee')); continue; }
       const tex = mosKey('a', 2, p.skin);
       c.add(this.add.image(R0 + 46, y + 30, this.textures.exists(tex) ? tex : mosKey('a', 2, 'classique')).setScale(1.2));
