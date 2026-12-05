@@ -1,6 +1,8 @@
 import { sfx } from './audio';
 import { musicOn } from './settings';
 import { save } from './save';
+import './songs';
+import menuUrl from './assets/music/menu.mp3?url';
 import { TRACKS, type Api, type Opt, type TrackId } from './musicTracks';
 
 /**
@@ -73,6 +75,51 @@ class Player {
   }
 }
 
+/** Pistes enregistrées (fichiers audio) : remplacent la version synthétisée quand elles existent. */
+const FILES: Partial<Record<TrackId, string>> = { main: menuUrl };
+const FILE_GAIN = 0.75, XF = 1.2;
+const raw: Partial<Record<TrackId, Promise<ArrayBuffer>>> = {};
+const decoded = new Map<TrackId, Promise<AudioBuffer>>();
+// Le téléchargement commence tout de suite ; le décodage attend le contexte audio.
+for (const id of Object.keys(FILES) as TrackId[]) raw[id] = fetch(FILES[id]!).then(r => r.arrayBuffer());
+function bufferOf(id: TrackId, ac: BaseAudioContext) {
+  if (!decoded.has(id)) decoded.set(id, raw[id]!.then(b => ac.decodeAudioData(b.slice(0))));
+  return decoded.get(id)!;
+}
+
+/** Lecture d'un fichier en boucle, avec un fondu enchaîné à la jointure. */
+class FilePlayer {
+  readonly out: GainNode;
+  private timer = 0;
+  private dead = false;
+  constructor(public readonly id: TrackId, ac: AudioContext, vol: number) {
+    this.out = ac.createGain();
+    this.out.gain.setValueAtTime(0.0001, ac.currentTime);
+    this.out.gain.setTargetAtTime(vol, ac.currentTime, 0.12);
+    this.out.connect(ac.destination);
+    bufferOf(id, ac).then(buf => {
+      if (this.dead) return;
+      let next = ac.currentTime + 0.05, first = true;
+      const one = () => {
+        const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf;
+        g.gain.setValueAtTime(first ? FILE_GAIN : 0.0001, next);
+        if (!first) g.gain.linearRampToValueAtTime(FILE_GAIN, next + XF);
+        const endAt = next + buf.duration;
+        g.gain.setValueAtTime(FILE_GAIN, endAt - XF); g.gain.linearRampToValueAtTime(0.0001, endAt);
+        s.connect(g); g.connect(this.out); s.start(next); s.stop(endAt + 0.05);
+        first = false; next = endAt - XF;
+      };
+      one();
+      this.timer = window.setInterval(() => { if (ac.currentTime > next - 3) one(); }, 500);
+    }).catch(() => { /* fichier indisponible : silence */ });
+  }
+  end(ac: AudioContext) {
+    this.dead = true; clearInterval(this.timer);
+    const o = this.out; o.gain.cancelScheduledValues(ac.currentTime); o.gain.setTargetAtTime(0, ac.currentTime, 0.18);
+    setTimeout(() => o.disconnect(), 1400);
+  }
+}
+
 function sched(tr: typeof TRACKS[TrackId], syn: Synth, i: number, t: number) {
   const s = i % (tr.song.length * 16);
   tr.play(syn, tr.song[Math.floor(s / 16)], s % 16, t);
@@ -80,7 +127,7 @@ function sched(tr: typeof TRACKS[TrackId], syn: Synth, i: number, t: number) {
 
 class Music {
   private want: TrackId | null = null;
-  private cur: Player | null = null;
+  private cur: Player | FilePlayer | null = null;
 
   constructor() {
     sfx.onUnlock = () => { if (this.want) this.begin(); };
@@ -99,7 +146,7 @@ class Music {
   private begin() {
     const ac = sfx.ctx; if (!ac || !this.want || this.cur?.id === this.want) return;
     this.drop();
-    this.cur = new Player(this.want, ac, musicOn() ? 1 : 0.0001);
+    this.cur = new (FILES[this.want] ? FilePlayer : Player)(this.want, ac, musicOn() ? 1 : 0.0001);
   }
 }
 
