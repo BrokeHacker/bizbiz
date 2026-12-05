@@ -229,20 +229,17 @@ export class Renderer {
       cs.draw(this.gOver, this.fxTxt, w.t);
     }
     if (ch && ch.open > 0 && ch.items.length) {
-      // Butin qui sort du coffre : une ligne par objet, en colonne au-dessus du coffre (4 s).
-      const age = w.t - ch.at, n = ch.items.length;
-      if (age < 4.5) {
-        const fade = age > 3.8 ? 1 - (age - 3.8) / 0.7 : 1, rh = 34, top = ch.y - 70 - n * rh;
-        const cx = clamp(ch.x, 150, (w.plan ? w.plan.MW : W) - 150);
-        this.gOver.rrect(cx - 130, top - 44, 260, n * rh + 58, 12, 0x0c0a1c, 0.82 * fade);
-        this.fxTxt.get('COFFRE OUVERT !', cx, top - 24, 20, '#ffd166', { alpha: fade });
-        ch.items.forEach((it, i) => {
-          const k = Math.min(1, Math.max(0, (age - 0.15 - i * 0.22) / 0.25)); if (k <= 0) return;
-          const y = top + 6 + i * rh + (1 - k) * 30, a = k * fade, ix = cx - 100;
-          if (it.icon === 'xp') { this.gOver.rrect(ix - 15, y - 10, 30, 20, 6, 0xff5d73, a); this.fxTxt.get('XP', ix, y, 12, '#1a1530', { alpha: a, stroke: false }); }
-          else { const im = this.overImg.get(it.icon, ix, y, it.icon.startsWith('b_') ? 0.42 : it.icon === 'star' ? 0.55 : 0.85, 0, a); if (it.icon === 'star') im.setTint(0x9dffbf); }
-          this.fxTxt.get(it.label, ix + 22, y, 17, it.css, { alpha: a, ox: 0 });
-        });
+      // Coffre ouvert mais contenu gardé secret : il ne se révèle qu'en fin de mission (si elle est réussie).
+      const age = w.t - ch.at, inf = TIERS_INFO[ch.tier as Tier];
+      if (age < 3.6) {
+        const fade = age > 2.9 ? 1 - (age - 2.9) / 0.7 : 1, pop = Math.min(1, age / 0.25), cx = clamp(ch.x, 150, (w.plan ? w.plan.MW : W) - 150), top = ch.y - 150;
+        this.gOver.rrect(cx - 140, top - 20 + (1 - pop) * 20, 280, 96, 14, 0x0c0a1c, 0.85 * fade);
+        this.fxTxt.get(inf.name.toUpperCase() + ' !', cx, top + 2, 19, inf.css, { alpha: fade });
+        for (let i = 0; i < 3; i++) {
+          const k = Math.min(1, Math.max(0, (age - 0.2 - i * 0.18) / 0.25)), bob = Math.sin(w.t * 6 + i * 1.7) * 4;
+          if (k > 0) this.fxTxt.get('?', cx - 46 + i * 46, top + 36 + bob + (1 - k) * 20, 30, '#ffd166', { alpha: k * fade });
+        }
+        this.fxTxt.get('Surprise en fin de mission !', cx, top + 64, 13, '#c9c4bb', { alpha: fade });
       }
     }
     if (ch && ch.open <= 0) {
@@ -856,13 +853,13 @@ export class Renderer {
     if (w.plan) this.drawDoorArrows();
     this.drawChestArrow();
     const cc = w.chest;
-    if (cc && cc.open > 0 && cc.items.length && w.t - cc.at > 3.6) {
-      // Rappel permanent : butin en attente, gardé seulement si la mission est réussie.
-      const txt = 'Coffre : ' + cc.items.map(i => i.label).join(' · ');
-      const y = this.wide ? 120 : 148, bw = Math.min(this.v.VW - 20, 620), bx = (this.v.VW - bw) / 2;
+    if (cc && cc.open > 0 && cc.items.length && w.t - cc.at > 3.2) {
+      // Rappel permanent : un coffre mystère en poche, ouvert seulement si la mission est réussie.
+      const inf = TIERS_INFO[cc.tier as Tier], txt = `${inf.name} en poche · contenu mystère ???`;
+      const y = this.wide ? 120 : 148, bw = Math.min(this.v.VW - 20, 420), bx = (this.v.VW - bw) / 2;
       this.gHud.rrect(bx, y, bw, 46, 10, 0x0c0a1c, 0.8);
-      this.hudTxt.get(txt, this.v.VW / 2, y + 14, 14, '#ffd166', { wrap: bw - 20 });
-      this.hudTxt.get('Réussis la mission pour le garder', this.v.VW / 2, y + 34, 12, '#c9c4bb');
+      this.hudTxt.get(txt, this.v.VW / 2, y + 14, 14, inf.css, { wrap: bw - 20 });
+      this.hudTxt.get('Réussis la mission pour l\'ouvrir', this.v.VW / 2, y + 34, 12, '#c9c4bb');
     }
 
     // Bonus en partie : icône, stock (ou + pour en acheter), minuteur de l'effet en cours

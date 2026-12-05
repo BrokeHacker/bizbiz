@@ -151,7 +151,7 @@ export class EndScene extends Phaser.Scene {
     if (epi) text(this, lx, Y + 376, d.record ? (L.daily ? 'Meilleur score du jour !' : 'Nouveau record Épidémie !') : L.daily ? `Ton meilleur aujourd'hui : ${save.daily.best.toLocaleString('fr-FR')}` : `Record : ${save.epiBest.toLocaleString('fr-FR')}`, 15, d.record ? T.green : T.dim);
     else if (!L.infinite && !L.brawl) text(this, lx, Y + 376, `${d.cracks} craquage${d.cracks > 1 ? 's' : ''} · ${d.bites} piqûre${d.bites > 1 ? 's' : ''} · ${d.livesLost} vie${d.livesLost > 1 ? 's' : ''} perdue${d.livesLost > 1 ? 's' : ''}`, 15, T.dim);
 
-    if (d.chestLost) text(this, lx, Y + 404, 'Coffre perdu… Réussis la mission pour le garder !', 15, T.rose);
+    if (d.chestLost) text(this, lx, Y + 404, 'Coffre perdu… son contenu restera un mystère !', 15, T.rose);
     if (d.chest) this.time.delayedCall(1100, () => this.reveal(d.chest!.tier as Tier, d.chest!.loot));
 
     /* Partage : résultat + lien qui transmet la souche */
