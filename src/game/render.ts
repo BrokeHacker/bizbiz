@@ -1,5 +1,5 @@
 import { CosFx } from './cosfx';
-import { mosKey, equipped } from '../cosmetics';
+import { mosKey, equipped, antennaColors } from '../cosmetics';
 import { drawChest, TIERS_INFO, TIER_ORDER, type Tier } from '../chestArt';
 import Phaser from 'phaser';
 import { dzColor, dzName, dzCss } from '../data/diseases';
@@ -531,6 +531,48 @@ export class Renderer {
     if (w.mos.length > 1) w.mos.forEach((o, i) => { if (i !== w.me && !o.gone && !w.hiddenFor(o, me)) this.drawOne(o, true, ghost(o)); });
     this.drawOne(me, false, ghost(me));
   }
+  /** État physique des antennes (bout de chaque antenne, en coordonnées monde) par moustique. */
+  private ant = new WeakMap<object, { t: number; p: { x: number; y: number; vx: number; vy: number }[] }>();
+
+  /**
+   * Antennes souples : chaque bout est un ressort amorti qui suit sa position de repos.
+   * Elles traînent quand le moustique accélère ou tourne, rebondissent, et frémissent au repos.
+   */
+  private antennae(m: World['m'], skin: string, qa: number, alpha: number) {
+    const { c, tip } = antennaColors(skin), cs = Math.cos(qa), sn = Math.sin(qa), t = this.w.t;
+    const X = Math.round(m.x), Y = Math.round(m.y);
+    const rot = (dx: number, dy: number) => ({ x: X + dx * cs - dy * sn, y: Y + dx * sn + dy * cs });
+    let st = this.ant.get(m);
+    if (!st) { st = { t, p: [] }; this.ant.set(m, st); }
+    const dt = Math.min(0.05, Math.max(0, t - st.t)); st.t = t;
+    const sp = Math.hypot(m.vx, m.vy);
+    for (let i = 0; i < 2; i++) {
+      const sy = i ? 1 : -1;
+      // Repos : racine sur le front, bout relevé ; en vol rapide, elles se couchent un peu vers l'arrière.
+      const fold = Math.min(1, sp / 900);
+      const wob = Math.sin(t * 7.3 + i * 2.1) * 0.6 + Math.sin(t * 13.1 + i) * 0.3;
+      const root = rot(10.5, -0.5 + sy * 2);
+      const rest = rot(15.5 - fold * 3.5, -0.5 + sy * (7 - fold * 2.5) + wob);
+      let p = st.p[i];
+      if (!p || Math.hypot(p.x - rest.x, p.y - rest.y) > 40) p = st.p[i] = { x: rest.x, y: rest.y, vx: 0, vy: 0 };
+      // Ressort amorti (sous-pas pour rester stable même à 20 i/s).
+      const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n;
+      for (let k = 0; k < n; k++) {
+        p.vx += ((rest.x - p.x) * 420 - p.vx * 14) * h; p.vy += ((rest.y - p.y) * 420 - p.vy * 14) * h;
+        p.x += p.vx * h; p.y += p.vy * h;
+      }
+      // Longueur à peu près constante depuis la racine (une antenne ne s'étire pas).
+      const L = Math.hypot(rest.x - root.x, rest.y - root.y), dx = p.x - root.x, dy = p.y - root.y, d = Math.hypot(dx, dy) || 1;
+      const k2 = clamp(d, L * 0.85, L * 1.08) / d;
+      p.x = root.x + dx * k2; p.y = root.y + dy * k2;
+      // Courbe en deux segments : le milieu reste plus proche de la pose de repos → l'antenne fouette.
+      const mx = root.x + (rest.x - root.x) * 0.3 + (p.x - root.x) * 0.25, my = root.y + (rest.y - root.y) * 0.3 + (p.y - root.y) * 0.25;
+      this.gMos.line(root.x, root.y, mx, my, 1.5, c, alpha);
+      this.gMos.line(mx, my, p.x, p.y, 1.3, c, alpha);
+      if (tip !== undefined) this.gMos.circle(p.x, p.y, 1.4, tip, alpha);
+    }
+  }
+
   private drawOne(m: World['m'], other: boolean, alpha = 1) {
     const M = this.gMos;
     const br = this.w.brawl;
@@ -549,7 +591,9 @@ export class Renderer {
     if (m.germ) { const c = dzColor(m.germ), pu = 0.5 + 0.5 * Math.sin(this.w.t * 8); M.ring(m.x, m.y, 30, 3, c, 0.4 + 0.4 * pu, 6, -this.w.t * 30); this.mosImg.get('germ_w', m.x + 22, m.y - 22, 0.4).setTint(c); }
     const up = Math.sin(m.wing) > 0 ? 'a' : 'b', bl = m.blood > 66 ? 2 : m.blood > 33 ? 1 : 0;
     if (!other) this.cos.aura(M, m.x, m.y, this.w.t);
-    this.mosImg.get(other ? mosKey(up, bl, m.skin || 'classique') : mosKey(up, bl), m.x, m.y, 1, Math.round(m.ang / (Math.PI / 8)) * (Math.PI / 8), alpha);
+    const skin = other ? m.skin || 'classique' : equipped('skin'), qa = Math.round(m.ang / (Math.PI / 8)) * (Math.PI / 8);
+    this.antennae(m, skin, qa, alpha);
+    this.mosImg.get(mosKey(up, bl, skin, true), m.x, m.y, 1, qa, alpha);
     if (m.bite) {
       const k = m.bite.t / 0.7;
       M.ring(m.x, m.y, 22, 5, 0xff4d6a, 1, 0, 0, Math.PI * 2 * k);

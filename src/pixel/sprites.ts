@@ -697,6 +697,11 @@ export function makeTextures(scene: Phaser.Scene) {
       g.forEach((row, y) => row.forEach((c, x) => { if (c) { ctx.fillStyle = css(c); ctx.fillRect(x, y, 1, 1); } }));
       tex.refresh(); continue;
     }
+    if (k === 3) { // sprite déjà dessiné en HD : 1 caractère = 1 unité = 1 texel
+      paintRows(scene, key, rows, pal);
+      if (key.startsWith('mosq_')) paintRows(scene, key + '_x', stripAntennae(rows), pal);
+      continue;
+    }
     const tex = scene.textures.createCanvas(key, w * PX, h * PX)!;
     const ctx = tex.getContext();
     rows.forEach((row, y) => {
@@ -706,15 +711,28 @@ export function makeTextures(scene: Phaser.Scene) {
       }
     });
     tex.refresh();
-    if (k > 1) shrinkFrame(tex, k);
   }
 }
 
-/** Affiche la texture k× plus petite sans perdre ses texels (pixels plus fins). */
-export function shrinkFrame(tex: Phaser.Textures.CanvasTexture, k: number) {
-  const f = tex.get();
-  f.setSize(tex.width / k, tex.height / k);
-  f.u0 = 0; f.v0 = 0; f.u1 = 1; f.v1 = 1;
+/** Texture HD : 1 caractère = 1 texel = 1 unité de jeu. */
+export function paintRows(scene: Phaser.Scene, key: string, rows: string[], pal: Pal) {
+  if (scene.textures.exists(key)) return;
+  const w = Math.max(...rows.map(r => r.length)), h = rows.length;
+  const tex = scene.textures.createCanvas(key, w, h)!, ctx = tex.getContext();
+  rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) { const c = pal[row[x]]; if (!c || row[x] === '.') continue; ctx.fillStyle = c; ctx.fillRect(x, y, 1, 1); } });
+  tex.refresh();
+}
+
+/**
+ * Antennes du moustique HD (grille 45 × 33) : en jeu, elles sont retirées du sprite (texture « _x »)
+ * et dessinées à part, avec un peu de physique (elles traînent, rebondissent, frémissent).
+ */
+export const ANT = { root: [11, -2], tip: [16, -7], len: 7.5 }; // par rapport au centre du sprite, antenne du haut
+const ANT_PX: [number, number][] = [[33, 14], [34, 13], [35, 12], [36, 11], [37, 10], [38, 9], [37, 9], [36, 10], [39, 8]];
+export function stripAntennae(rows: string[]): string[] {
+  const g = rows.map(r => r.split(''));
+  for (const [x, y] of ANT_PX) for (const yy of [y, 32 - y]) if (g[yy] && 'ly'.includes(g[yy][x])) g[yy][x] = '.';
+  return g.map(r => r.join(''));
 }
 
 export const ITEM_KEYS = ['slipper', 'phone', 'sock', 'pad', 'boot', 'can', 'book', 'teddy', 'pillow', 'spray'];

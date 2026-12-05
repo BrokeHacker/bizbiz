@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { bz } from './ui';
 import { PX } from './config';
 import { save, persist } from './save';
-import { mosqBase, mosqHD, MOSQ_UP_HD, MOSQ_DOWN_HD, BLOOD, shrinkFrame, type Pal } from './pixel/sprites';
+import { mosqBase, mosqHD, MOSQ_UP_HD, MOSQ_DOWN_HD, BLOOD, paintRows, stripAntennae, type Pal } from './pixel/sprites';
 import { skinRows, skinPal } from './pixel/skinArt';
 import { give, type BId, today } from './boosters';
 import { starsTotal } from './data/campaign';
@@ -146,22 +146,28 @@ const SKINS: Record<string, Skin> = {
 };
 export const buzzMul = () => SKINS[equipped('skin')]?.buzz ?? 1;
 /** Clé de texture du moustique : battement d'ailes (a/b), sang (0-2), skin. */
-export const mosKey = (up: 'a' | 'b', bl: number, skin = equipped('skin')) => skin === 'classique' || !SKINS[skin] ? `mosq_${up}${bl}` : `mosq_${skin}_${up}${bl}`;
+export const mosKey = (up: 'a' | 'b', bl: number, skin = equipped('skin'), bare = false) => (skin === 'classique' || !SKINS[skin] ? `mosq_${up}${bl}` : `mosq_${skin}_${up}${bl}`) + (bare ? '_x' : '');
 
 export function makeSkinTextures(scene: Phaser.Scene) {
   for (const [id, sk] of Object.entries(SKINS)) {
     if (id === 'classique') continue;
     for (const [up, rows0] of [['a', MOSQ_UP_HD], ['b', MOSQ_DOWN_HD]] as const) {
-      const rows = skinRows(id, rows0, up === 'a'), w = rows[0].length, h = rows.length;
+      const rows = skinRows(id, rows0, up === 'a'), bare = stripAntennae(rows);
       BLOOD.forEach((r, bl) => {
-        const k = `mosq_${id}_${up}${bl}`; if (scene.textures.exists(k)) return;
-        const pal: Pal = skinPal(id, { ...mosqBase, ...mosqHD, R: r });
-        const tex = scene.textures.createCanvas(k, w * PX, h * PX)!, ctx = tex.getContext();
-        rows.forEach((row, y) => { for (let x = 0; x < w; x++) { const c = pal[row[x]]; if (!c || row[x] === '.') continue; ctx.fillStyle = c; ctx.fillRect(x * PX, y * PX, PX, PX); } });
-        tex.refresh(); shrinkFrame(tex, 3);
+        const k = `mosq_${id}_${up}${bl}`, pal: Pal = skinPal(id, { ...mosqBase, ...mosqHD, R: r });
+        paintRows(scene, k, rows, pal); paintRows(scene, k + '_x', bare, pal);
       });
     }
   }
+}
+
+/** Couleurs des antennes dessinées en jeu (tige, et bout lumineux pour le robot). */
+const antCache: Record<string, { c: number; tip?: number }> = {};
+export function antennaColors(skin: string) {
+  if (antCache[skin]) return antCache[skin];
+  const pal = skinPal(skin === 'classique' ? '' : skin, { ...mosqBase, ...mosqHD });
+  const n = (h: string) => parseInt(h.slice(1), 16);
+  return (antCache[skin] = { c: n(pal.l), tip: skin === 'robot' ? n(pal.y) : undefined });
 }
 
 /* ======================================================================
