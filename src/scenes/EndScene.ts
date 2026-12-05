@@ -1,3 +1,4 @@
+import { TEAM_CSS, TEAM_NAME, FESTIN_GOAL, ROI_GOAL } from '../data/brawl';
 import Phaser from 'phaser';
 import { lives } from '../lives';
 import { W, T, C, NUM } from '../config';
@@ -18,7 +19,7 @@ import { view } from '../view';
 import { passTier, passState, XP_PER_TIER, TIERS } from '../cosmetics';
 import { text, panel, button, starfield, fadeIn, keys, divider, SECONDARY } from '../ui';
 
-interface EndData extends LvData { infected: number; mutations: number; strain: string; result: string; score: number; gemsWon?: number; lifeLost?: boolean; record: boolean; stars: boolean[]; t: number; cracks: number; bites: number; livesLost: number; passXP?: number; passUp?: boolean; unlockedNow?: string[]; chest?: { tier: string; loot: Loot[] } | null; chestLost?: boolean; net?: boolean }
+interface EndData extends LvData { infected: number; mutations: number; strain: string; result: string; score: number; gemsWon?: number; lifeLost?: boolean; record: boolean; stars: boolean[]; t: number; cracks: number; bites: number; livesLost: number; passXP?: number; passUp?: boolean; unlockedNow?: string[]; chest?: { tier: string; loot: Loot[] } | null; chestLost?: boolean; net?: boolean; bs?: number[]; team?: number }
 
 const TITLE: Record<string, [string, string]> = {
   win: ['NUIT RÉUSSIE !', T.green],
@@ -51,7 +52,7 @@ export class EndScene extends Phaser.Scene {
     panel(this, 40, 70, W - 80, 820, C.panel);
 
     /* 1. Verdict */
-    const icon = won ? L.icon : d.result === 'baby' ? 'baby' : d.result === 'protect' ? 'shield' : d.result === 'spotted' ? 'flashlight' : 'splat';
+    const icon = won ? L.icon : d.result === 'baby' ? 'baby' : d.result === 'protect' ? 'shield' : d.result === 'spotted' ? 'flashlight' : d.result === 'draw' ? 'crown' : 'splat';
     if (won) celebrate(this, W / 2, 160, 3.4);
     else { const ic = this.add.image(W / 2, 150, icon).setScale(0.5); this.tweens.add({ targets: ic, scale: 2.2, duration: 320, ease: 'Back.out' }); }
     if (d.unlockedNow?.length) {
@@ -74,7 +75,8 @@ export class EndScene extends Phaser.Scene {
     const FAIL: Record<string, [string, string]> = { protect: ['RATÉ !', 'Il ne fallait pas le toucher.'], spotted: ['REPÉRÉ !', 'On t’a vu une fois de trop.'], ...(L.fail || {}) };
     if (L.clock) { TITLE.timeout = ['Temps écoulé…', T.gold]; SUB.timeout = 'La mission n’est pas remplie à temps.'; TITLE.win = ['MISSION RÉUSSIE !', T.green]; }
     else { TITLE.timeout = ['6 h 00… raté', T.gold]; SUB.timeout = "Le réveil sonne, l'objectif n'est pas atteint."; TITLE.win = ['NUIT RÉUSSIE !', T.green]; }
-    for (const k of Object.keys(FAIL)) { TITLE[k] = [FAIL[k][0], T.pink]; SUB[k] = FAIL[k][1]; }
+    if (L.brawl) TITLE.win = ['VICTOIRE !', T.green];
+    for (const k of Object.keys(FAIL)) { TITLE[k] = [FAIL[k][0], k === 'draw' ? T.gold : T.pink]; SUB[k] = FAIL[k][1]; }
     const [title, col] = L.infinite ? ['SPLAT !', T.pink] : epi ? (won ? ['IMMEUBLE CONTAMINÉ !', T.green] : d.result === 'timeout' ? ['BILAN', T.gold] : TITLE[d.result] || ['Fin', T.white]) : TITLE[d.result] || ['Fin', T.white];
     text(this, W / 2, 222, title, 40, col);
     const s = Math.floor(d.t);
@@ -83,7 +85,14 @@ export class EndScene extends Phaser.Scene {
 
     /* 2. Résultat */
     const dz = dzFromId(d.strain);
-    if (epi) {
+    if (L.brawl) {
+      const bs = d.bs || [0, 0], me = d.team ?? 0, u = L.brawl === 'roi' ? ' pts' : ' ml';
+      text(this, W / 2, 352, 'Bleus', 20, TEAM_CSS[0]).setX(W / 2 - 130);
+      text(this, W / 2, 352, 'Roses', 20, TEAM_CSS[1]).setX(W / 2 + 130);
+      text(this, W / 2 - 130, 400, String(bs[0]), 44, TEAM_CSS[0]); text(this, W / 2, 400, '–', 30, T.dim); text(this, W / 2 + 130, 400, String(bs[1]), 44, TEAM_CSS[1]);
+      text(this, W / 2, 462, `Ton équipe : les ${TEAM_NAME[me]}`, 18, TEAM_CSS[me]);
+      text(this, W / 2, 500, `Mode ${L.name} · objectif ${L.brawl === 'roi' ? ROI_GOAL + u : FESTIN_GOAL + u}`, 15, T.dim);
+    } else if (epi) {
       for (let i = 0; i < 8; i++) {
         const on = i < d.infected, g = this.add.image(W / 2 - 175 + i * 50, 340, on ? 'germ_w' : 'germ_w').setScale(0);
         if (on && dz) g.setTint(dzColor(dz)); else g.setAlpha(0.18);
@@ -124,12 +133,12 @@ export class EndScene extends Phaser.Scene {
     divider(this, 572);
 
     /* 3. Score (compte à rebours animé) */
-    text(this, W / 2, 604, 'SCORE', 15, T.dim);
+    text(this, W / 2, 604, L.brawl ? (L.brawl === 'roi' ? 'TON TEMPS SUR LE LIT (s)' : 'TON SANG RAPPORTÉ (ml)') : 'SCORE', 15, T.dim);
     const sc = text(this, W / 2, 646, '0', 46, T.gold);
     const counter = { v: 0 };
     this.tweens.add({ targets: counter, v: d.score, duration: 700, delay: 200, ease: 'Cubic.out', onUpdate: () => sc.setText(Math.round(counter.v).toLocaleString('fr-FR')) });
     if (epi) text(this, W / 2, 688, d.record ? (L.daily ? 'Meilleur score du jour !' : 'Nouveau record Épidémie !') : L.daily ? `Ton meilleur aujourd'hui : ${save.daily.best.toLocaleString('fr-FR')}` : `Record : ${save.epiBest.toLocaleString('fr-FR')}`, 15, d.record ? T.green : T.dim);
-    else if (!L.infinite) text(this, W / 2, 688, `${d.cracks} craquage${d.cracks > 1 ? 's' : ''} · ${d.bites} piqûre${d.bites > 1 ? 's' : ''} · ${d.livesLost} vie${d.livesLost > 1 ? 's' : ''} perdue${d.livesLost > 1 ? 's' : ''}`, 15, T.dim);
+    else if (!L.infinite && !L.brawl) text(this, W / 2, 688, `${d.cracks} craquage${d.cracks > 1 ? 's' : ''} · ${d.bites} piqûre${d.bites > 1 ? 's' : ''} · ${d.livesLost} vie${d.livesLost > 1 ? 's' : ''} perdue${d.livesLost > 1 ? 's' : ''}`, 15, T.dim);
 
     if (d.chestLost) text(this, W / 2, 712, 'Coffre perdu… Réussis la mission pour le garder !', 15, T.rose);
     if (d.chest) this.time.delayedCall(1100, () => this.reveal(d.chest!.tier as Tier, d.chest!.loot));
@@ -139,8 +148,8 @@ export class EndScene extends Phaser.Scene {
       const me = ensurePseudo();
       const st = { d: dz ? dz.id : 'hoquet', g: (d.gen || 0) + 1, n: [...(d.chain || []), me].slice(-4), s: d.score };
       const pts = d.score.toLocaleString('fr-FR') + ' pts';
-      const head = L.daily ? `BzzBzz 🦟 Souche du jour #${L.daily}` : epi ? 'BzzBzz 🦟 Épidémie' : L.infinite ? 'BzzBzz 🦟 Mode Infini' : L.ch ? `BzzBzz 🦟 Chapitre ${L.ch} · niveau ${L.num}` : `BzzBzz 🦟 Nuit ${idx + 1} · ${L.name}`;
-      const body = epi ? `${'🤧'.repeat(d.infected)}${'😴'.repeat(8 - d.infected)} ${d.infected}/8\n🧬 ${d.mutations} mutation${d.mutations > 1 ? 's' : ''} · ${pts}`
+      const head = L.brawl ? `BzzBzz 🦟 Bzzrawl! · ${L.name}` : L.daily ? `BzzBzz 🦟 Souche du jour #${L.daily}` : epi ? 'BzzBzz 🦟 Épidémie' : L.infinite ? 'BzzBzz 🦟 Mode Infini' : L.ch ? `BzzBzz 🦟 Chapitre ${L.ch} · niveau ${L.num}` : `BzzBzz 🦟 Nuit ${idx + 1} · ${L.name}`;
+      const body = L.brawl ? `${d.result === 'win' ? '🏆 Victoire' : d.result === 'draw' ? '🤝 Égalité' : '💀 Défaite'} · ${(d.bs || [0, 0]).join(' – ')}` : epi ? `${'🤧'.repeat(d.infected)}${'😴'.repeat(8 - d.infected)} ${d.infected}/8\n🧬 ${d.mutations} mutation${d.mutations > 1 ? 's' : ''} · ${pts}`
         : L.infinite ? `${rankOf(d.score)} · ${pts}` : L.ch ? `${L.name}\n${d.stars.map(x => x ? '⭐' : '☆').join('')} · ${pts}` : `${d.stars.map(x => x ? '⭐' : '☆').join('')} · ${pts}`;
       const chain = st.n.length > 1 ? `\nChaîne : ${st.n.join(' → ')} → toi` : '';
       shareText(this, `${head}\n${body}\nJe t'ai refilé : ${dz ? dzName(dz) : 'un hoquet'} 🦠${chain}\nRiposte 👉 ${strainLink(st)}`);

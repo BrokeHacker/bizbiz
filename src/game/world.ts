@@ -3,6 +3,7 @@ import { Plan, type Rect } from './rooms';
 import { THROW, LINES, type Level, type PersonDef, type GuardDef } from '../data/levels';
 import { rand, clamp, dist, pick, segDist, angDiff } from '../util';
 import { type Dz, dzFromId, dzName, dzCss, mutate, SECRETS } from '../data/diseases';
+import { NESTS, KING, FESTIN_GOAL, ROI_GOAL, TEAM_NAME, TEAM_CSS, TEAM_COL } from '../data/brawl';
 
 /**
  * Simulation pure du jeu : aucune dépendance au rendu.
@@ -53,8 +54,10 @@ export interface Mos {
   bite: null | { p: Person; zone: string; t: number; x: number; y: number }; inv: number; wing: number; dead: number; ang: number; germ: Dz | null; blow: number;
   /** En ligne : identifiant du joueur, pseudo, skin, équipe, pièce, position cible reçue du réseau. */
   id: string; name: string; skin: string; team: number; room: number; nx?: number; ny?: number; gone?: boolean;
+  /** Bzzrawl! : étourdi, dard en cours, recharge du dard, réapparition, n° de réapparition, sang rapporté. */
+  stun: number; dash: number; dashCd: number; dashHit: boolean; respawn: number; spawn: number; dep: number;
 }
-const mkMos = (): Mos => ({ x: 470, y: 700, vx: 0, vy: 0, tx: 470, ty: 700, lives: 3, blood: 70, bite: null, inv: 0, wing: 0, dead: 0, ang: 0, germ: null, blow: 0, id: '', name: '', skin: '', team: 0, room: 0 });
+const mkMos = (): Mos => ({ x: 470, y: 700, vx: 0, vy: 0, tx: 470, ty: 700, lives: 3, blood: 70, bite: null, inv: 0, wing: 0, dead: 0, ang: 0, germ: null, blow: 0, id: '', name: '', skin: '', team: 0, room: 0, stun: 0, dash: 0, dashCd: 0, dashHit: false, respawn: 0, spawn: 0, dep: 0 });
 
 export class World {
   L: Level; t = 0; dur: number; score = 0; combo = 1; comboT = 0; light = 0; shake = 0;
@@ -98,6 +101,8 @@ export class World {
   continues = 0;
   /** Plan à plusieurs pièces : pièce du moustique, pièce éclairée, portes ouvertes. */
   plan: Plan | null = null; mRoom = 0; lightRoom = -1; doorOpen: boolean[] = []; doorWarn: number[] = [];
+  /** Bzzrawl! : scores d'équipe, équipe qui tient le lit (-1 personne, 2 disputé), gagnant, gouttes de sang au sol. */
+  brawl: { mode: 'festin' | 'roi'; score: [number, number]; goal: number; hold: number; win: number; drops: { x: number; y: number; v: number; t: number }[] } | null = null;
   sucked = 0; zoneBites: Record<string, number> = {}; left = 0; maxCombo = 1; woke = 0; protectMax = 0;
 
   constructor(L: Level) {
@@ -128,6 +133,69 @@ export class World {
     if (L.germ) this.m.germ = dzFromId(L.germ);
     this.torch = L.torch !== undefined ? { owner: L.torch, cd: rand(5, 7), on: 0, ang: 0, base: 0, spotCd: 0 } : null;
     this.baby = L.baby ? { x: L.baby.x, y: L.baby.y, alert: 0, cry: false, z: 0 } : null;
+    if (L.brawl) { this.brawl = { mode: L.brawl, score: [0, 0], goal: L.brawl === 'roi' ? ROI_GOAL : FESTIN_GOAL, hold: -1, win: -1, drops: [] }; this.m.blood = 0; }
+  }
+
+  /* ---------- Bzzrawl! ---------- */
+  /** Remet le moustique courant à son nid. */
+  spawnAt(k = 0) {
+    const m = this.m, n = NESTS[m.team] || NESTS[0];
+    m.x = m.tx = n.x + (m.team ? -20 : 20); m.y = m.ty = n.y + (k % 2 ? 50 : -50);
+    m.vx = m.vy = 0; m.dead = 0; m.inv = 2; m.stun = 0; m.dash = 0; m.bite = null; m.respawn = 0; m.spawn++; m.blood = 0; m.lives = 3;
+    if (this.plan) this.mRoom = m.room = Math.max(0, this.plan.roomAt(m.x, m.y));
+  }
+  /** Dard-éclair : ruée vers la cible. */
+  dash() {
+    const m = this.m; if (!this.brawl || m.dashCd > 0 || m.dead > 0 || m.stun > 0 || m.bite || this.over) return false;
+    let dx = m.tx - m.x, dy = m.ty - m.y; const d = Math.hypot(dx, dy);
+    if (d < 20) { dx = Math.cos(m.ang); dy = Math.sin(m.ang); } else { dx /= d; dy /= d; }
+    m.vx = dx * 980; m.vy = dy * 980; m.ang = Math.atan2(dy, dx); m.dash = 0.22; m.dashCd = 4; m.dashHit = false;
+    this.onSfx('click'); return true;
+  }
+  /** Laisse tomber du sang au sol (vol, chute). */
+  dropBlood(x: number, y: number, v: number) {
+    const b = this.brawl; if (!b || v < 1) return;
+    const n = Math.min(4, Math.max(1, Math.round(v / 15)));
+    for (let i = 0; i < n; i++) { const a = rand(0, 6.283), r = rand(40, 70); b.drops.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, v: v / n, t: 15 }); }
+  }
+  /** Chez l'hôte : dards, dépôts au nid, gouttes, lit du roi, victoire. */
+  private updBrawl(dt: number) {
+    const b = this.brawl!, alive = (m: Mos) => !m.gone && m.dead <= 0;
+    this.mos.forEach((a, i) => {
+      if (!alive(a)) return;
+      // Dard : touche le premier ennemi croisé.
+      if (a.dash > 0 && !a.dashHit) for (const e of this.mos) {
+        if (e === a || e.team === a.team || !alive(e) || e.inv > 0 || e.stun > 0 || dist(a.x, a.y, e.x, e.y) > 46) continue;
+        a.dashHit = true; e.stun = 1.5; e.bite = null; e.vx = a.vx * 0.5; e.vy = a.vy * 0.5; a.vx *= 0.2; a.vy *= 0.2; a.dash = 0;
+        const lost = Math.floor(e.blood / 2); e.blood -= lost; this.dropBlood(e.x, e.y, lost);
+        this.float(e.x, e.y - 34, lost > 0 ? `DARD ! −${lost} ml` : 'DARD !', TEAM_CSS[a.team], true);
+        this.shake = Math.max(this.shake, 8); this.onSfx('hit'); this.burst(e.x, e.y, 12, [0xffffff, TEAM_COL[a.team]], [80, 260], 0.5, [2, 4]);
+        break;
+      }
+      if (a.stun > 0) return;
+      // Gouttes au sol
+      for (const d of b.drops) if (d.v > 0 && a.blood < 100 && dist(a.x, a.y, d.x, d.y) < 36) { const k = Math.min(d.v, 100 - a.blood); a.blood += k; d.v -= k; if (i === this.me) this.onSfx('click'); }
+      // Dépôt au nid
+      const n = NESTS[a.team];
+      if (b.mode === 'festin' && a.blood > 0 && dist(a.x, a.y, n.x, n.y) < n.r) {
+        const k = Math.min(a.blood, 140 * dt); a.blood -= k; a.dep += k; b.score[a.team] = Math.min(b.goal, b.score[a.team] + k);
+        if (a.blood <= 0.01) { a.blood = 0; this.float(n.x, n.y - 80, 'Sang déposé !', TEAM_CSS[a.team]); this.onSfx('power'); }
+      }
+    });
+    b.drops.forEach(d => d.t -= dt); b.drops = b.drops.filter(d => d.v > 0.5 && d.t > 0);
+    if (b.mode === 'roi') {
+      const inside = this.mos.filter(m => alive(m) && m.stun <= 0 && dist(m.x, m.y, KING.x, KING.y) < KING.r);
+      const teams = new Set(inside.map(m => m.team));
+      const prev = b.hold; b.hold = teams.size === 0 ? -1 : teams.size > 1 ? 2 : inside[0].team;
+      if (b.hold === 0 || b.hold === 1) { b.score[b.hold] = Math.min(b.goal, b.score[b.hold] + dt); for (const m of inside) m.dep += dt; }
+      if (b.hold !== prev && (b.hold === 0 || b.hold === 1)) this.float(KING.x, KING.y - 170, `Les ${TEAM_NAME[b.hold]} tiennent le lit !`, TEAM_CSS[b.hold]);
+    }
+    if (this.pending) return;
+    const [s0, s1] = b.score, end = s0 >= b.goal || s1 >= b.goal || this.t >= this.dur;
+    if (end) {
+      b.win = s0 === s1 ? -1 : s0 > s1 ? 0 : 1; this.pending = 'brawl'; this.endT = 1.8; this.onSfx('win');
+      this.float(KING.x, KING.y - 60, b.win < 0 ? 'ÉGALITÉ !' : `VICTOIRE DES ${TEAM_NAME[b.win].toUpperCase()} !`, b.win < 0 ? '#ffd166' : TEAM_CSS[b.win], true);
+    }
   }
 
   /* ---------- Entrées ---------- */
@@ -172,7 +240,7 @@ export class World {
   }
 
   tryBite() {
-    const m = this.m; if (m.bite || m.dead > 0 || this.over) return;
+    const m = this.m; if (m.bite || m.dead > 0 || m.stun > 0 || this.over) return;
     const c = this.chest;
     if (c && c.open <= 0 && !c.opening && dist(m.x, m.y, c.x, c.y - 6) < 60) { c.opening = true; c.t = 0; this.onSfx('click'); return; }
     if (c?.opening) return;
@@ -505,7 +573,16 @@ export class World {
     if (this.m.bite && this.m.bite.p === p) this.m.bite = null;
   }
   loseLife(txt: string) {
-    const m = this.m; m.lives--; this.livesLost++; m.inv = 2; m.bite = null; this.shake = 16; this.onSfx('hit');
+    const m = this.m;
+    if (this.brawl) {
+      // Bzzrawl! : pas de game over. On lâche son sang et on réapparaît au nid.
+      if (m.dead > 0) return;
+      this.livesLost++; m.bite = null; m.stun = 0; m.dash = 0; this.shake = Math.max(this.shake, 10); this.onSfx('hit');
+      this.burst(m.x, m.y, 16, [0x3a2a20, 0xc0102a, 0x3a2a20], [60, 240], 0.7, [2, 4]);
+      this.float(m.x, m.y - 30, txt, '#ff5d73', true);
+      this.dropBlood(m.x, m.y, Math.floor(m.blood)); m.blood = 0;
+      m.dead = 1; m.respawn = 3; m.vx = 0; m.vy = 0; return;
+    } m.lives--; this.livesLost++; m.inv = 2; m.bite = null; this.shake = 16; this.onSfx('hit');
     this.burst(m.x, m.y, 16, [0x3a2a20, 0xc0102a, 0x3a2a20], [60, 240], 0.7, [2, 4]);
     this.float(m.x, m.y - 30, txt, '#ff5d73', true);
     this.combo = 1; this.comboT = 0;
@@ -516,6 +593,19 @@ export class World {
   /* ---------- Mises à jour ---------- */
   updMos(dt: number) {
     const m = this.m; m.wing += dt * 70; if (m.inv > 0) m.inv -= dt;
+    if (m.dashCd > 0) m.dashCd = Math.max(0, m.dashCd - dt);
+    if (this.brawl && m.dead > 0 && !this.puppet) { m.respawn -= dt; if (m.respawn <= 0) { this.spawnAt(m.spawn); return; } }
+    if (m.stun > 0 && m.dead <= 0) {
+      m.stun -= dt; m.vx *= Math.pow(0.02, dt); m.vy *= Math.pow(0.02, dt); m.ang += dt * 14;
+      this.moveMos(clamp(m.x + m.vx * dt, this.bounds.x0 + 8, this.bounds.x1 - 8), clamp(m.y + m.vy * dt, this.bounds.y0 + 98, this.bounds.y1 - 8));
+      m.tx = m.x; m.ty = m.y; return;
+    }
+    if (m.dash > 0 && m.dead <= 0 && !m.bite) {
+      m.dash -= dt;
+      this.moveMos(clamp(m.x + m.vx * dt, this.bounds.x0 + 8, this.bounds.x1 - 8), clamp(m.y + m.vy * dt, this.bounds.y0 + 98, this.bounds.y1 - 8));
+      if (m.dash <= 0) { m.vx *= 0.3; m.vy *= 0.3; }
+      return;
+    }
     if (m.dead > 0) { m.vy += 900 * dt; m.y = Math.min(this.bounds.y1 - 24, m.y + m.vy * dt); return; }
     if (m.bite) {
       const b = m.bite; b.t += dt; const k = Math.min(1, dt * 20); m.x += (b.x - m.x) * k; m.y += (b.y - m.y) * k; m.vx = 0; m.vy = 0;
@@ -533,7 +623,7 @@ export class World {
     const sp = Math.hypot(m.vx, m.vy), MAX = 470 * this.boost.speed; if (sp > MAX) { m.vx *= MAX / sp; m.vy *= MAX / sp; }
     this.moveMos(clamp(m.x + m.vx * dt, this.bounds.x0 + 8, this.bounds.x1 - 8), clamp(m.y + m.vy * dt, this.bounds.y0 + 98, this.bounds.y1 - 8));
     if (sp > 40) { let da = Math.atan2(m.vy, m.vx) - m.ang; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283; m.ang += da * Math.min(1, dt * 10); }
-    if (!this.puppet) { m.blood -= 2.3 * this.boost.drain * dt; if (m.blood <= 0) { m.blood = 55; this.loseLife('ÉPUISÉ !'); } }
+    if (!this.puppet && !this.brawl) { m.blood -= 2.3 * this.boost.drain * dt; if (m.blood <= 0) { m.blood = 55; this.loseLife('ÉPUISÉ !'); } }
   }
 
   updPerson(p: Person, dt: number) {
@@ -793,6 +883,7 @@ export class World {
     this.use(n > 1 ? this.cyc++ % n : 0);
     this.updProj(dt); this.updTorch(dt); this.updBaby(dt); this.updEnv(dt);
     this.use(this.me);
+    if (this.brawl) this.updBrawl(dt);
     this.updRest(dt);
   }
 
@@ -840,6 +931,7 @@ export class World {
 
     if (this.puppet) return; // fin de partie décidée par l'hôte
     if (this.endT > 0) { this.endT -= dt; if (this.endT <= 0) { this.over = true; this.result = this.pending; } return; }
+    if (this.brawl) return;
     if (this.L.done && !this.pending && this.L.done(this)) {
       this.pending = 'win'; this.winT = this.t; this.endT = 1.8; this.onSfx('win'); this.float(this.ctr().x, this.ctr().y, this.L.epidemic ? 'IMMEUBLE CONTAMINÉ !' : this.L.clock ? 'MISSION RÉUSSIE !' : 'NUIT RÉUSSIE !', '#7dffa8', true);
       if (this.L.epidemic) { const b = Math.round(this.dur - this.t) * 60; this.score += b; this.float(this.ctr().x, this.ctr(50).y, 'Bonus vitesse +' + b, '#ffe36e'); }

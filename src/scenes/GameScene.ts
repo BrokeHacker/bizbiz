@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { loseLife } from '../lives';
 import { resolveLevel, mulberry, type LvData } from '../data/levels';
 import { World } from '../game/world';
-import { Renderer, BTN, HOME, MUTE, BOOST_BTN, DENY } from '../game/render';
+import { Renderer, BTN, DASH, HOME, MUTE, BOOST_BTN, DENY } from '../game/render';
 import { use, count, LIVE, GEMS_PER_STAR, CONTINUE_PRICE, type BId } from '../boosters';
 import { sfx } from '../audio';
 import { music } from '../music';
@@ -74,7 +74,8 @@ export class GameScene extends Phaser.Scene {
     // Zone de PIQUER, large : un pouce qui tape à côté du bouton pique quand même, et ne déplace JAMAIS le moustique.
     const inBiteZone = (p: Phaser.Input.Pointer) => { const v = view(this); return hit(p, BTN, 50) || (p.x > v.VW - 200 && p.y > v.VH - 290); };
     const inBoostZone = (p: Phaser.Input.Pointer) => BOOST_BTN.some(b => hit(p, b, 22));
-    const overHud = (p: Phaser.Input.Pointer) => inBiteZone(p) || hit(p, HOME, 10) || hit(p, MUTE, 10) || inBoostZone(p);
+    const inDash = (p: Phaser.Input.Pointer) => !!this.world.brawl && hit(p, DASH, 22);
+    const overHud = (p: Phaser.Input.Pointer) => inDash(p) || inBiteZone(p) || hit(p, HOME, 10) || hit(p, MUTE, 10) || inBoostZone(p);
     const boost = (id: BId) => {
       if (this.world.over || this.world.pending) return;
       if (this.room) { toast(this, 'Pas de bonus en ligne (pour l’instant).'); return; }
@@ -90,6 +91,7 @@ export class GameScene extends Phaser.Scene {
       // Un doigt qui sert à un bouton ne pilote jamais le moustique (même s'il réutilise l'identifiant d'un ancien doigt).
       if (!mouse && this.steer === p.id) this.steer = null;
       const bb = BOOST_BTN.find(b => hit(p, b, 14)); if (bb) { boost(bb.id); return; }
+      if (!mouse && inDash(p)) { this.dash(); return; }
       if (!mouse && inBiteZone(p)) { this.bite(); return; }
       if (hit(p, HOME, 8)) { sfx.play('click'); this.quit(); return; }
       if (hit(p, MUTE, 8)) { sfx.toggleMute(); return; }
@@ -118,6 +120,8 @@ export class GameScene extends Phaser.Scene {
     this.events.once('shutdown', () => this.game.canvas.removeEventListener('touchcancel', cancel));
     this.input.mouse?.disableContextMenu();
     this.input.keyboard?.on('keydown-SPACE', () => this.bite());
+    this.input.keyboard?.on('keydown-E', () => this.dash());
+    this.input.keyboard?.on('keydown-SHIFT', () => this.dash());
     this.input.keyboard?.on('keydown-ESC', () => this.quit());
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => { const b = LIVE.find(l => l.key === e.key); if (b && BOOST_BTN.some(x => x.id === b.id)) boost(b.id); });
 
@@ -130,6 +134,15 @@ export class GameScene extends Phaser.Scene {
   /** Piquer : en ligne, l'invité demande à l'hôte (c'est lui qui décide). */
   private bite() { if (this.room && !this.room.isHost) { if (!this.world.m.bite) this.room.send('bite'); } else this.world.tryBite(); }
 
+  /** Dard-éclair (Bzzrawl!) : l'invité le lance chez lui (réactif) et prévient l'hôte, qui gère l'impact. */
+  private dash() {
+    const w = this.world; if (!w.brawl) return;
+    if (w.dash() && this.room && !this.room.isHost) this.room.send('dash');
+  }
+
+  /** Bzzrawl! : résultat vu par ce joueur. */
+  private brawlResult() { const b = this.world.brawl!; return b.win < 0 ? 'draw' : b.win === this.world.mos[this.world.me].team ? 'win' : 'lose'; }
+
   /** Partie en ligne : moustiques des autres joueurs, échanges réseau. */
   private setupNet(room: Room) {
     const w = this.world, players = room.lobby.players;
@@ -137,7 +150,9 @@ export class GameScene extends Phaser.Scene {
       if (p.slot === 0) Object.assign(w.mos[0], { id: p.id, name: p.name, skin: p.skin, team: p.team });
       else w.addMos(p.id, p.name, p.skin, p.team);
     }
-    w.me = Math.max(0, w.mos.findIndex(m => m.id === room.id)); w.use(w.me);
+    w.me = Math.max(0, w.mos.findIndex(m => m.id === room.id));
+    if (w.brawl) { const k = [0, 0]; w.mos.forEach((_, i) => { w.use(i); w.spawnAt(k[w.m.team]++); w.m.spawn = 1; }); }
+    w.use(w.me);
     w.puppet = !room.isHost;
     const idx = (id: string) => w.mos.findIndex(m => m.id === id);
     const offs: (() => void)[] = [];
@@ -146,11 +161,15 @@ export class GameScene extends Phaser.Scene {
       w.onSfx = n => { sfx.play(n); q.push(n); };
       offs.push(room.on<number[]>('in', (a, f) => { const i = idx(f); if (i > 0) applyInput(w, i, a); }));
       offs.push(room.on('bite', (_d, f) => { const i = idx(f); if (i > 0) w.act(i, () => w.tryBite()); }));
+      offs.push(room.on('dash', (_d, f) => { const i = idx(f); if (i > 0) w.act(i, () => w.dash()); }));
       offs.push(room.on<string>('left', id => { const i = idx(id); if (i > 0) { w.mos[i].gone = true; toast(this, `${w.mos[i].name} a quitté la partie.`); } }));
       this.time.addEvent({ delay: 100, loop: true, callback: () => { if (!w.over) room.send('st', snapshot(w, q.splice(0))); } });
     } else {
       offs.push(room.on<Snap>('st', s => { if (w.over) return; applySnap(w, s); for (const n of s.sfx as string[]) sfx.play(n); }));
-      offs.push(room.on<{ result: string; stars: boolean[]; score: number }>('fin', d => { w.score = d.score; w.result = d.result; w.over = true; this.finStars = d.stars; }));
+      offs.push(room.on<{ result: string; stars: boolean[]; score: number; win?: number; bs?: [number, number] }>('fin', d => {
+        w.score = d.score; w.result = d.result; w.over = true; this.finStars = d.stars;
+        if (w.brawl && d.win !== undefined) { w.brawl.win = d.win; if (d.bs) w.brawl.score = d.bs; }
+      }));
       offs.push(room.on('hostGone', () => { if (!w.over) { toast(this, 'L’hôte a quitté la partie.'); this.time.delayedCall(1200, () => this.scene.start('Online')); } }));
       this.time.addEvent({ delay: 80, loop: true, callback: () => { if (!w.over) room.send('in', myInput(w)); } });
     }
@@ -168,7 +187,7 @@ export class GameScene extends Phaser.Scene {
       this.ended = true; sfx.buzz(0);
       // Seconde chance (missions de campagne) : on propose de reprendre contre des Bzz.
       const L0 = w.L;
-      if (this.room?.isHost) this.room.send('fin', { result: w.result, stars: w.result === 'win' ? w.starConds() : [false, false, false], score: Math.floor(w.score) });
+      if (this.room?.isHost) this.room.send('fin', { result: w.result, stars: w.result === 'win' && !w.brawl ? w.starConds() : [false, false, false], score: Math.floor(w.score), win: w.brawl?.win, bs: w.brawl?.score });
       if (!this.room && w.result && w.result !== 'win' && !L0.infinite && !L0.epidemic && w.continues < CONTINUE_PRICE.length) {
         const TT: Record<string, [string, string]> = { splat: ['SPLAT !', 'Une claque bien placée.'], timeout: ['Temps écoulé…', 'Il te manquait quelques secondes.'], baby: ['OUINNNN !', 'Le bébé s’est réveillé.'], protect: ['RATÉ !', 'Il ne fallait pas le toucher.'], spotted: ['REPÉRÉ !', 'On t’a vu une fois de trop.'] };
         const [title, sub] = L0.fail?.[w.result] || TT[w.result] || ['Raté…', ''];
@@ -184,6 +203,16 @@ export class GameScene extends Phaser.Scene {
 
   private finish() {
     const w = this.world;
+    if (w.brawl) {
+      const res = this.brawlResult(), me = w.mos[w.me], won = res === 'win', b = w.brawl;
+      const pass = addXP(won, won ? 3 : 1, Math.round(me.dep) * 10, true);
+      addStats(won, w.cracks);
+      this.time.delayedCall(450, () => this.scene.start('End', {
+        ...this.lv, passXP: pass.xp, passUp: pass.up, unlockedNow: checkQuests().map(i => i.name), result: res, score: Math.round(me.dep), record: false, stars: [], t: w.t,
+        cracks: w.cracks, bites: w.bites, livesLost: w.livesLost, infected: 0, mutations: 0, strain: '', bs: b.score.map(Math.floor), team: me.team, boost: undefined,
+      }));
+      return;
+    }
     {
       const L = w.L, score = Math.floor(w.score);
       let stars: boolean[] = [], record = false, gemsWon = 0, lifeLost = false;

@@ -120,6 +120,8 @@ export interface Level {
   bloodCap?: number;
   /** Position de départ du moustique. */
   start?: { x: number; y: number };
+  /** Bzzrawl! (2 contre 2 en ligne) : mode de jeu. */
+  brawl?: 'festin' | 'roi';
 }
 
 const cracked = (w: World) => w.people.filter(p => p.cracked > 0).length;
