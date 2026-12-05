@@ -10,7 +10,7 @@ import { makeTextures } from './pixel/sprites';
 import { makeSkinTextures } from './cosmetics';
 import { PassScene } from './scenes/PassScene';
 import { makeBoosterTextures } from './boosters';
-import { ShopScene, ContinueScene, WheelScene, LivesScene } from './scenes/ShopScene';
+import { ShopScene, ContinueScene, PauseScene, WheelScene, LivesScene } from './scenes/ShopScene';
 import { MenuScene } from './scenes/MenuScene';
 import { BriefScene } from './scenes/BriefScene';
 import { GameScene } from './scenes/GameScene';
@@ -47,7 +47,7 @@ async function start() {
     pixelArt: true,
     scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 3 },
-    scene: [BootScene, LandingScene, MenuScene, BriefScene, GameScene, EndScene, DexScene, ChaptersScene, MapScene, ShopScene, ContinueScene, WheelScene, LivesScene, PassScene, AuthScene, ProfileScene, OnlineScene],
+    scene: [BootScene, LandingScene, MenuScene, BriefScene, GameScene, EndScene, DexScene, ChaptersScene, MapScene, ShopScene, ContinueScene, PauseScene, WheelScene, LivesScene, PassScene, AuthScene, ProfileScene, OnlineScene],
   });
   (window as any).__game = game; (window as any).__save = save; // pratique pour déboguer depuis la console
 }

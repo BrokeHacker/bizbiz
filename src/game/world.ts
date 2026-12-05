@@ -226,6 +226,11 @@ export class World {
     const cands = [[90, 850], [W - 90, 850], [90, 560], [W - 90, 560], [W / 2, 880], [W / 2, 330]].map(([x, y]) => ({ x: r.x0 + x, y: r.y0 + y }));
     const far = (c: { x: number; y: number }) => Math.min(...this.people.map(p => dist(c.x, c.y, p.x, p.y)), 1e9);
     let seed = [...this.L.id].reduce((a, ch) => a * 17 + ch.charCodeAt(0), 3);
+    // Niveau d'une seule pièce : l'écran montre tout le niveau, et les boutons du bas (PIQUER à droite, bonus à gauche)
+    // captent le doigt. Le doigt se pose ~60 px sous le moustique : on écarte les coffres qu'on ne pourrait pas atteindre.
+    const b = this.bounds, reach = (c: { x: number; y: number }) => pl || !((c.x > b.x1 - 230 && c.y + 60 > b.y1 - 300) || (c.y + 60 > b.y1 - 110));
+    cands.splice(0, cands.length, ...cands.filter(reach));
+    if (!cands.length) cands.push({ x: r.x0 + W / 2, y: r.y0 + 560 });
     const ok = cands.filter(c => far(c) > 190);
     const c = ok.length ? ok[(seed >>> 0) % ok.length] : cands.sort((a, b) => far(b) - far(a))[0];
     this.chest = { x: c.x, y: c.y, room, tier, t: 0, opening: false, open: 0, at: 0, items: [] };
@@ -242,7 +247,7 @@ export class World {
   tryBite() {
     const m = this.m; if (m.bite || m.dead > 0 || m.stun > 0 || this.over) return;
     const c = this.chest;
-    if (c && c.open <= 0 && !c.opening && dist(m.x, m.y, c.x, c.y - 6) < 60) { c.opening = true; c.t = 0; this.onSfx('click'); return; }
+    if (c && c.open <= 0 && !c.opening && dist(m.x, m.y, c.x, c.y - 6) < 72) { c.opening = true; c.t = 0; this.onSfx('click'); return; }
     if (c?.opening) return;
     if (this.baby) { const bh = this.babyHead(); if (dist(m.x, m.y, bh.x, bh.y) < 45) { this.float(m.x, m.y - 24, 'Pas le bébé, malheureux !', '#9be7ff'); return; } }
     const s = this.findBiteSpot();

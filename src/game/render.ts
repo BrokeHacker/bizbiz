@@ -670,7 +670,7 @@ export class Renderer {
       X.get(L.objText(w), 14, 107, 15, T.gold, { ox: 0 });
       I.get('germ_w', 24, 129, 0.45).setTint(dzColor(m.germ)); X.get('Germe : ' + dzName(m.germ), 38, 129, 14, dzCss(m.germ), { ox: 0 });
     } else X.get(L.objText(w), 14, 118, 16, T.gold, { ox: 0 });
-    P.box(HOME.x - 20, HOME.y - 18, 40, 36, 6, C.panel2, INK, 0.9); I.get('home', HOME.x, HOME.y, 1);
+    P.box(HOME.x - 20, HOME.y - 18, 40, 36, 6, C.panel2, INK, 0.9); P.rect(HOME.x - 9, HOME.y - 10, 6, 20, 0xf4f1ff); P.rect(HOME.x + 3, HOME.y - 10, 6, 20, 0xf4f1ff); // pause
     P.box(MUTE.x - 20, MUTE.y - 18, 40, 36, 6, C.panel2, INK, 0.9); I.get(sfx.muted ? 'speaker_off' : 'speaker', MUTE.x, MUTE.y, 1);
 
     if (w.plan) this.drawDoorArrows();

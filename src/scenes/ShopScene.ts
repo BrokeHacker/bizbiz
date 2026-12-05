@@ -357,6 +357,24 @@ export class ContinueScene extends Phaser.Scene {
   }
 }
 
+/** Pause en partie : reprendre, recommencer, quitter. En ligne, la partie continue derrière. */
+export class PauseScene extends Phaser.Scene {
+  constructor() { super('Pause'); }
+  create(d: { name: string; obj: string; online: boolean; onResume: () => void; onRestart?: () => void; onQuit: () => void }) {
+    centerCam(this); veil(this, 0.8);
+    panel(this, 70, 250, W - 140, 470, C.panel, C.gold);
+    text(this, W / 2, 304, 'PAUSE', 40, T.gold, { fontFamily: FONT });
+    text(this, W / 2, 352, d.name, 18, T.white);
+    text(this, W / 2, 392, d.obj, 16, T.dim, { wordWrap: { width: W - 200 } }).setOrigin(0.5, 0);
+    if (d.online) text(this, W / 2, 448, 'En ligne, la partie continue pendant la pause.', 14, T.rose);
+    const close = (f: () => void) => { this.scene.stop(); f(); };
+    button(this, W / 2, 510, 'REPRENDRE', () => close(d.onResume), { w: 320, h: 64, size: 24, fill: 0x7dffa8, shadow: 0x3fae6a });
+    if (d.onRestart) button(this, W / 2, 590, 'Recommencer', () => close(d.onRestart!), { w: 260, h: 52, size: 19, ...SECONDARY });
+    button(this, W / 2, d.onRestart ? 660 : 600, d.online ? 'Quitter la salle' : 'Quitter le niveau', () => close(d.onQuit), { w: 260, h: 52, size: 19, fill: 0x4a2030, shadow: 0x2a1018, color: '#ffb3c0' });
+    this.input.keyboard?.once('keydown-ESC', () => close(d.onResume));
+  }
+}
+
 /** Plus de vies : attendre, regarder une pub (+1) ou payer le plein en Bzz. */
 export class LivesScene extends Phaser.Scene {
   constructor() { super('Lives'); }

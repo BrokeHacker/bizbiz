@@ -58,6 +58,8 @@ export class GameScene extends Phaser.Scene {
     const pre = this.room ? [] : (data.boost || []).filter(id => use(id as BId));
     this.world.applyPre(pre);
     this.rend = new Renderer(this, this.world);
+    // Le rendu a fixé les limites de l'écran : on replace le coffre là où le doigt peut l'atteindre.
+    if (!this.room && this.world.chest) this.world.placeChest(this.world.chest.tier);
     this.steer = null; this.ended = false;
     sfx.unlock(); music.stop();
     this.cameras.main.fadeIn(180, 11, 13, 26);
@@ -93,7 +95,7 @@ export class GameScene extends Phaser.Scene {
       const bb = BOOST_BTN.find(b => hit(p, b, 14)); if (bb) { boost(bb.id); return; }
       if (!mouse && inDash(p)) { this.dash(); return; }
       if (!mouse && inBiteZone(p)) { this.bite(); return; }
-      if (hit(p, HOME, 8)) { sfx.play('click'); this.quit(); return; }
+      if (hit(p, HOME, 12)) { sfx.play('click'); this.pauseGame(); return; }
       if (hit(p, MUTE, 8)) { sfx.toggleMute(); return; }
       if (!mouse && overHud(p)) return;
       // Bord de l'écran : souvent la paume ou le pouce qui tient le téléphone. Pas de pilotage depuis là.
@@ -106,7 +108,7 @@ export class GameScene extends Phaser.Scene {
       const mouse = isMouse(p);
       if (this.steer === p.id && !mouse) {
         if (!p.isDown) { this.steer = null; return; } // doigt levé sans « pointerup » (appel, notification…)
-        if (!overHud(p)) aim(p); // glisser sur PIQUER ne tire pas le moustique dans le coin
+        aim(p); // le doigt qui pilote peut glisser partout, même sur PIQUER : sinon le coin bas-droit est inatteignable (coffres)
         return;
       }
       // Souris sans clic (ordinateur seulement) : le moustique suit le curseur, sauf au-dessus des boutons.
@@ -122,13 +124,23 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-SPACE', () => this.bite());
     this.input.keyboard?.on('keydown-E', () => this.dash());
     this.input.keyboard?.on('keydown-SHIFT', () => this.dash());
-    this.input.keyboard?.on('keydown-ESC', () => this.quit());
+    this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => { const b = LIVE.find(l => l.key === e.key); if (b && BOOST_BTN.some(x => x.id === b.id)) boost(b.id); });
 
     onResize(this, () => this.rend.layout());
     this.events.once('shutdown', () => { sfx.buzz(0); this.rend.destroy(); });
   }
 
+  private pauseGame() {
+    const w = this.world; if (w.over || this.ended || this.scene.isActive('Pause')) return;
+    this.steer = null; sfx.buzz(0);
+    const L = w.L;
+    this.scene.launch('Pause', { name: L.name, obj: L.objText(w), online: !!this.room,
+      onResume: () => { if (!this.room) this.scene.resume(); },
+      onRestart: !this.room && L.ch ? () => { this.scene.stop(); this.scene.start('Brief', { id: L.id }); } : undefined,
+      onQuit: () => { if (!this.room) this.scene.resume(); this.quit(); } });
+    if (!this.room) this.scene.pause();
+  }
   private quit() { sfx.buzz(0); this.room?.leave(); this.scene.start(this.room ? 'Online' : 'Menu'); }
 
   /** Piquer : en ligne, l'invité demande à l'hôte (c'est lui qui décide). */
