@@ -90,7 +90,7 @@ export class ChampionsScene extends Phaser.Scene {
 
   /** Halo, rayons, socle et champion. */
   private stage(id: string, rar: Rarity) {
-    const have = hasChamp(id), p = RP[rar], cx = 250, cy = 180, base = 260;
+    const have = hasChamp(id), p = RP[rar], cx = 352, cy = 180, base = 260;
     const ADD = Phaser.BlendModes.ADD;
     // Lueur et rayons doux (dégradés), qui respirent et tournent
     const glow = this.add.image(cx, cy + 10, 'ch_glow').setTint(p[0]).setDisplaySize(520, 400).setAlpha(0.55).setBlendMode(ADD);
@@ -100,7 +100,7 @@ export class ChampionsScene extends Phaser.Scene {
     const fade = this.add.graphics(); // les rayons s'éteignent derrière le socle
     fade.fillGradientStyle(0x14112a, 0x14112a, 0x14112a, 0x14112a, 0, 0, 0.55, 0.55).fillRect(-120, 262, 700, 70);
     // Socle : cylindre en relief, anneau lumineux, faisceau
-    const s = this.add.graphics(), sw = 250, sh = 52, top = base - 10;
+    const s = this.add.graphics(), sw = 228, sh = 52, top = base - 10;
     s.fillStyle(0x000000, 0.35).fillEllipse(cx, base + 22, sw + 40, 30);
     s.fillStyle(OUT).fillEllipse(cx, base + 10, sw + 8, sh + 8).fillRect(cx - sw / 2 - 4, top, sw + 8, 20);
     s.fillStyle(OUT).fillEllipse(cx, top, sw + 8, sh + 8);
