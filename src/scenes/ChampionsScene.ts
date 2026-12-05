@@ -56,9 +56,13 @@ export class ChampionsScene extends Phaser.Scene {
   private card(id: string, rarity: Rarity, x: number, y: number, w: number, h: number) {
     const have = hasChamp(id), on = id === this.sel, eq = id === equipped('skin');
     const col = RARITY[rarity].color, g = new Painter(this.add.graphics());
-    g.rrect(x - 3, y - 3, w + 6, h + 6, 14, on ? C.gold : C.ink);
-    g.rrect(x, y, w, h, 11, have ? 0x221d40 : 0x15122a);
-    g.rrect(x, y, w, 6, 3, col, have ? 1 : 0.4);
+    const gg = g.g, rim = have ? col : 0x5a5680, dkr = Phaser.Display.Color.IntegerToColor(rim).darken(30).color;
+    if (on) gg.fillStyle(0xffe27a).fillRoundedRect(x - 7, y - 7, w + 14, h + 19, 19);
+    gg.fillStyle(0x14112a).fillRoundedRect(x - 3, y - 3, w + 6, h + 12, 16);
+    gg.fillStyle(dkr).fillRoundedRect(x, y, w, h + 6, 13);
+    gg.fillStyle(rim).fillRoundedRect(x, y, w, h, 13);
+    gg.fillStyle(have ? 0x4a3fb0 : 0x2e2a5e).fillRoundedRect(x + 4, y + 4, w - 8, h - 8, 10);
+    gg.fillStyle(0xffffff, have ? 0.1 : 0.04).fillEllipse(x + w / 2, y + h * 0.42, w * 0.8, h * 0.5);
     const im = this.add.image(x + w / 2, y + h * 0.42, mosKey('a', 2, id)).setScale(w / 84);
     if (have) liveAntennae(this, im); else im.setTint(0x2a2450).setAlpha(0.8);
     text(this, x + w / 2, y + h - 16, champName(id), 12, have ? T.white : T.dim, { wordWrap: { width: w - 6 } });
@@ -70,7 +74,7 @@ export class ChampionsScene extends Phaser.Scene {
       else if (eq) text(this, x + w - 8, y + 20, '✓', 15, T.green).setOrigin(1, 0.5);
       const nc = nextCost(id);
       bar(g, x + 10, y + h - 34, w - 20, 7, nc ? frags(id) / nc.frags : 1, 0xb39ddb, 0x2a2244);
-    } else text(this, x + w / 2, y + h * 0.42, '🔒', 20, T.dim);
+    } else this.add.image(x + w / 2, y + h * 0.42, 'lock').setScale(0.8);
     const z = this.add.zone(x, y, w, h).setOrigin(0).setInteractive({ useHandCursor: true });
     z.on('pointerup', () => { sfx.unlock(); sfx.play('click'); this.scene.restart({ id }); });
   }

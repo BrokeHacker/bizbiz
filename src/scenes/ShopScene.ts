@@ -8,7 +8,7 @@ import { centerCam, view } from '../view';
 import { save, persist } from '../save';
 import { sfx } from '../audio';
 import { Painter } from '../pixel/painter';
-import { bz, text, panel, button, bar, SECONDARY } from '../ui';
+import { bz, text, panel, button, bar, SECONDARY, starfield } from '../ui';
 import { tx, cap, glass, tag, clockIcon, GOLD_DARK } from '../ui2';
 import { hd, bevel, board, gbtn, ribbon, PAL, OUT } from '../ui3';
 import { fragOffers, offerBought, buyFragOffer, champName, nextCost, level, frags, isChampion, stat, statFrac, STAT_NAME, STAT_COL, type StatId } from '../champions';
@@ -32,12 +32,12 @@ export function wallet(scene: Phaser.Scene, x: number, y: number) {
   const t = text(scene, 6, 0, '', 21, T.white, { fontFamily: NUM }).setOrigin(0, 0.5);
   const draw = () => {
     t.setText(bz(save.gems)); const w = t.width + 76;
-    g.clear(); p.rrect(-w / 2 - 3, -21, w + 6, 42, 20, C.ink); p.rrect(-w / 2, -18, w, 36, 17, C.panel2);
-    ic.x = -w / 2 + 20; t.x = ic.x + 18; plus.x = w / 2 - 17; pg.clear(); new Painter(pg).circle(plus.x, 0, 12, 0x7dffa8);
+    g.clear(); g.fillStyle(0x14112a).fillRoundedRect(-w / 2 - 3, -20, w + 6, 42, 20).fillStyle(0x2a2270).fillRoundedRect(-w / 2, -17, w, 34, 17).fillStyle(0x3d3399).fillRoundedRect(-w / 2, -17, w, 30, 15);
+    ic.x = -w / 2 + 20; t.x = ic.x + 18; plus.x = w / 2 - 17; pg.clear(); pg.fillStyle(0x14112a).fillCircle(plus.x, 0, 13).fillStyle(0x2e9120).fillCircle(plus.x, 1.5, 11).fillStyle(0x5fd63b).fillCircle(plus.x, -0.5, 10.5);
   };
   const ic = scene.add.image(0, 0, 'globule');
   const pg = scene.add.graphics();
-  const plus = text(scene, 0, -1, '+', 20, '#1a1530', { stroke: undefined, strokeThickness: 0, fontStyle: 'bold' });
+  const plus = text(scene, 0, -2, '+', 20, '#ffffff', { fontFamily: NUM, stroke: '#14112a', strokeThickness: 4 });
   c.add([g, ic, t, pg, plus]); draw();
   c.setSize(150, 42).setInteractive({ useHandCursor: true });
   c.on('pointerup', () => { sfx.unlock(); sfx.play('click'); openShop(scene, 'gems'); });
@@ -53,7 +53,7 @@ export function hearts(scene: Phaser.Scene, x: number, y: number) {
   const n = text(scene, 0, 1, '', 18, T.white, { fontFamily: NUM });
   const t = text(scene, 0, 0, '', 18, T.white, { fontFamily: NUM }).setOrigin(0, 0.5);
   const w = 138;
-  g.clear(); p.rrect(-w / 2 - 3, -21, w + 6, 42, 20, C.ink); p.rrect(-w / 2, -18, w, 36, 17, C.panel2);
+  g.clear(); g.fillStyle(0x14112a).fillRoundedRect(-w / 2 - 3, -20, w + 6, 42, 20).fillStyle(0x2a2270).fillRoundedRect(-w / 2, -17, w, 34, 17).fillStyle(0x3d3399).fillRoundedRect(-w / 2, -17, w, 30, 15);
   ic.x = -w / 2 + 20; n.x = ic.x; t.x = ic.x + 24;
   c.add([g, ic, n, t]);
   const draw = () => { const k = lives(), ms = nextIn(); n.setText(String(k)); t.setText(k >= MAX_LIVES ? 'PLEIN' : fmt(ms)); t.setColor(k >= MAX_LIVES ? T.green : T.white); };
@@ -79,7 +79,8 @@ export function openShop(scene: Phaser.Scene, tab: ShopTab = 'gems', need = 0) {
 
 function veil(scene: Phaser.Scene, a = 0.86) {
   const v = view(scene);
-  const g = scene.add.graphics(); new Painter(g).rect(v.x0, v.y0, v.VW, v.VH, 0x05040c, a);
+  if (a >= 0.9) starfield(scene);
+  else { const g = scene.add.graphics(); new Painter(g).rect(v.x0, v.y0, v.VW, v.VH, 0x05040c, a); }
   scene.add.zone(v.x0, v.y0, v.VW, v.VH).setOrigin(0).setInteractive(); // bloque les clics dessous
   return v;
 }
@@ -123,8 +124,14 @@ export class ShopScene extends Phaser.Scene {
 
   /** Carte de boutique (fond + liseré), en coordonnées de monde. */
   private card(add: <O extends Phaser.GameObjects.GameObject>(o: O) => O, x: number, y: number, w: number, h: number, edge: number = C.border, fill: number = C.panel2) {
-    const p = new Painter(add(this.add.graphics()));
-    p.rrect(x - 3, y - 3, w + 6, h + 6, 15, C.ink); p.rrect(x, y, w, h, 13, edge); p.rrect(x + 3, y + 3, w - 6, h - 6, 11, fill);
+    const g = add(this.add.graphics()), p = new Painter(g);
+    const face = fill === C.panel2 || fill === C.panel ? 0x4a3fb0 : fill, rim = edge === C.border ? 0x7d70ee : edge;
+    const dkr = Phaser.Display.Color.IntegerToColor(rim).darken(30).color;
+    g.fillStyle(0x14112a).fillRoundedRect(x - 3, y - 3, w + 6, h + 12, 17);
+    g.fillStyle(dkr).fillRoundedRect(x, y, w, h + 6, 14);
+    g.fillStyle(rim).fillRoundedRect(x, y, w, h, 14);
+    g.fillStyle(face).fillRoundedRect(x + 4, y + 4, w - 8, h - 8, 11);
+    g.fillStyle(0xffffff, 0.08).fillRoundedRect(x + 4, y + 4, w - 8, Math.min(30, h * 0.25), { tl: 11, tr: 11, bl: 0, br: 0 });
     return p;
   }
 
@@ -187,8 +194,8 @@ export class ShopScene extends Phaser.Scene {
         this.card(add, x, y, cw, ch);
         add(this.add.image(x + 50, cy - 18, 'b_' + b.id).setScale(1.2).setAlpha(ok ? 1 : 0.35));
         if (ok) add(text(this, x + 50, cy + 32, `Stock : ${count(b.id)}`, 13, T.ice));
-        add(text(this, x + 100, y + 30, b.name, 18, ok ? T.white : '#6b6596').setOrigin(0, 0.5));
-        add(text(this, x + 100, y + 58, ok ? b.short : `Débloqué après ${b.need} missions`, 13, ok ? T.dim : '#6b6596', { align: 'left', wordWrap: { width: cw - 116 } }).setOrigin(0, 0));
+        add(text(this, x + 100, y + 30, b.name, 18, ok ? T.white : '#c9c3ee').setOrigin(0, 0.5));
+        add(text(this, x + 100, y + 58, ok ? b.short : `Débloqué après ${b.need} missions`, 13, ok ? T.dim : '#c9c3ee', { align: 'left', wordWrap: { width: cw - 116 } }).setOrigin(0, 0));
         if (ok) for (const [n, k] of [[1, 0], [3, 1]] as const) {
           const price = bundlePrice(b.id, n), bw = (cw - 116 - 10) / 2;
           add(button(this, x + 100 + bw / 2 + k * (bw + 10), y + ch - 34, `×${n} · ${bz(price)}`, () => {

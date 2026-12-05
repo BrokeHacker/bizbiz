@@ -29,7 +29,7 @@ export class DexScene extends Phaser.Scene {
     const show = (d: Dz | null) => {
       detail.removeAll(true);
       const g = this.add.graphics(); const p = new Painter(g);
-      p.rrect(W / 2 - pw / 2 + 26, Y0 + 452, pw - 52, 108, 12, 0x0e0c20); detail.add(g);
+      p.g.fillStyle(0x241d66).fillRoundedRect(W / 2 - pw / 2 + 26, Y0 + 452, pw - 52, 108, 14).fillStyle(0x000000, 0.25).fillRoundedRect(W / 2 - pw / 2 + 26, Y0 + 452, pw - 52, 6, { tl: 14, tr: 14, bl: 0, br: 0 }); detail.add(g);
       if (!d) { detail.add(text(this, W / 2, Y0 + 506, 'Touche une case pour voir la maladie.', 15, T.dim)); return; }
       if (!save.dex[d.id]) { detail.add(text(this, W / 2, Y0 + 506, d.fx.length > 1 ? 'Mutation inconnue. Croise ' + d.fx.map(f => BASE[f].short.toLowerCase()).join(' et ') + '…' : 'Pas encore attrapée.', 15, T.dim, { wordWrap: { width: pw - 90 } })); return; }
       detail.add(text(this, W / 2, Y0 + 476, dzName(d), 20, dzCss(d)));
@@ -40,7 +40,7 @@ export class DexScene extends Phaser.Scene {
     DEX.forEach((d, i) => {
       const cx = x0 + (i % cols) * cw, cy = y0 + Math.floor(i / cols) * ch + (i >= 6 ? 22 : 0), got = !!save.dex[d.id];
       const g = this.add.graphics(); const p = new Painter(g);
-      p.rrect(cx - 64, cy - 32, 128, 64, 10, got ? 0x1a2a14 : 0x141226);
+      p.g.fillStyle(0x14112a).fillRoundedRect(cx - 67, cy - 35, 134, 74, 13).fillStyle(got ? 0x2e9120 : 0x2a2270).fillRoundedRect(cx - 64, cy - 32, 128, 68, 10).fillStyle(got ? 0x5fd63b : 0x4a3fb0).fillRoundedRect(cx - 64, cy - 32, 128, 62, 10);
       if (i === 6) text(this, W / 2, cy - 44, 'MUTATIONS', 12, T.dim);
       if (got) {
         this.add.image(cx - 42, cy - 4, 'germ_w').setScale(0.65).setTint(BASE[d.fx[0]].color);

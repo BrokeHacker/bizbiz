@@ -6,6 +6,9 @@ import { segDist } from '../util';
  * Dessin "pixel art" procédural : toutes les formes sont rasterisées sur une grille fine (FINE unité).
  * On teste le centre de chaque cellule et on fusionne les cellules voisines d'une ligne en un seul rectangle.
  */
+/** Menus : les anciens fonds sombres passent dans la palette violette « jeu mobile ». */
+const MENU_REMAP: Record<number, number> = { 0x17152b: 0x3d3399, 0x221d40: 0x4a3fb0, 0x3a3466: 0x7d70ee, 0x26214a: 0x2a2270 };
+
 export class Painter {
   constructor(public g: Phaser.GameObjects.Graphics) {}
 
@@ -49,6 +52,7 @@ export class Painter {
 
   rrect(x: number, y: number, w: number, h: number, r: number, c: number, a = 1) {
     if (w <= 0 || h <= 0) return;
+    if (MENU_REMAP[c] !== undefined && this.g.scene?.sys.settings.key !== 'Game') c = MENU_REMAP[c];
     r = Math.min(r, w / 2, h / 2);
     this.shape(x, y, x + w, y + h, (px, py) => {
       const cx = Math.max(x + r, Math.min(px, x + w - r)), cy = Math.max(y + r, Math.min(py, y + h - r));

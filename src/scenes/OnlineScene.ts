@@ -179,7 +179,7 @@ export class OnlineScene extends Phaser.Scene {
       const p = L.players.find(x => x.slot === s), y = this.Y0 + 74 + s * 70, R0 = this.R0, RW = this.RW;
       const brawl = L.mode === 'brawl', tm = s % 2;
       c.add(panel(this, R0, y, RW, 60, p ? C.panel2 : 0x141226, p && p.id === room.id ? C.gold : brawl ? (tm ? 0xff8a9a : 0x9be7ff) : C.border));
-      if (!p) { c.add(text(this, R0 + RW / 2, y + 30, brawl ? `Place libre · ${TEAM_NAME[tm]}` : 'En attente d’un joueur…', 16, '#6b6596')); continue; }
+      if (!p) { c.add(text(this, R0 + RW / 2, y + 30, brawl ? `Place libre · ${TEAM_NAME[tm]}` : 'En attente d’un joueur…', 16, '#c9c3ee')); continue; }
       const tex = mosKey('a', 2, p.skin);
       c.add(this.add.image(R0 + 46, y + 30, this.textures.exists(tex) ? tex : mosKey('a', 2, 'classique')).setScale(1.2));
       c.add(text(this, R0 + 86, y + 30, p.name, 20, T.white, { align: 'left' }).setOrigin(0, 0.5));

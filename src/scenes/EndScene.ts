@@ -1,5 +1,6 @@
 import { TEAM_CSS, TEAM_NAME, FESTIN_GOAL, ROI_GOAL } from '../data/brawl';
 import Phaser from 'phaser';
+import { ribbon, PAL } from '../ui3';
 import { lives } from '../lives';
 import { W, T, C, NUM } from '../config';
 import { LEVELS, rankOf, resolveLevel, type LvData } from '../data/levels';
@@ -53,9 +54,10 @@ export class EndScene extends Phaser.Scene {
     responsiveMenu(this, d); fadeIn(this); starfield(this);
     this.time.delayedCall(won ? 700 : 300, () => music.play(d.net ? (L.brawl ? 'brawl' : 'coop') : 'campagne'));
     // Paysage : à gauche le verdict et le score, à droite le résultat (étoiles…) et les boutons.
-    const v = view(this), pw = Math.min(v.VW - 36, 1060), px = W / 2 - pw / 2, py = v.y0 + 16, ph = v.VH - 32;
+    const v = view(this), pw = Math.min(v.VW - 36, 1060), px = W / 2 - pw / 2, py = v.y0 + 34, ph = v.VH - 48;
     const lw = Math.round(pw * 0.48), lx = px + lw / 2, rx0 = px + lw, rw = pw - lw, rx = rx0 + rw / 2, Y = py, B = py + ph;
     panel(this, px, py, pw, ph, C.panel);
+    ribbon(this, px + pw / 2, py + 2, Math.min(480, pw - 180), 50, d.result === 'win' ? PAL.green : PAL.red, L.ch ? `Niveau ${L.num} · ${L.name.replace(/^BOSS( FINAL)? · /, '')}` : L.name, 26);
     new Painter(this.add.graphics()).rect(rx0, py + 18, 3, ph - 36, C.border);
 
     /* 1. Verdict */
@@ -109,7 +111,7 @@ export class EndScene extends Phaser.Scene {
       L.stars!.forEach((label, i) => {
         const y = Y + 136 + i * 30, on = d.stars[i];
         this.add.image(rx0 + 40, y, on ? 'star' : 'star_off').setScale(0.55);
-        text(this, rx0 + 64, y, label, 17, on ? T.white : '#6b6596').setOrigin(0, 0.5);
+        text(this, rx0 + 64, y, label, 17, on ? T.white : '#c9c3ee').setOrigin(0, 0.5);
       });
       if (dz) text(this, rx, Y + 236, 'Souche finale : ' + dzName(dz), 17, dzCss(dz));
     } else if (L.infinite) {
@@ -127,7 +129,7 @@ export class EndScene extends Phaser.Scene {
       L.stars!.forEach((label, i) => {
         const y = Y + 136 + i * 34, on = d.stars[i];
         this.add.image(rx0 + 40, y, on ? 'star' : 'star_off').setScale(0.6);
-        text(this, rx0 + 66, y, label, 16, on ? T.white : '#6b6596').setOrigin(0, 0.5);
+        text(this, rx0 + 66, y, label, 16, on ? T.white : '#c9c3ee').setOrigin(0, 0.5);
       });
     }
     if (d.gemsWon) {

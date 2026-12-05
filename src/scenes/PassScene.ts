@@ -3,7 +3,8 @@ import { W, T, C, NUM } from '../config';
 import { centerCam, view } from '../view';
 import { sfx } from '../audio';
 import { Painter } from '../pixel/painter';
-import { text, button, SECONDARY } from '../ui';
+import { text, button, SECONDARY, starfield } from '../ui';
+import { bevel, gbar, hd, PAL, OUT } from '../ui3';
 import { SEASON, TIERS, XP_PER_TIER, passState, passTier, claimable, claim, buyPremium, item, mosKey, rewardLabel, RARITY, type Reward } from '../cosmetics';
 import { preview } from '../stylePreview';
 import { B } from '../boosters';
@@ -23,7 +24,7 @@ export class PassScene extends Phaser.Scene {
     const v = view(this);
     this.per = Math.max(4, Math.min(8, Math.floor((v.VW - 36 - 110 + 12) / (148 + 12))));
     this.page = d.page ?? Math.min(Math.ceil(TIERS.length / this.per) - 1, Math.floor(Math.max(0, this.firstTodo()) / this.per));
-    const g = this.add.graphics(); new Painter(g).rect(v.x0, v.y0, v.VW, v.VH, 0x12081a, 0.97);
+    starfield(this, 0x8a3fc4);
     this.add.zone(v.x0, v.y0, v.VW, v.VH).setOrigin(0).setInteractive();
     this.input.keyboard?.once('keydown-ESC', () => this.close());
     this.render();
@@ -50,12 +51,12 @@ export class PassScene extends Phaser.Scene {
     const into = maxed ? XP_PER_TIER : p.xp - tier * XP_PER_TIER;
     const gb = add(this.add.graphics()); const P = new Painter(gb);
     const bx = L + 200, bw = Math.max(180, R - 300 - bx - 70);
-    P.circle(bx + 20, Y0 + 38, 22, C.ink); P.circle(bx + 20, Y0 + 38, 19, 0xff5d73);
+    gb.fillStyle(OUT).fillCircle(bx + 20, Y0 + 38, 23).fillStyle(0xae2138).fillCircle(bx + 20, Y0 + 40, 20).fillStyle(0xff5166).fillCircle(bx + 20, Y0 + 37, 19);
     add(text(this, bx + 20, Y0 + 39, String(tier), 20, T.white, { fontFamily: NUM }));
-    P.rrect(bx + 50, Y0 + 30, bw, 16, 8, 0x3a2a40); P.rrect(bx + 50, Y0 + 30, Math.max(16, bw * into / XP_PER_TIER), 16, 8, 0xff5d73);
+    gbar(gb, bx + 50, Y0 + 29, bw, 18, into / XP_PER_TIER, 0xff5166);
     add(text(this, bx + 50 + bw / 2, Y0 + 38, maxed ? 'MAX' : `${into} / ${XP_PER_TIER} XP`, 12, T.white, { fontFamily: NUM }));
     add(text(this, bx + 50 + bw / 2, Y0 + 64, 'XP : victoire +20, chaque étoile +10, défaite +6', 11, T.dim, { fontFamily: NUM }));
-    if (!p.premium) add(button(this, R - 70 - 120, Y0 + 36, `PREMIUM · ${SEASON.price}`, () => { buyPremium(); sfx.play('power'); this.toast('Pass premium activé !'); this.render(); }, { w: 220, h: 48, size: 16, fill: 0xffd166, shadow: 0xb08a2a }));
+    if (!p.premium) add(button(this, R - 70 - 120, Y0 + 36, `PREMIUM · ${SEASON.price}`, () => { buyPremium(); sfx.play('power'); this.toast('Pass premium activé !'); this.render(); }, { w: 220, h: 48, size: 16, fill: C.gold }));
     else add(text(this, R - 70 - 120, Y0 + 36, 'PREMIUM ACTIVÉ', 18, T.gold));
     add(button(this, R - 22, Y0 + 34, '×', () => this.close(), { w: 44, h: 40, size: 22, ...SECONDARY }));
 
@@ -65,31 +66,36 @@ export class PassScene extends Phaser.Scene {
     const x0 = L + lab + (R - L - lab - (PER * (cw + gap) - gap)) / 2;
     add(text(this, L + lab / 2 - 6, yPrem, 'PREMIUM', 14, T.gold, { fontFamily: NUM }));
     add(text(this, L + lab / 2 - 6, yFree, 'GRATUIT', 14, T.dim, { fontFamily: NUM }));
-    P.rrect(x0 - 10, yMid - 4, PER * (cw + gap) - gap + 20, 8, 4, 0x3a2a40);
+    gbar(gb, x0 - 10, yMid - 5, PER * (cw + gap) - gap + 20, 10, 0);
     for (let r = 0; r < PER; r++) {
       const i = this.page * PER + r; if (i >= TIERS.length) break;
       const x = x0 + r * (cw + gap) + cw / 2, reached = i < tier;
-      if (reached) P.rect(x - (cw + gap) / 2, yMid - 4, cw + gap, 8, 0xff5d73);
-      P.circle(x, yMid, 20, C.ink); P.circle(x, yMid, 17, reached ? 0xff5d73 : 0x4a3a50);
-      if (i === tier && !maxed) P.ring(x, yMid, 23, 3, 0xffd166);
-      add(text(this, x, yMid + 1, String(i + 1), 16, reached ? T.white : '#9a8aa0', { fontFamily: NUM }));
+      if (reached) gb.fillStyle(0xff5166).fillRect(x - (cw + gap) / 2, yMid - 3, cw + gap, 6);
+      if (i === tier && !maxed) gb.fillStyle(0xffe27a).fillCircle(x, yMid, 26);
+      gb.fillStyle(OUT).fillCircle(x, yMid, 21).fillStyle(reached ? 0xae2138 : 0x2a2270).fillCircle(x, yMid + 2, 18).fillStyle(reached ? 0xff5166 : 0x5a4fc4).fillCircle(x, yMid - 1, 17);
+      add(text(this, x, yMid + 1, String(i + 1), 16, T.white, { fontFamily: NUM }));
       this.cell(add, TIERS[i][1], i, true, x, yPrem, cw, ch, reached, p.premium);
       this.cell(add, TIERS[i][0], i, false, x, yFree, cw, ch, reached, true);
     }
     // Pages
     const pages = Math.ceil(TIERS.length / PER), py = B - 34, pcx = (L + R) / 2;
     add(text(this, pcx, py, `Paliers ${this.page * PER + 1}–${Math.min(TIERS.length, (this.page + 1) * PER)}`, 14, T.dim, { fontFamily: NUM }));
-    if (this.page > 0) add(button(this, pcx - 150, py, '◀', () => { this.page--; this.render(); }, { w: 64, h: 42, size: 18, ...SECONDARY }));
-    if (this.page < pages - 1) add(button(this, pcx + 150, py, '▶', () => { this.page++; this.render(); }, { w: 64, h: 42, size: 18, ...SECONDARY }));
+    if (this.page > 0) add(button(this, pcx - 150, py, '‹', () => { this.page--; this.render(); }, { w: 64, h: 42, size: 18, ...SECONDARY }));
+    if (this.page < pages - 1) add(button(this, pcx + 150, py, '›', () => { this.page++; this.render(); }, { w: 64, h: 42, size: 18, ...SECONDARY }));
   }
 
   private cell(add: <O extends Phaser.GameObjects.GameObject>(o: O) => O, r: Reward | null, i: number, prem: boolean, x: number, y: number, w: number, h: number, reached: boolean, unlocked: boolean) {
     const g = add(this.add.graphics()), P = new Painter(g);
-    if (!r) { P.rrect(x - w / 2, y - h / 2, w, h, 12, 0x1a1530, 0.4); return; }
+    if (!r) { g.fillStyle(0x1a1550, 0.45).fillRoundedRect(x - w / 2, y - h / 2, w, h, 14); return; }
     const can = claimable(i, prem), got = !!passState().got[`${i}${prem ? 'p' : 'f'}`];
     const cos = 'item' in r, R = cos ? RARITY[item(r.item, r.kind).rarity] : null;
-    P.rrect(x - w / 2 - 3, y - h / 2 - 3, w + 6, h + 6, 14, can ? 0x7dffa8 : cos ? 0xff5d73 : C.ink);
-    P.rrect(x - w / 2, y - h / 2, w, h, 12, prem ? 0x3a2a1a : C.panel2, reached || can ? 1 : 0.7);
+    const rim = can ? 0x5fd63b : cos ? 0xff5166 : prem ? 0xffcc33 : 0x7d70ee, face = prem ? 0x5a3ab0 : 0x4a3fb0;
+    g.fillStyle(OUT).fillRoundedRect(x - w / 2 - 3, y - h / 2 - 3, w + 6, h + 12, 17);
+    g.fillStyle(Phaser.Display.Color.IntegerToColor(rim).darken(30).color).fillRoundedRect(x - w / 2, y - h / 2, w, h + 6, 14);
+    g.fillStyle(rim).fillRoundedRect(x - w / 2, y - h / 2, w, h, 14);
+    g.fillStyle(face).fillRoundedRect(x - w / 2 + 4, y - h / 2 + 4, w - 8, h - 8, 11);
+    g.fillStyle(0xffffff, 0.08).fillRoundedRect(x - w / 2 + 4, y - h / 2 + 4, w - 8, 26, { tl: 11, tr: 11, bl: 0, br: 0 });
+    if (!(reached || can)) g.fillStyle(0x14112a, 0.3).fillRoundedRect(x - w / 2, y - h / 2, w, h + 6, 14);
     const iy = y - h * 0.16;
     if ('gems' in r) add(this.add.image(x, iy, 'globule').setScale(1.8));
     else if ('boost' in r) add(this.add.image(x, iy, 'b_' + r.boost).setScale(0.9));
@@ -101,7 +107,7 @@ export class PassScene extends Phaser.Scene {
     else if (!unlocked || !reached) add(this.add.image(x + w / 2 - 16, y - h / 2 + 16, 'lock').setScale(0.45).setAlpha(0.85));
     if (can) {
       const z = add(this.add.zone(x, y, w, h).setInteractive({ useHandCursor: true }));
-      const hint = add(text(this, x, y - h / 2 + 2, 'RÉCUPÉRER', 12, '#1a1530', { fontFamily: NUM, backgroundColor: '#7dffa8', padding: { x: 5, y: 2 }, stroke: undefined, strokeThickness: 0 }));
+      const hint = add(text(this, x, y - h / 2 + 2, 'RÉCUPÉRER', 14, '#ffffff', { fontFamily: NUM, backgroundColor: '#2e9120', padding: { x: 6, y: 3 }, stroke: '#14112a', strokeThickness: 4 }));
       this.tweens.add({ targets: hint, scale: 1.08, duration: 450, yoyo: true, repeat: -1 });
       z.on('pointerup', () => { const got = claim(i, prem); if (got) { sfx.play('coin'); this.toast('+ ' + ('boost' in got ? `${got.n} bonus` : rewardLabel(got)) + (('item' in got) ? ' · équipé' : '')); this.render(); } });
     }

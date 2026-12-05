@@ -14,58 +14,92 @@ export function text(scene: Phaser.Scene, x: number, y: number, s: string, size 
   const st: Phaser.Types.GameObjects.Text.TextStyle = {
     fontFamily: small ? BODY : FONT, fontSize: `${size}px`, color, stroke: '#1a1530',
     strokeThickness: small ? Math.max(2, Math.round(size / 6)) : Math.max(3, Math.round(size / 5)),
-    align: 'center', ...opts,
+    align: 'center',
+    ...(small ? {} : { shadow: { offsetX: 0, offsetY: Math.max(2, Math.round(size / 8)), color: '#1a1530', blur: 0, stroke: true, fill: true } }),
+    ...opts,
   };
   if (small) st.fontStyle = opts.fontStyle === 'bold' ? '900' : '800';
   return scene.add.text(x, y, small ? s : noLig(s), st).setOrigin(0.5).setResolution(TEXT_RES);
 }
 
 /** Panneau pixel (fond + contour), dessiné dans un Graphics dédié. */
+const OUTC = 0x14112a;
+const dk = (c: number, k: number) => Phaser.Display.Color.IntegerToColor(c).darken(k).color;
+const lt = (c: number, k: number) => Phaser.Display.Color.IntegerToColor(c).lighten(k).color;
+const isDark = (c: number) => { const o = Phaser.Display.Color.IntegerToColor(c); return o.v < 0.32; };
+
+/** Panneau « jeu mobile » : contour épais, tranche, liseré clair, face violette. */
 export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: number, fill = C.panel, border = C.border) {
-  const g = scene.add.graphics(); const p = new Painter(g);
-  p.rrect(x - 6, y - 6, w + 12, h + 12, 21, C.ink);
-  p.rrect(x - 3, y - 3, w + 6, h + 6, 18, border);
-  p.rrect(x, y, w, h, 15, fill);
+  const g = scene.add.graphics();
+  const face = isDark(fill) ? (fill === C.panel2 ? 0x4a3fb0 : 0x3d3399) : fill;
+  const rim = border === C.border || isDark(border) ? lt(face, 22) : border;
+  g.fillStyle(0x000000, 0.3).fillRoundedRect(x - 4, y + 6, w + 8, h + 8, 22);
+  g.fillStyle(OUTC).fillRoundedRect(x - 4, y - 4, w + 8, h + 12, 22);
+  g.fillStyle(dk(face, 22)).fillRoundedRect(x, y, w, h + 4, 19);
+  g.fillStyle(rim).fillRoundedRect(x, y, w, h, 19);
+  g.fillStyle(face).fillRoundedRect(x + 4, y + 4, w - 8, h - 8, 16);
+  g.fillStyle(0xffffff, 0.07).fillRoundedRect(x + 4, y + 4, w - 8, Math.min(40, h * 0.3), { tl: 16, tr: 16, bl: 0, br: 0 });
   return g;
 }
 
 export interface ButtonOpts { w?: number; h?: number; size?: number; fill?: number; color?: string; shadow?: number; icon?: string; iconScale?: number; font?: string }
 
-/** Bouton pixel avec effet d'appui. */
+/** Bouton biseauté (vert par défaut, bleu en secondaire) avec effet d'appui. */
 export function button(scene: Phaser.Scene, x: number, y: number, label: string, onClick: () => void, o: ButtonOpts = {}) {
-  const w = o.w ?? 300, h = o.h ?? 60, fill = o.fill ?? C.gold, shadow = o.shadow ?? 0xc99a2e;
+  const w = o.w ?? 300, h = o.h ?? 60;
+  let face = o.fill ?? C.gold, lip = o.shadow ?? 0xc99a2e;
+  if (face === C.gold && o.fill === undefined) { face = 0x5fd63b; lip = 0x2e9120; }
+  else if (face === C.border) { face = 0x3ea2ff; lip = 0x1c5fc7; }
+  else if (face === C.gold) { face = 0xffcc33; lip = 0xcf8710; }
+  const hi = lt(face, 22), r = Math.min(16, h / 2.6);
   const c = scene.add.container(x, y);
-  const g = scene.add.graphics(); const p = new Painter(g);
+  const g = scene.add.graphics();
   const draw = (pressed: boolean) => {
-    g.clear(); const dy = pressed ? 6 : 0;
-    p.rrect(-w / 2 - 3, -h / 2 - 3 + dy, w + 6, h + 6 + (pressed ? 0 : 6), 15, C.ink);
-    if (!pressed) p.rrect(-w / 2, -h / 2 + 6, w, h, 12, shadow);
-    p.rrect(-w / 2, -h / 2 + dy, w, h, 12, fill);
-    t.y = dy; if (icon) icon.y = dy;
+    g.clear(); const dy = pressed ? 5 : 0, L = pressed ? 2 : 7, top = -h / 2 - 3;
+    g.fillStyle(OUTC).fillRoundedRect(-w / 2 - 3, top + dy - 3, w + 6, h + L + 6, r + 3);
+    g.fillStyle(lip).fillRoundedRect(-w / 2, top + dy, w, h + L, r);
+    g.fillStyle(face).fillRoundedRect(-w / 2, top + dy, w, h, r);
+    g.fillStyle(hi, 0.75).fillRoundedRect(-w / 2 + 5, top + dy + 4, w - 10, h * 0.34, Math.min(r - 2, h * 0.17));
+    g.fillStyle(face).fillRoundedRect(-w / 2 + 5, top + dy + 4 + h * 0.2, w - 10, h * 0.14, 2);
+    t.y = dy - 4; if (icon) icon.y = dy - 3;
   };
-  const t = text(scene, 0, 0, label, o.size ?? 22, o.color ?? '#1a1530', { stroke: undefined, strokeThickness: 0, fontStyle: o.font ? 'normal' : 'bold', ...(o.font ? { fontFamily: o.font } : {}) });
+  const sz = o.size ?? 22, fo = Phaser.Display.Color.IntegerToColor(face), pale = fo.v > 0.9 && fo.s < 0.15;
+  const t = text(scene, 0, 0, label, sz + 2, '#ffffff', { fontFamily: '"Lilita One", sans-serif', fontStyle: 'normal', stroke: '#14112a', strokeThickness: Math.max(3, Math.round(sz / 4.5)), shadow: { offsetX: 0, offsetY: Math.max(2, Math.round(sz / 10)), color: '#14112a', blur: 0, stroke: true, fill: true } });
   let icon: Phaser.GameObjects.Image | null = null;
+  if (pale) t.setColor('#1a1530').setStroke('#1a1530', 0).setShadow(0, 0, '#000', 0, false, false);
   if (o.icon) { icon = scene.add.image(0, 0, o.icon).setScale(o.iconScale ?? 1); icon.x = -t.width / 2 - icon.displayWidth / 2 - 6; t.x = icon.displayWidth / 2 + 3; }
+  if (t.width > w - 20 - (icon ? icon.displayWidth + 6 : 0)) t.setScale((w - 20 - (icon ? icon.displayWidth + 6 : 0)) / t.width);
   c.add([g, t]); if (icon) c.add(icon);
   draw(false);
   c.setSize(w, h + 6).setInteractive({ useHandCursor: true });
   c.on('pointerdown', () => { draw(true); });
-  c.on('pointerover', () => scene.tweens.add({ targets: c, scale: 1.04, duration: 90 }));
-  c.on('pointerout', () => { draw(false); scene.tweens.add({ targets: c, scale: 1, duration: 90 }); });
+  c.on('pointerout', () => { draw(false); });
   c.on('pointerup', () => { draw(false); sfx.unlock(); sfx.play('click'); onClick(); });
   return c;
 }
 
-/** Fond étoilé commun aux écrans de menu. */
-export function starfield(scene: Phaser.Scene) {
-  const g = scene.add.graphics(); const p = new Painter(g);
+/** Fond commun : dégradé violet, bandes qui défilent, pixels scintillants. */
+export function starfield(scene: Phaser.Scene, col = 0x5b3fd1) {
   const v = view(scene), w = v.x1 - v.x0, h = v.y1 - v.y0;
-  p.rect(v.x0, v.y0, w, h, 0x0b0d1a);
-  const n = Math.round(70 * w * h / (600 * 960));
+  const g = scene.add.graphics(), d1 = dk(col, 52);
+  g.fillGradientStyle(col, col, d1, d1, 1).fillRect(v.x0 - 40, v.y0 - 40, w + 80, h + 80);
+  g.fillStyle(0xffffff, 0.06).fillCircle(v.x0 + w * 0.15, v.y0 + h * 0.1, h * 0.5);
+  g.fillStyle(dk(col, 38), 0.5).fillCircle(v.x0 + w * 0.9, v.y0 + h * 1.05, h * 0.6);
+  const st = scene.add.graphics(), step = 90, H = h + 160;
+  for (let x = -H; x < w + H + step * 2; x += step) st.fillStyle(0xffffff, 0.035).fillPoints([{ x, y: 0 }, { x: x + 40, y: 0 }, { x: x + 40 - H, y: H }, { x: x - H, y: H }], true);
+  st.setPosition(v.x0 - step, v.y0 - 80);
+  scene.tweens.add({ targets: st, x: v.x0, duration: 6000, repeat: -1 });
+  // Pixels scintillants (carrés nets, façon pixel art)
+  const n = Math.round(26 * w * h / (600 * 960));
   for (let i = 0; i < n; i++) {
-    const x = v.x0 + (i * 137) % w, y = v.y0 + (i * 211) % h, c = i % 5 === 0 ? 0xffd166 : 0x3a3466;
-    p.rect(x, y, 3, 3, c);
+    const x = Math.round(v.x0 + (i * 137.5) % w), y = Math.round(v.y0 + (i * 211.3) % h), big = i % 4 === 0;
+    const px = scene.add.rectangle(x, y, big ? 6 : 3, big ? 6 : 3, i % 3 === 0 ? 0xffe27a : 0xffffff, big ? 0.5 : 0.35);
+    if (big) { const cross = scene.add.rectangle(x, y, 14, 2, 0xffffff, 0.35); const cr2 = scene.add.rectangle(x, y, 2, 14, 0xffffff, 0.35);
+      scene.tweens.add({ targets: [px, cross, cr2], alpha: 0, duration: 900 + (i % 5) * 200, yoyo: true, repeat: -1, delay: (i * 233) % 2000 }); }
+    else scene.tweens.add({ targets: px, alpha: 0.05, duration: 1200 + (i % 7) * 150, yoyo: true, repeat: -1, delay: (i * 157) % 1500 });
   }
+  const vg = scene.add.graphics();
+  vg.fillGradientStyle(0, 0, 0, 0, 0, 0, 0.4, 0.4).fillRect(v.x0 - 40, v.y0 + h * 0.55, w + 80, h * 0.45 + 40);
   return g;
 }
 
@@ -124,13 +158,15 @@ export function logo(scene: Phaser.Scene, cx: number, cy: number, u = 9) {
 /** Tuile cliquable (contour + ombre) ; renvoie un container où ajouter le contenu, en coordonnées locales. */
 export function tile(scene: Phaser.Scene, x: number, y: number, w: number, h: number, edge: number, fill: number, onTap: () => void) {
   const c = scene.add.container(x, y);
-  const g = scene.add.graphics(), p = new Painter(g);
+  const g = scene.add.graphics();
+  const face = isDark(fill) ? 0x4a3fb0 : fill, rim = isDark(edge) ? lt(face, 20) : edge;
   const draw = (down: boolean) => {
-    g.clear();
-    p.rrect(-3, -3, w + 6, h + 12, 18, C.ink);
-    p.rrect(0, 6, w, h, 15, edge, 0.55);
-    p.rrect(0, down ? 4 : 0, w, h, 15, edge);
-    p.rrect(3, (down ? 4 : 0) + 3, w - 6, h - 6, 13, down ? Phaser.Display.Color.IntegerToColor(fill).lighten(6).color : fill);
+    g.clear(); const dy = down ? 4 : 0;
+    g.fillStyle(OUTC).fillRoundedRect(-3, -3 + dy, w + 6, h + 6 + (down ? 2 : 6), 17);
+    g.fillStyle(dk(rim, 30)).fillRoundedRect(0, dy, w, h + (down ? 2 : 6), 14);
+    g.fillStyle(rim).fillRoundedRect(0, dy, w, h, 14);
+    g.fillStyle(down ? lt(face, 6) : face).fillRoundedRect(4, dy + 4, w - 8, h - 8, 11);
+    g.fillStyle(0xffffff, 0.08).fillRoundedRect(4, dy + 4, w - 8, Math.min(24, h * 0.3), { tl: 11, tr: 11, bl: 0, br: 0 });
   };
   draw(false);
   c.add(g);
@@ -143,7 +179,10 @@ export function tile(scene: Phaser.Scene, x: number, y: number, w: number, h: nu
 }
 
 /** Barre de progression arrondie. */
-export function bar(p: Painter, x: number, y: number, w: number, h: number, f: number, col: number, bg: number = C.border) {
-  p.rrect(x, y, w, h, h / 2, bg);
-  if (f > 0) p.rrect(x, y, Math.max(h, w * Math.min(1, f)), h, h / 2, col);
+export function bar(p: Painter, x: number, y: number, w: number, h: number, f: number, col: number, _bg: number = C.border) {
+  const g = (p as any).g as Phaser.GameObjects.Graphics;
+  if (!g) { p.rrect(x, y, w, h, h / 2, _bg); if (f > 0) p.rrect(x, y, Math.max(h, w * Math.min(1, f)), h, h / 2, col); return; }
+  g.fillStyle(OUTC).fillRoundedRect(x - 2, y - 2, w + 4, h + 4, (h + 4) / 2);
+  g.fillStyle(0x1a1550).fillRoundedRect(x, y, w, h, h / 2);
+  if (f > 0) { const fw = Math.max(h, w * Math.min(1, f)); g.fillStyle(col).fillRoundedRect(x, y, fw, h, h / 2); g.fillStyle(0xffffff, 0.35).fillRoundedRect(x + 2, y + 1, fw - 4, h * 0.35, h * 0.17); }
 }
