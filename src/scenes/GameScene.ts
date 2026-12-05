@@ -206,7 +206,7 @@ export class GameScene extends Phaser.Scene {
     if (w.brawl) {
       const res = this.brawlResult(), me = w.mos[w.me], won = res === 'win', b = w.brawl;
       const pass = addXP(won, won ? 3 : 1, Math.round(me.dep) * 10, true);
-      addStats(won, w.cracks);
+      addStats(won, w.cracks, true);
       this.time.delayedCall(450, () => this.scene.start('End', {
         ...this.lv, passXP: pass.xp, passUp: pass.up, unlockedNow: checkQuests().map(i => i.name), result: res, score: Math.round(me.dep), record: false, stars: [], t: w.t,
         cracks: w.cracks, bites: w.bites, livesLost: w.livesLost, infected: 0, mutations: 0, strain: '', bs: b.score.map(Math.floor), team: me.team, boost: undefined,

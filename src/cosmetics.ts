@@ -101,7 +101,7 @@ const allStars = () => starsTotal(save.stars);
 const perfect = () => Object.entries(save.stars).filter(([id, n]) => id !== 'epi' && n >= 3).length;
 const quest = (kind: Kind, id: string, q: Quest) => { ITEMS.find(i => i.kind === kind && i.id === id)!.quest = q; };
 quest('skin', 'dragon', { label: '3 étoiles sur 40 missions', max: 40, cur: perfect });
-quest('trail', 'arcenciel', { label: '30 000 points en mode Infini', max: 30000, cur: () => save.best });
+quest('trail', 'arcenciel', { label: 'Gagner 100 parties de Bzzrawl!', max: 100, cur: () => save.stats?.brawlWins || 0 });
 quest('crack', 'artifice', { label: 'Faire craquer 500 dormeurs', max: 500, cur: () => save.stats?.cracks || 0 });
 quest('win', 'looping', { label: 'Gagner 100 parties', max: 100, cur: () => save.stats?.wins || 0 });
 /** Étoiles de campagne requises pour acheter chaque rareté. */
@@ -120,9 +120,9 @@ export function checkQuests(): Item[] {
   return got;
 }
 /** Statistiques cumulées, pour les défis. */
-export function addStats(won: boolean, cracks: number) {
+export function addStats(won: boolean, cracks: number, brawl = false) {
   const st = save.stats || { wins: 0, cracks: 0, chests: 0 };
-  st.cracks += cracks; if (won) st.wins++; save.stats = st; persist();
+  st.cracks += cracks; if (won) st.wins++; if (won && brawl) st.brawlWins = (st.brawlWins || 0) + 1; save.stats = st; persist();
 }
 export const item = (id: string, kind?: Kind) => ITEMS.find(i => i.id === id && (!kind || i.kind === kind))!;
 export const key = (i: Item) => `${i.kind}:${i.id}`;

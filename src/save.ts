@@ -33,7 +33,7 @@ export interface SaveData {
   /** Cosmétiques : possédés (« kind:id »), équipés, progression du Bzz Pass. */
   owned?: Record<string, boolean>;
   equip?: Partial<Record<'skin' | 'trail' | 'crack' | 'win' | 'chest', string>>;
-  stats?: { wins: number; cracks: number; chests?: number };
+  stats?: { wins: number; cracks: number; chests?: number; brawlWins?: number };
   /** Coffres déjà récupérés (id du niveau). */
   chests?: Record<string, boolean>;
   pass?: { season: number; xp: number; premium: boolean; got: Record<string, boolean> };
