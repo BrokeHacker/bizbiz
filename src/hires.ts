@@ -68,6 +68,13 @@ export function enableHiRes(game: Phaser.Game) {
     };
     const resetViewport = r.resetViewport.bind(r);
     r.resetViewport = () => { resetViewport(); (r as { drawingBufferHeight: number }).drawingBufferHeight = r.height; };
+    // Phaser (mode EXPAND) remet le canevas en basse résolution à chaque recalcul d'échelle
+    // (rotation, barre d'adresse…) sans rappeler resize si la taille de jeu ne change pas :
+    // on réapplique la haute définition après chaque recalcul, sinon l'image est zoomée et coupée.
+    const sm = game.scale as unknown as { updateScale: () => void };
+    const upd = sm.updateScale.bind(sm);
+    sm.updateScale = () => { upd(); r.resize(game.scale.width, game.scale.height); };
+    window.addEventListener('orientationchange', () => setTimeout(() => game.scale.refresh(), 350));
     r.resize(game.scale.width, game.scale.height);
     // La taille affichée peut arriver un peu après (polices, barre d'adresse) : on recalcule.
     setTimeout(() => r.resize(game.scale.width, game.scale.height), 300);
