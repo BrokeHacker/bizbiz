@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { bz } from './ui';
 import { PX } from './config';
 import { save, persist } from './save';
-import { mosqBase, MOSQ_UP, MOSQ_DOWN, BLOOD, type Pal } from './pixel/sprites';
+import { mosqBase, mosqHD, MOSQ_UP_HD, MOSQ_DOWN_HD, BLOOD, shrinkFrame, type Pal } from './pixel/sprites';
+import { skinRows, skinPal } from './pixel/skinArt';
 import { give, type BId, today } from './boosters';
 import { starsTotal } from './data/campaign';
 
@@ -136,28 +137,12 @@ export function buy(i: Item, price = i.price) {
   save.gems -= price; grant(i); equip(i); return true;
 }
 
-/* ---------- Skins : palette + quelques pixels d'accessoires ---------- */
-interface Skin { pal: Pal; add?: [number, number, string][]; buzz?: number }
+/* ---------- Skins : dessins HD dans pixel/skinArt.ts ; ici le bourdonnement ---------- */
+interface Skin { buzz?: number }
 const SKINS: Record<string, Skin> = {
-  classique: { pal: {} },
-  tigre: { pal: { b: '#f2f2f2', B: '#1b1b1b', h: '#1b1b1b', l: '#1b1b1b', k: '#1b1b1b' }, add: [[3, 4, 'k'], [5, 4, 'k'], [3, 6, 'k'], [5, 6, 'k'], [6, 5, 'k']] },
-  fluo: { pal: { b: '#39ff6a', B: '#16a83a', h: '#0e7a2a', w: '#ffd1f2', W: '#ff7ad9', l: '#0e7a2a' } },
-  pirate: { pal: { r: '#d63031', k: '#111111' }, add: [[8, 4, 'r'], [9, 4, 'r'], [7, 3, 'r'], [6, 3, 'r'], [9, 5, 'k'], [10, 5, 'k']] },
-  pyjama: { pal: { b: '#9fd3ff', B: '#3d6ea8', c: '#3d6ea8', o: '#ffffff' }, add: [[8, 3, 'c'], [9, 3, 'c'], [9, 2, 'c'], [10, 2, 'c'], [11, 1, 'o'], [3, 4, 'B'], [3, 6, 'B']] },
-  robot: { pal: { b: '#9aa3b0', B: '#5d6573', h: '#c8d0dc', E: '#4fc3f7', w: '#bfe7ff', W: '#4fa8e0', l: '#5d6573', p: '#c8d0dc', y: '#ffd166' }, add: [[6, 4, 'y'], [6, 6, 'y'], [9, 3, 'h']], buzz: 1.3 },
-  vampire: { pal: { b: '#2a1a2e', B: '#140b17', h: '#e8e0f0', E: '#ff1744', w: '#b3202e', W: '#3a0a14', l: '#140b17' } },
-  dore: { pal: { b: '#ffd166', B: '#c9a227', h: '#ffe9a8', w: '#fff6c8', W: '#ffd166', l: '#c9a227', p: '#c9a227', E: '#ff5d73' }, buzz: 1.12 },
-  dragon: { pal: { b: '#4caf50', B: '#2e7d32', h: '#66bb6a', E: '#ffeb3b', w: '#ff8a50', W: '#d84315', l: '#2e7d32', p: '#ff7043', s: '#d84315' }, add: [[5, 3, 's'], [7, 3, 's'], [0, 5, 's']], buzz: 0.78 },
-  abeille: { pal: { b: '#ffd23f', B: '#1b1b1b', h: '#1b1b1b', l: '#1b1b1b', w: '#f4fbff', W: '#c9e3f5' }, add: [[1, 5, 'B'], [3, 4, 'B'], [3, 5, 'B'], [3, 6, 'B']] },
-  coccinelle: { pal: { b: '#e53935', B: '#b71c1c', h: '#1b1b1b', l: '#1b1b1b', k: '#1b1b1b' }, add: [[2, 4, 'k'], [4, 6, 'k'], [6, 4, 'k'], [6, 6, 'k'], [1, 5, 'k']] },
-  zombie: { pal: { b: '#7cb342', B: '#4e7a2a', h: '#9ccc65', E: '#ffeb3b', w: '#c5d6b0', W: '#8a9a76', l: '#4e7a2a', o: '#e8e2d6' }, add: [[6, 4, 'o'], [6, 6, 'o'], [5, 5, 'o']], buzz: 0.9 },
-  ninja: { pal: { b: '#262636', B: '#0d0d16', h: '#262636', E: '#ffffff', l: '#0d0d16', r: '#e53935', w: '#b9c2d6', W: '#5d6b85' }, add: [[8, 4, 'r'], [9, 4, 'r'], [7, 3, 'r'], [6, 2, 'r'], [5, 2, 'r']] },
-  squelette: { pal: { b: '#2a2a2a', B: '#141414', h: '#ecebe4', E: '#141414', l: '#ecebe4', o: '#ecebe4', w: '#ffffff', W: '#bdbdbd', p: '#ecebe4' }, add: [[3, 4, 'o'], [5, 4, 'o'], [3, 6, 'o'], [5, 6, 'o'], [7, 5, 'o']] },
-  glace: { pal: { b: '#b3e5fc', B: '#4fc3f7', h: '#e1f5fe', E: '#0277bd', w: '#ffffff', W: '#81d4fa', l: '#4fc3f7', p: '#81d4fa' }, add: [[4, 4, 'w'], [6, 6, 'w']], buzz: 1.15 },
-  cosmos: { pal: { b: '#2a1650', B: '#120a2e', h: '#3d2470', E: '#ff9ad5', w: '#e9d5ff', W: '#7c4dff', l: '#120a2e', s: '#ffffff', y: '#ffe066' }, add: [[1, 5, 's'], [4, 4, 's'], [6, 6, 'y'], [3, 6, 's']], buzz: 0.92 },
-  licorne: { pal: { b: '#ffffff', B: '#f3d1ff', h: '#ffffff', E: '#7c4dff', w: '#ffd1f2', W: '#9be7ff', l: '#d0a6ff', p: '#ffd166', m: '#ff5d73', n: '#ffe066', o: '#4fc3f7' }, add: [[6, 3, 'o'], [7, 3, 'n'], [8, 3, 'm'], [5, 3, 'o']], buzz: 1.2 },
-  noel: { pal: { b: '#d63031', B: '#8a1c2c', c: '#d63031', o: '#ffffff' }, add: [[8, 3, 'o'], [9, 3, 'o'], [9, 2, 'c'], [10, 2, 'c'], [10, 1, 'c'], [11, 0, 'o'], [10, 6, 'o'], [11, 6, 'o']] },
-  renne: { pal: { b: '#8a5a2b', B: '#5b3a29', h: '#a0703a', E: '#ff1744', a: '#d9b26a' }, add: [[8, 3, 'a'], [8, 2, 'a'], [7, 1, 'a'], [9, 1, 'a'], [9, 3, 'a'], [10, 2, 'a'], [11, 1, 'a']], buzz: 1.05 },
+  classique: {}, tigre: {}, fluo: {}, pirate: {}, pyjama: {}, robot: { buzz: 1.3 }, vampire: {}, dore: { buzz: 1.12 },
+  dragon: { buzz: 0.78 }, abeille: {}, coccinelle: {}, zombie: { buzz: 0.9 }, ninja: {}, squelette: {}, glace: { buzz: 1.15 },
+  cosmos: { buzz: 0.92 }, licorne: { buzz: 1.2 }, noel: {}, renne: { buzz: 1.05 },
 };
 export const buzzMul = () => SKINS[equipped('skin')]?.buzz ?? 1;
 /** Clé de texture du moustique : battement d'ailes (a/b), sang (0-2), skin. */
@@ -166,15 +151,16 @@ export const mosKey = (up: 'a' | 'b', bl: number, skin = equipped('skin')) => sk
 export function makeSkinTextures(scene: Phaser.Scene) {
   for (const [id, sk] of Object.entries(SKINS)) {
     if (id === 'classique') continue;
-    for (const [up, rows0] of [['a', MOSQ_UP], ['b', MOSQ_DOWN]] as const) BLOOD.forEach((r, bl) => {
-      const k = `mosq_${id}_${up}${bl}`; if (scene.textures.exists(k)) return;
-      const pal: Pal = { ...mosqBase, R: r, ...sk.pal };
-      const rows = rows0.map(s => s.split(''));
-      for (const [x, y, c] of sk.add || []) rows[y][x] = c;
-      const tex = scene.textures.createCanvas(k, 15 * PX, 11 * PX)!, ctx = tex.getContext();
-      rows.forEach((row, y) => row.forEach((ch, x) => { const c = pal[ch]; if (!c) return; ctx.fillStyle = c; ctx.fillRect(x * PX, y * PX, PX, PX); }));
-      tex.refresh();
-    });
+    for (const [up, rows0] of [['a', MOSQ_UP_HD], ['b', MOSQ_DOWN_HD]] as const) {
+      const rows = skinRows(id, rows0, up === 'a'), w = rows[0].length, h = rows.length;
+      BLOOD.forEach((r, bl) => {
+        const k = `mosq_${id}_${up}${bl}`; if (scene.textures.exists(k)) return;
+        const pal: Pal = skinPal(id, { ...mosqBase, ...mosqHD, R: r });
+        const tex = scene.textures.createCanvas(k, w * PX, h * PX)!, ctx = tex.getContext();
+        rows.forEach((row, y) => { for (let x = 0; x < w; x++) { const c = pal[row[x]]; if (!c || row[x] === '.') continue; ctx.fillStyle = c; ctx.fillRect(x * PX, y * PX, PX, PX); } });
+        tex.refresh(); shrinkFrame(tex, 3);
+      });
+    }
   }
 }
 

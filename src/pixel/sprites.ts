@@ -109,7 +109,7 @@ export const MOSQ_DOWN_HD = [
   '............................l................',
   '.............................................',
 ];
-const mosqHD: Pal = { v: '#c9def2', s: '#6a4c38', S: '#8a6a50', e: '#ffffff' };
+export const mosqHD: Pal = { v: '#c9def2', s: '#6a4c38', S: '#8a6a50', e: '#ffffff' };
 export const BLOOD = ['#4a3426', '#7a1a20', '#d0142f'];
 BLOOD.forEach((r, i) => {
   def(`mosq_a${i}`, { ...mosqBase, ...mosqHD, R: r }, MOSQ_UP_HD, 3);
