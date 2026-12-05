@@ -1,4 +1,4 @@
-import { EXTRA, type Level, type PersonDef } from './levels';
+import { EXTRA, type Level, type PersonDef, type BlockDef, type HideDef } from './levels';
 import { LOOKS } from './places';
 import { GAP } from '../game/rooms';
 import type { World } from '../game/world';
@@ -33,6 +33,26 @@ const PEOPLE = (): PersonDef[] => [
   who('Garde Sud', RW + 300, 840, 1, 'bed', { alertMul: 1.3 }),
 ];
 
+/* ---------- Recoins et cachettes (carte symétrique) ---------- */
+const MW = 2 * RW + 600;
+const mirror = <T extends { x: number; w: number }>(a: T[]): T[] => [...a, ...a.map(b => ({ ...b, x: MW - b.x - b.w }))];
+/** Nid : alcôve entre deux étagères, armoire entre les portes, coffre à jouets au milieu. */
+const NEST_BLOCKS: BlockDef[] = [
+  { x: 20, y: 430, w: 180, h: 30, kind: 'shelf' }, { x: 20, y: 660, w: 180, h: 30, kind: 'shelf' },
+  { x: 500, y: 470, w: 60, h: 160, kind: 'wardrobe' }, { x: 290, y: 540, w: 100, h: 44, kind: 'chest' },
+];
+const NEST_HIDES: HideDef[] = [
+  { x: 8, y: 98, w: 112, h: 152, kind: 'curtain' }, { x: 520, y: 98, w: 72, h: 110, kind: 'curtain' },
+  { x: 470, y: 856, w: 122, h: 96, kind: 'plant' }, { x: 8, y: 846, w: 104, h: 106, kind: 'laundry' },
+];
+/** Chambre du Roi : deux piliers (couloirs sur les côtés), une cachette dans chaque coin. */
+const KING_BLOCKS: BlockDef[] = [{ x: RW + 60, y: 480, w: 44, h: 120, kind: 'column' }];
+const KING_HIDES: HideDef[] = [{ x: RW + 10, y: 98, w: 120, h: 104, kind: 'curtain' }, { x: RW + 10, y: 850, w: 120, h: 102, kind: 'plant' }];
+export const BLOCKS = mirror([...NEST_BLOCKS, ...KING_BLOCKS]);
+export const HIDES = mirror([...NEST_HIDES, ...KING_HIDES]);
+/** Distance à laquelle on repère un ennemi caché. */
+export const REVEAL = 110;
+
 export const NESTS = [{ x: 110, y: 560, r: 70 }, { x: 2 * RW + 490, y: 560, r: 70 }];
 export const KING = { x: RW + 300, y: 540, r: 150 };
 export const FESTIN_GOAL = 300;
@@ -45,6 +65,7 @@ const base = (id: string, name: string, mode: 'festin' | 'roi', pitch: string, r
     cols: 3, rows: 1,
     rooms: [{ c: 0, r: 0, scene: 'teen', name: 'Nid des Bleus' }, { c: 1, r: 0, scene: 'room', name: 'Chambre du Roi' }, { c: 2, r: 0, scene: 'teen', name: 'Nid des Roses' }],
     doors: [{ a: 0, b: 1, at: 330 }, { a: 0, b: 1, at: 760 }, { a: 1, b: 2, at: 330 }, { a: 1, b: 2, at: 760 }],
+    blocks: BLOCKS, hides: HIDES,
   },
   objText, fail: { lose: ['DÉFAITE…', 'L’équipe d’en face a été plus vorace.'], draw: ['ÉGALITÉ !', 'Personne n’a lâché. Revanche ?'] },
   win: 'Ton équipe règne sur la maison. Bzzz !',

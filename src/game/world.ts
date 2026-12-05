@@ -3,7 +3,7 @@ import { Plan, type Rect } from './rooms';
 import { THROW, LINES, type Level, type PersonDef, type GuardDef } from '../data/levels';
 import { rand, clamp, dist, pick, segDist, angDiff } from '../util';
 import { type Dz, dzFromId, dzName, dzCss, mutate, SECRETS } from '../data/diseases';
-import { NESTS, KING, FESTIN_GOAL, ROI_GOAL, TEAM_NAME, TEAM_CSS, TEAM_COL } from '../data/brawl';
+import { NESTS, KING, FESTIN_GOAL, ROI_GOAL, TEAM_NAME, TEAM_CSS, TEAM_COL, REVEAL } from '../data/brawl';
 
 /**
  * Simulation pure du jeu : aucune dépendance au rendu.
@@ -152,11 +152,26 @@ export class World {
     m.vx = dx * 980; m.vy = dy * 980; m.ang = Math.atan2(dy, dx); m.dash = 0.22; m.dashCd = 4; m.dashHit = false;
     this.onSfx('click'); return true;
   }
+  /** Le moustique est-il dans une cachette ? */
+  inHide(o: Mos) { return !!this.plan && o.dead <= 0 && this.plan.hideAt(o.x, o.y) >= 0; }
+  /**
+   * Bzzrawl! : `o` est-il invisible pour `viewer` ? Oui s'il est caché, ennemi, et pas trop près.
+   * Piquer, lancer son dard ou être étourdi fait sortir de l'ombre.
+   */
+  hiddenFor(o: Mos, viewer: Mos) {
+    if (!this.brawl || o === viewer || o.team === viewer.team || !this.inHide(o)) return false;
+    if (o.dash > 0 || o.stun > 0 || o.bite) return false;
+    return dist(o.x, o.y, viewer.x, viewer.y) > REVEAL;
+  }
   /** Laisse tomber du sang au sol (vol, chute). */
   dropBlood(x: number, y: number, v: number) {
     const b = this.brawl; if (!b || v < 1) return;
     const n = Math.min(4, Math.max(1, Math.round(v / 15)));
-    for (let i = 0; i < n; i++) { const a = rand(0, 6.283), r = rand(40, 70); b.drops.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, v: v / n, t: 15 }); }
+    for (let i = 0; i < n; i++) {
+      const a = rand(0, 6.283), r = rand(40, 70); let dx = x + Math.cos(a) * r, dy = y + Math.sin(a) * r;
+      if (this.plan && !this.plan.free(dx, dy, this.doorOpen)) { dx = x; dy = y; } // jamais dans un meuble
+      b.drops.push({ x: dx, y: dy, v: v / n, t: 15 });
+    }
   }
   /** Chez l'hôte : dards, dépôts au nid, gouttes, lit du roi, victoire. */
   private updBrawl(dt: number) {

@@ -70,7 +70,11 @@ export interface RoomDef { c: number; r: number; scene: string; name: string }
  * `by` = indice du dormeur qui l'ouvre en se levant (craquage) ; elle reste fermée avant.
  */
 export interface DoorDef { a: number; b: number; at: number; cycle?: [number, number, number?]; by?: number }
-export interface MapDef { cols: number; rows: number; rooms: RoomDef[]; doors: DoorDef[] }
+/** Meuble infranchissable (coordonnées du plan). */
+export interface BlockDef { x: number; y: number; w: number; h: number; kind: 'shelf' | 'wardrobe' | 'column' | 'chest' }
+/** Cachette : un moustique dedans est invisible pour l'équipe adverse (coordonnées du plan). */
+export interface HideDef { x: number; y: number; w: number; h: number; kind: 'curtain' | 'plant' | 'laundry' }
+export interface MapDef { cols: number; rows: number; rooms: RoomDef[]; doors: DoorDef[]; blocks?: BlockDef[]; hides?: HideDef[] }
 
 /* ---------- Niveaux ---------- */
 export interface Level {

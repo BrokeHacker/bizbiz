@@ -30,11 +30,16 @@ export const inRect = (r: Rect, x: number, y: number) => x >= r.x0 && x <= r.x1 
 
 export class Plan {
   rooms: Rect[]; air: Rect[]; doors: DoorGeo[]; MW: number; MH: number;
+  /** Meubles infranchissables, élargis de la taille du moustique ; cachettes. */
+  blocks: Rect[]; hides: Rect[];
 
   constructor(public def: MapDef) {
     this.MW = def.cols * W + (def.cols - 1) * GAP;
     this.MH = def.rows * H + (def.rows - 1) * GAP;
     this.rooms = def.rooms.map(r => { const x0 = r.c * (W + GAP), y0 = r.r * (H + GAP); return { x0, y0, x1: x0 + W, y1: y0 + H }; });
+    const M = 14;
+    this.blocks = (def.blocks || []).map(b => ({ x0: b.x - M, y0: b.y - M, x1: b.x + b.w + M, y1: b.y + b.h + M }));
+    this.hides = (def.hides || []).map(b => ({ x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h }));
     this.air = this.rooms.map(r => ({ x0: r.x0 + PAD, y0: r.y0 + TOP, x1: r.x1 - PAD, y1: r.y1 - PAD }));
     this.doors = def.doors.map(d => {
       const A = this.rooms[d.a], B = this.rooms[d.b], ra = def.rooms[d.a], rb = def.rooms[d.b];
@@ -51,10 +56,14 @@ export class Plan {
     });
   }
 
+  /** Indice de la cachette qui contient le point, ou -1. */
+  hideAt(x: number, y: number) { return this.hides.findIndex(r => inRect(r, x, y)); }
+
   roomAt(x: number, y: number) { return this.rooms.findIndex(r => inRect(r, x, y)); }
 
   /** Le point est-il praticable pour le moustique ? */
   free(x: number, y: number, open: boolean[]) {
+    if (this.blocks.some(b => inRect(b, x, y))) return false;
     if (this.air.some(r => inRect(r, x, y))) return true;
     return this.doors.some((g, i) => open[i] && inRect(g.pass, x, y));
   }

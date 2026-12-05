@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { lockOrientation } from './orient';
 import { save, restoreNative } from './save';
 import '@fontsource/pixelify-sans/400.css';
 import '@fontsource/pixelify-sans/700.css';
@@ -49,6 +50,8 @@ async function start() {
     input: { activePointers: 3 },
     scene: [BootScene, LandingScene, MenuScene, BriefScene, GameScene, EndScene, DexScene, ChaptersScene, MapScene, ShopScene, ContinueScene, PauseScene, WheelScene, LivesScene, PassScene, AuthScene, ProfileScene, OnlineScene],
   });
+  // Portrait partout, sauf pendant un match Bzzrawl! (voir orient.ts).
+  lockOrientation('portrait');
   (window as any).__game = game; (window as any).__save = save; // pratique pour déboguer depuis la console
 }
 

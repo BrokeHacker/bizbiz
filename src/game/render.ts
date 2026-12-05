@@ -51,6 +51,9 @@ export class Renderer {
   private v!: View;
   /** Plan à plusieurs pièces : la caméra suit le moustique (tactile) ou montre tout (souris). */
   private follow = false; private zoom = 1; private camX = 0; private camY = 0; private camInit = false;
+  /** Bzzrawl! sur écran horizontal : HUD compact d'une seule ligne. */
+  private wide = false;
+  private get hudTop() { return this.wide ? 66 : 141; }
 
   constructor(private scene: Phaser.Scene, private w: World) {
     const addW = (o: Phaser.GameObjects.GameObject) => { this.worldObjs.push(o); this.hudCam?.ignore(o); };
@@ -101,8 +104,15 @@ export class Renderer {
       this.bg = bakeBackground(this.scene, w, v).setDepth(0); this.addW(this.bg);
     }
     // HUD : en haut, bords gauche/droit de l'écran ; bouton PIQUER en bas à droite
-    HOME.x = v.VW - 82; MUTE.x = v.VW - 34;
-    BTN.x = v.VW - 88; BTN.y = v.VH - 92; DASH.x = v.VW - 222; DASH.y = v.VH - 64;
+    this.wide = v.wide && !!w.brawl;
+    if (this.wide) {
+      // Paysage : pause à gauche, son à droite, dans la barre ; pouce droit = PIQUER + DARD.
+      HOME.x = 34; HOME.y = 31; MUTE.x = v.VW - 34; MUTE.y = 31;
+      BTN.x = v.VW - 84; BTN.y = v.VH - 82; DASH.x = v.VW - 212; DASH.y = v.VH - 66;
+    } else {
+      HOME.x = v.VW - 82; MUTE.x = v.VW - 34; HOME.y = MUTE.y = 118;
+      BTN.x = v.VW - 88; BTN.y = v.VH - 92; DASH.x = v.VW - 222; DASH.y = v.VH - 64;
+    }
     BOOST_BTN.length = 0;
     if (!w.L.infinite && !w.L.epidemic && !w.brawl) LIVE.filter(b => isUnlocked(b.id)).forEach((b, i) => BOOST_BTN.push({ id: b.id, x: 52 + i * 80, y: v.VH - 62, r: 32 }));
   }
@@ -471,13 +481,16 @@ export class Renderer {
   private drawMos() {
     const w = this.w;
     // En ligne : les autres moustiques, avec leur pseudo (couleur d'équipe en Bzzrawl).
-    if (w.mos.length > 1) w.mos.forEach((o, i) => { if (i !== w.me && !o.gone) this.drawOne(o, true); });
-    this.drawOne(w.mos[w.me] || w.m, false);
+    // Bzzrawl! : un ennemi caché n'est pas dessiné du tout ; les cachés visibles (soi, alliés, ennemi tout proche) sont translucides.
+    const me = w.mos[w.me] || w.m, ghost = (o: World['m']) => (w.brawl && w.inHide(o) ? 0.45 : 1);
+    if (w.mos.length > 1) w.mos.forEach((o, i) => { if (i !== w.me && !o.gone && !w.hiddenFor(o, me)) this.drawOne(o, true, ghost(o)); });
+    this.drawOne(me, false, ghost(me));
   }
-  private drawOne(m: World['m'], other: boolean) {
+  private drawOne(m: World['m'], other: boolean, alpha = 1) {
     const M = this.gMos;
     const br = this.w.brawl;
-    if (other) this.fxTxt.get(m.name || 'Moustique', m.x, m.y - 38, 13, m.team ? '#ff8a9a' : '#9be7ff');
+    if (other) this.fxTxt.get(m.name || 'Moustique', m.x, m.y - 38, 13, m.team ? '#ff8a9a' : '#9be7ff', { alpha: Math.max(0.6, alpha) });
+    else if (alpha < 1 && m.dead <= 0) this.fxTxt.get('CACHÉ', m.x, m.y - 40, 13, '#cfe3ff');
     if (br && m.dead > 0) { if (m.respawn > 0 && !other) this.fxTxt.get('Retour au nid… ' + Math.ceil(m.respawn), m.x, m.y - 40, 15, '#ffd166'); }
     if (m.dead > 0) { this.mosImg.get('splat', m.x, m.y, 1.4); return; }
     if (br) {
@@ -487,11 +500,11 @@ export class Renderer {
       if (m.stun > 0) for (let k = 0; k < 3; k++) { const a = this.w.t * 6 + k * 2.09; this.fxTxt.get('★', m.x + Math.cos(a) * 22, m.y - 26 + Math.sin(a) * 7, 14, '#ffe36e'); }
     }
     if (m.inv > 0 && Math.floor(m.inv * 12) % 2 === 0) return;
-    M.circle(m.x, m.y, 30, 0xbee6ff, 0.08); M.circle(m.x, m.y, 20, 0xbee6ff, 0.1);
+    M.circle(m.x, m.y, 30, 0xbee6ff, 0.08 * alpha); M.circle(m.x, m.y, 20, 0xbee6ff, 0.1 * alpha);
     if (m.germ) { const c = dzColor(m.germ), pu = 0.5 + 0.5 * Math.sin(this.w.t * 8); M.ring(m.x, m.y, 30, 3, c, 0.4 + 0.4 * pu, 6, -this.w.t * 30); this.mosImg.get('germ_w', m.x + 22, m.y - 22, 0.4).setTint(c); }
     const up = Math.sin(m.wing) > 0 ? 'a' : 'b', bl = m.blood > 66 ? 2 : m.blood > 33 ? 1 : 0;
     if (!other) this.cos.aura(M, m.x, m.y, this.w.t);
-    this.mosImg.get(other ? mosKey(up, bl, m.skin || 'classique') : mosKey(up, bl), m.x, m.y, 1, Math.round(m.ang / (Math.PI / 8)) * (Math.PI / 8));
+    this.mosImg.get(other ? mosKey(up, bl, m.skin || 'classique') : mosKey(up, bl), m.x, m.y, 1, Math.round(m.ang / (Math.PI / 8)) * (Math.PI / 8), alpha);
     if (m.bite) {
       const k = m.bite.t / 0.7;
       M.ring(m.x, m.y, 22, 5, 0xff4d6a, 1, 0, 0, Math.PI * 2 * k);
@@ -531,7 +544,7 @@ export class Renderer {
       return;
     }
     // Tactile : la caméra suit le moustique, avec une zone morte au centre.
-    const z = this.zoom, m = w.m, top = 141 / z, bot = (v.touch ? 120 : 80) / z, VW = v.VW / z, VH = v.VH / z;
+    const z = this.zoom, m = w.m, top = this.hudTop / z, bot = (this.wide ? 20 : v.touch ? 120 : 80) / z, VW = v.VW / z, VH = v.VH / z;
     const fit = (lo: number, hi: number, size: number) => (hi - lo <= size ? (lo + hi - size) / 2 : null);
     const loX = -40, hiX = pl.MW + 40, loY = -top - 10, hiY = pl.MH + bot;
     const fx = fit(loX, hiX, VW), fy = fit(loY, hiY, VH);
@@ -587,7 +600,7 @@ export class Renderer {
   /** Flèches vers les portes de la pièce où se trouve le moustique (au bord de l'écran si la porte est hors champ). */
   private drawDoorArrows() {
     const w = this.w, pl = w.plan!, v = this.v, cam = this.scene.cameras.main, wv = cam.worldView, z = cam.zoom;
-    const top = 150, bot = v.VH - 140, bob = Math.sin(w.t * 6) * 6;
+    const top = this.hudTop + 9, bot = v.VH - (this.wide ? 40 : 140), bob = Math.sin(w.t * 6) * 6;
     pl.doors.forEach((g, i) => {
       if (g.d.a !== w.mRoom && g.d.b !== w.mRoom) return;
       const open = w.doorOpen[i], col = open ? 0x7dffa8 : 0xffb36e;
@@ -624,7 +637,7 @@ export class Renderer {
   }
   private pointAt(x: number, y: number, col: number, label: string) {
     const w = this.w, c = { x, y };
-    const v = this.v, cam = this.scene.cameras.main, wv = cam.worldView, z = cam.zoom, top = 150, bot = v.VH - 140;
+    const v = this.v, cam = this.scene.cameras.main, wv = cam.worldView, z = cam.zoom, top = this.hudTop + 9, bot = v.VH - (this.wide ? 40 : 140);
     const sx = (c.x - wv.x) * z, sy = (c.y - wv.y) * z;
     if (sx > 0 && sx < v.VW && sy > top - 40 && sy < bot + 40) return;
     const bob = Math.sin(w.t * 6) * 5;
@@ -634,42 +647,86 @@ export class Renderer {
     this.hudTxt.get(label, clamp(ax - Math.cos(ang) * 64, 50, v.VW - 50), clamp(ay - Math.sin(ang) * 64, top + 10, bot), 15, '#' + col.toString(16).padStart(6, '0'));
   }
 
+  /* ================= HUD paysage (Bzzrawl!) ================= */
+  private hudWide() {
+    const w = this.w, m = w.m, b = w.brawl!, P = this.gHud, X = this.hudTxt, I = this.hudImg, VW = this.v.VW, cx = VW / 2;
+    P.rect(0, 0, VW, 62, 0x0c0a1c, 0.93); P.rect(0, 62, VW, 3, C.border);
+    // Sang porté (à droite du bouton pause)
+    X.get('Sang porté', 68, 16, 13, T.dim, { ox: 0 });
+    I.get('drop', 76, 42, 0.8);
+    P.rect(90, 33, 132, 18, INK); P.rect(93, 36, 126, 12, 0x2a2244); P.rect(93, 36, 126 * Math.min(1, m.blood / 100), 12, m.blood < 1 ? 0x2a2244 : C.blood);
+    X.get(Math.round(m.blood) + ' ml', 230, 42, 14, m.blood >= 99 ? T.gold : T.white, { ox: 0 });
+    // Score au centre : Bleus · minuterie · Roses
+    const left = Math.max(0, Math.ceil(w.dur - w.t)), mm = Math.floor(left / 60), ss = left % 60;
+    X.get(mm + ':' + (ss < 10 ? '0' : '') + ss, cx, 20, 24, left <= 15 ? T.rose : T.gold);
+    X.get(b.mode === 'roi' ? 'Lit du Roi · ' + b.goal + ' pts' : 'Festin · ' + b.goal + ' ml', cx, 46, 12, T.dim);
+    const bw = 110;
+    X.get(String(Math.floor(b.score[0])), cx - 58, 22, 28, TEAM_CSS[0], { ox: 1 });
+    P.rect(cx - 58 - bw, 44, bw, 7, 0x2a2244); { const f = bw * Math.min(1, b.score[0] / b.goal); P.rect(cx - 58 - f, 44, f, 7, TEAM_COL[0]); }
+    X.get(String(Math.floor(b.score[1])), cx + 58, 22, 28, TEAM_CSS[1], { ox: 0 });
+    P.rect(cx + 58, 44, bw, 7, 0x2a2244); P.rect(cx + 58, 44, bw * Math.min(1, b.score[1] / b.goal), 7, TEAM_COL[1]);
+    this.minimap(VW - 76, 8);
+    X.get(w.L.objText(w), cx, 84, 15, T.gold);
+  }
+
+  /** Mini-carte des pièces (coin haut droit, collée au bouton son) : alliés toujours, ennemis seulement s'ils ne sont pas cachés. */
+  private minimap(xr: number, y: number) {
+    const w = this.w, pl = w.plan; if (!pl) return;
+    const P = this.gHud, cw = 30, ch = 46, gap = 3, n = pl.rooms.length, x0 = xr - n * (cw + gap);
+    P.rect(x0 - 4, y - 4, n * (cw + gap) + 5, ch + 8, INK, 0.9);
+    const me = w.mos[w.me] || w.m;
+    pl.rooms.forEach((r, i) => {
+      const x = x0 + i * (cw + gap);
+      P.rect(x, y, cw, ch, i === me.room ? 0x3a3466 : 0x221d40);
+      if (i === me.room) { P.rect(x, y, cw, 2, 0xf4f1ff); P.rect(x, y + ch - 2, cw, 2, 0xf4f1ff); P.rect(x, y, 2, ch, 0xf4f1ff); P.rect(x + cw - 2, y, 2, ch, 0xf4f1ff); }
+    });
+    const dot = (o: World['m'], c: number, s: number) => {
+      const i = pl.roomAt(o.x, o.y); if (i < 0) return;
+      const r = pl.rooms[i], x = x0 + i * (cw + gap) + (o.x - r.x0) / (r.x1 - r.x0) * cw, yy = y + (o.y - r.y0) / (r.y1 - r.y0) * ch;
+      P.rect(Math.round(x - s / 2), Math.round(yy - s / 2), s, s, c);
+    };
+    for (const o of w.mos) if (o !== me && !o.gone && o.dead <= 0 && !w.hiddenFor(o, me)) dot(o, TEAM_COL[o.team], 5);
+    if (me.dead <= 0) dot(me, 0xffffff, 6);
+  }
+
   /* ================= HUD ================= */
   private drawHUD() {
     const w = this.w, m = w.m, L = w.L, P = this.gHud, I = this.hudImg, X = this.hudTxt, VW = this.v.VW, cx = VW / 2;
-    P.rect(0, 0, VW, 90, 0x0c0a1c, 0.94); P.rect(0, 90, VW, 3, C.border); P.rect(0, 93, VW, 48, 0x0c0a1c, 0.55);
-    if (!w.brawl) for (let i = 0; i < Math.max(3, m.lives); i++) I.get(i < m.lives ? 'life' : 'life_off', 30 + i * 40, 27, 1);
-    if (w.brawl) X.get('Sang porté', 16, 27, 15, T.dim, { ox: 0 });
-    I.get('drop', 22, 63, 1);
-    P.rect(39, 51, 156, 22, INK); P.rect(42, 54, 150, 16, 0x2a2244);
-    P.rect(42, 54, 150 * (m.blood / 100), 16, m.blood < 25 ? 0xff3355 : C.blood);
-    if (w.brawl) X.get(Math.round(m.blood) + ' ml', 204, 62, 14, m.blood >= 99 ? T.gold : T.white, { ox: 0 });
-    else if (m.blood < 25 && Math.floor(w.t * 4) % 2) X.get("Pique quelqu'un !", 204, 62, 14, T.rose, { ox: 0 });
-    if (w.brawl) {
-      const b = w.brawl, left = Math.max(0, Math.ceil(w.dur - w.t)), mm = Math.floor(left / 60), ss = left % 60;
-      X.get(mm + ':' + (ss < 10 ? '0' : '') + ss, cx, 24, 24, left <= 15 ? T.rose : T.gold);
-      const f = (v: number) => b.mode === 'roi' ? String(Math.floor(v)) : Math.floor(v) + '';
-      X.get(f(b.score[0]), cx - 22, 60, 30, TEAM_CSS[0], { ox: 1 }); X.get('–', cx, 60, 22, T.dim); X.get(f(b.score[1]), cx + 22, 60, 30, TEAM_CSS[1], { ox: 0 });
-      const bw = 70;
-      P.rect(cx - 30 - bw, 80, bw, 6, 0x2a2244); P.rect(cx - 30 - bw * Math.min(1, b.score[0] / b.goal), 80, bw * Math.min(1, b.score[0] / b.goal), 6, TEAM_COL[0]);
-      P.rect(cx + 30, 80, bw, 6, 0x2a2244); P.rect(cx + 30, 80, bw * Math.min(1, b.score[1] / b.goal), 6, TEAM_COL[1]);
-    } else if (L.infinite) {
-      const sec = Math.floor(w.t), mm = Math.floor(sec / 60), ss = sec % 60;
-      X.get(mm + ':' + (ss < 10 ? '0' : '') + ss, cx + 18, 32, 32, T.gold);
-      I.get('infinity', cx - 38, 32, 1);
-      X.get('Difficulté x' + w.nightFactor().toFixed(1), cx, 68, 14, T.dim);
-    } else {
-      const [h0, h1] = L.clock || [0, 6], mins = Math.floor(h0 * 60 + Math.min(1, w.t / w.dur) * (h1 - h0) * 60), hh = Math.floor(mins / 60) % 24, mm = mins % 60;
-      X.get((hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm, cx, 32, 34, T.gold);
-      X.get(L.name, cx, 68, 14, T.dim);
+    if (this.wide) this.hudWide(); else {
+      P.rect(0, 0, VW, 90, 0x0c0a1c, 0.94); P.rect(0, 90, VW, 3, C.border); P.rect(0, 93, VW, 48, 0x0c0a1c, 0.55);
+      if (!w.brawl) for (let i = 0; i < Math.max(3, m.lives); i++) I.get(i < m.lives ? 'life' : 'life_off', 30 + i * 40, 27, 1);
+      if (w.brawl) X.get('Sang porté', 16, 27, 15, T.dim, { ox: 0 });
+      I.get('drop', 22, 63, 1);
+      P.rect(39, 51, 156, 22, INK); P.rect(42, 54, 150, 16, 0x2a2244);
+      P.rect(42, 54, 150 * (m.blood / 100), 16, m.blood < 25 ? 0xff3355 : C.blood);
+      if (w.brawl) X.get(Math.round(m.blood) + ' ml', 204, 62, 14, m.blood >= 99 ? T.gold : T.white, { ox: 0 });
+      else if (m.blood < 25 && Math.floor(w.t * 4) % 2) X.get("Pique quelqu'un !", 204, 62, 14, T.rose, { ox: 0 });
+      if (w.brawl) {
+        const b = w.brawl, left = Math.max(0, Math.ceil(w.dur - w.t)), mm = Math.floor(left / 60), ss = left % 60;
+        X.get(mm + ':' + (ss < 10 ? '0' : '') + ss, cx, 24, 24, left <= 15 ? T.rose : T.gold);
+        const f = (v: number) => b.mode === 'roi' ? String(Math.floor(v)) : Math.floor(v) + '';
+        X.get(f(b.score[0]), cx - 22, 60, 30, TEAM_CSS[0], { ox: 1 }); X.get('–', cx, 60, 22, T.dim); X.get(f(b.score[1]), cx + 22, 60, 30, TEAM_CSS[1], { ox: 0 });
+        const bw = 70;
+        P.rect(cx - 30 - bw, 80, bw, 6, 0x2a2244); P.rect(cx - 30 - bw * Math.min(1, b.score[0] / b.goal), 80, bw * Math.min(1, b.score[0] / b.goal), 6, TEAM_COL[0]);
+        P.rect(cx + 30, 80, bw, 6, 0x2a2244); P.rect(cx + 30, 80, bw * Math.min(1, b.score[1] / b.goal), 6, TEAM_COL[1]);
+      } else if (L.infinite) {
+        const sec = Math.floor(w.t), mm = Math.floor(sec / 60), ss = sec % 60;
+        X.get(mm + ':' + (ss < 10 ? '0' : '') + ss, cx + 18, 32, 32, T.gold);
+        I.get('infinity', cx - 38, 32, 1);
+        X.get('Difficulté x' + w.nightFactor().toFixed(1), cx, 68, 14, T.dim);
+      } else {
+        const [h0, h1] = L.clock || [0, 6], mins = Math.floor(h0 * 60 + Math.min(1, w.t / w.dur) * (h1 - h0) * 60), hh = Math.floor(mins / 60) % 24, mm = mins % 60;
+        X.get((hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm, cx, 32, 34, T.gold);
+        X.get(L.name, cx, 68, 14, T.dim);
+      }
+      if (w.brawl) X.get(w.brawl.mode === 'roi' ? 'Lit du Roi' : 'Festin', VW - 16, 30, 18, T.dim, { ox: 1 });
+      else X.get(Math.floor(w.score).toLocaleString('fr-FR'), VW - 16, 30, 28, T.white, { ox: 1 });
+      if (w.combo > 1 && !w.brawl) X.get('COMBO x' + w.combo, VW - 16, 64, 16, '#ff8a5c', { ox: 1 });
+      if (m.germ) {
+        X.get(L.objText(w), 14, 107, 15, T.gold, { ox: 0 });
+        I.get('germ_w', 24, 129, 0.45).setTint(dzColor(m.germ)); X.get('Germe : ' + dzName(m.germ), 38, 129, 14, dzCss(m.germ), { ox: 0 });
+      } else X.get(L.objText(w), 14, 118, 16, T.gold, { ox: 0 });
     }
-    if (w.brawl) X.get(w.brawl.mode === 'roi' ? 'Lit du Roi' : 'Festin', VW - 16, 30, 18, T.dim, { ox: 1 });
-    else X.get(Math.floor(w.score).toLocaleString('fr-FR'), VW - 16, 30, 28, T.white, { ox: 1 });
-    if (w.combo > 1 && !w.brawl) X.get('COMBO x' + w.combo, VW - 16, 64, 16, '#ff8a5c', { ox: 1 });
-    if (m.germ) {
-      X.get(L.objText(w), 14, 107, 15, T.gold, { ox: 0 });
-      I.get('germ_w', 24, 129, 0.45).setTint(dzColor(m.germ)); X.get('Germe : ' + dzName(m.germ), 38, 129, 14, dzCss(m.germ), { ox: 0 });
-    } else X.get(L.objText(w), 14, 118, 16, T.gold, { ox: 0 });
     P.box(HOME.x - 20, HOME.y - 18, 40, 36, 6, C.panel2, INK, 0.9); P.rect(HOME.x - 9, HOME.y - 10, 6, 20, 0xf4f1ff); P.rect(HOME.x + 3, HOME.y - 10, 6, 20, 0xf4f1ff); // pause
     P.box(MUTE.x - 20, MUTE.y - 18, 40, 36, 6, C.panel2, INK, 0.9); I.get(sfx.muted ? 'speaker_off' : 'speaker', MUTE.x, MUTE.y, 1);
 

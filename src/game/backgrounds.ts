@@ -484,5 +484,47 @@ export function bakeMap(scene: Phaser.Scene, w: World, plan: Plan) {
     rt.draw(g); g.destroy(); }
   // Meubles des dormeurs (coordonnées du plan)
   { const g = scene.make.graphics({}, false), p = new Painter(g); furniture(p, w); rt.draw(g, P, P); g.destroy(); }
+  // Meubles qui bloquent (recoins) et cachettes (Bzzrawl!)
+  if (plan.def.blocks || plan.def.hides) { const g = scene.make.graphics({}, false), p = new Painter(g); blocksAndHides(p, plan); rt.draw(g, P, P); g.destroy(); }
   return rt;
+}
+
+/** Meubles infranchissables et cachettes, vus du dessus. */
+function blocksAndHides(p: Painter, plan: Plan) {
+  for (const b of plan.def.blocks || []) {
+    const { x, y, w, h } = b;
+    p.rrect(x + 6, y + 8, w, h, 6, 0x000000, 0.35); // ombre portée
+    if (b.kind === 'shelf') {
+      p.box(x, y, w, h, 4, 0x6b4423);
+      for (let i = 0, bx = x + 6; bx < x + w - 10; i++) { const bw = 8 + (i * 7) % 9; p.rect(bx, y + 5, bw, h - 10, [0xd0142f, 0x3d6ea8, 0xe9c46a, 0x2f8a4a, 0x8565a8][i % 5]); bx += bw + 3; }
+    } else if (b.kind === 'wardrobe') {
+      p.box(x, y, w, h, 4, 0x6b4423); p.rect(x + 3, y + 3, w - 6, 4, 0xffffff, 0.15);
+      if (w > h) p.rect(x + w / 2 - 1, y, 3, h, 0x000000, 0.4); else p.rect(x, y + h / 2 - 1, w, 3, 0x000000, 0.4);
+      p.rect(x + w / 2 - 8, y + h / 2 - 12, 4, 8, 0xe9c46a); p.rect(x + w / 2 + 4, y + h / 2 + 4, 4, 8, 0xe9c46a);
+    } else if (b.kind === 'column') {
+      p.box(x, y, w, h, 6, 0x6a6380); p.rect(x + 5, y + 4, 6, h - 8, 0xffffff, 0.18); p.rect(x + w - 10, y + 4, 5, h - 8, 0x000000, 0.25);
+      p.box(x - 6, y - 6, w + 12, 12, 3, 0x857da0); p.box(x - 6, y + h - 6, w + 12, 12, 3, 0x857da0);
+    } else {
+      p.box(x, y, w, h, 6, 0x3d6ea8); p.rect(x, y + h * 0.35, w, 4, 0x1a1530, 0.6); p.rect(x + w / 2 - 6, y + h * 0.35 - 4, 12, 12, 0xe9c46a);
+    }
+  }
+  for (const c of plan.def.hides || []) {
+    const { x, y, w, h } = c;
+    if (c.kind === 'curtain') {
+      p.rect(x, y, w, 8, 0x8a5a2b);
+      for (let i = 0; i * 14 < w; i++) p.rect(x + i * 14, y + 8, Math.min(14, w - i * 14), h - 8 - (i % 2) * 6, i % 2 ? 0x5e2440 : 0x7a2f4f);
+      p.rect(x, y + h - 10, w, 4, 0x000000, 0.2);
+    } else if (c.kind === 'plant') {
+      const cx = x + w / 2, cy = y + h / 2;
+      p.circle(cx, cy + 6, 22, 0x8a4a2b); p.circle(cx, cy + 6, 16, 0x3b2418);
+      const R = Math.min(w, h) / 2;
+      for (let i = 0; i < 9; i++) { const a = i * 0.7, r = R * (0.35 + (i % 3) * 0.22); p.ellipse(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.8, R * 0.42, R * 0.22, i % 2 ? 0x2f8a4a : 0x3fa85a, 1, a); }
+    } else {
+      const C = [0xe9c46a, 0x3d6ea8, 0xd06a8a, 0xe8e2d6, 0x8565a8];
+      for (let i = 0; i < 7; i++) p.ellipse(x + w * (0.2 + ((i * 37) % 60) / 100), y + h * (0.25 + ((i * 53) % 55) / 100), w * 0.26, h * 0.16, C[i % C.length], 1, i * 0.5);
+    }
+    // Contour pointillé discret : on apprend vite que c'est une cachette.
+    for (let k = 0; k < w; k += 18) { p.rect(x + k, y, 9, 3, 0xffffff, 0.25); p.rect(x + k, y + h - 3, 9, 3, 0xffffff, 0.25); }
+    for (let k = 0; k < h; k += 18) { p.rect(x, y + k, 3, 9, 0xffffff, 0.25); p.rect(x + w - 3, y + k, 3, 9, 0xffffff, 0.25); }
+  }
 }

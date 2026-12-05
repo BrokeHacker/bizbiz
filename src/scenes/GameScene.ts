@@ -14,6 +14,7 @@ import { hasChest, chestTier, rollLoot, applyLoot, lootLabel, type Loot } from '
 import { current, type Room } from '../net/room';
 import { snapshot, applySnap, myInput, applyInput, type Snap } from '../net/sync';
 import { toast } from '../share';
+import { setBase, winLandscape, lockOrientation, rotatePrompt, portraitOK } from '../orient';
 
 /** Partie en ligne : LvData + drapeau. */
 export type NetLv = LvData & { net?: boolean };
@@ -57,6 +58,19 @@ export class GameScene extends Phaser.Scene {
     // Bonus de départ choisis au briefing : consommés maintenant.
     const pre = this.room ? [] : (data.boost || []).filter(id => use(id as BId));
     this.world.applyPre(pre);
+    // Bzzrawl! se joue en paysage : zone logique horizontale dès que l'écran l'est.
+    const brawl = !!this.world.brawl;
+    if (brawl) {
+      lockOrientation('landscape');
+      setBase(this.game, winLandscape());
+      if (!winLandscape() && !portraitOK) {
+        const w = this.world, me = w.mos[w.me] || w.m, teams: [string[], string[]] = [[], []];
+        for (const o of w.mos) if (!o.gone) teams[o.team ? 1 : 0].push(o.name || 'Moustique');
+        const pr = rotatePrompt('BZZRAWL! · ' + w.L.name.toUpperCase(), teams, me.name || 'Moustique');
+        this.events.once('shutdown', pr.close);
+      }
+      this.events.once('shutdown', () => { setBase(this.game, false); lockOrientation('portrait'); });
+    }
     this.rend = new Renderer(this, this.world);
     // Le rendu a fixé les limites de l'écran : on replace le coffre là où le doigt peut l'atteindre.
     if (!this.room && this.world.chest) this.world.placeChest(this.world.chest.tier);
@@ -74,7 +88,7 @@ export class GameScene extends Phaser.Scene {
     let touchSeen = touchDev;
     const isMouse = (p: Phaser.Input.Pointer) => !p.wasTouch && !(p.event as PointerEvent | undefined)?.pointerType?.match(/touch|pen/);
     // Zone de PIQUER, large : un pouce qui tape à côté du bouton pique quand même, et ne déplace JAMAIS le moustique.
-    const inBiteZone = (p: Phaser.Input.Pointer) => { const v = view(this); return hit(p, BTN, 50) || (p.x > v.VW - 200 && p.y > v.VH - 290); };
+    const inBiteZone = (p: Phaser.Input.Pointer) => { const v = view(this), low = v.wide && this.world.brawl ? 210 : 290; return hit(p, BTN, 50) || (p.x > v.VW - 200 && p.y > v.VH - low); };
     const inBoostZone = (p: Phaser.Input.Pointer) => BOOST_BTN.some(b => hit(p, b, 22));
     const inDash = (p: Phaser.Input.Pointer) => !!this.world.brawl && hit(p, DASH, 22);
     const overHud = (p: Phaser.Input.Pointer) => inDash(p) || inBiteZone(p) || hit(p, HOME, 10) || hit(p, MUTE, 10) || inBoostZone(p);
@@ -127,7 +141,7 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => { const b = LIVE.find(l => l.key === e.key); if (b && BOOST_BTN.some(x => x.id === b.id)) boost(b.id); });
 
-    onResize(this, () => this.rend.layout());
+    onResize(this, () => { if (brawl) setBase(this.game, winLandscape()); this.rend.layout(); });
     this.events.once('shutdown', () => { sfx.buzz(0); this.rend.destroy(); });
   }
 
