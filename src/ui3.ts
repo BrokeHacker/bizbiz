@@ -102,3 +102,53 @@ export function badge(s: Phaser.Scene, x: number, y: number, str: string, c = 0x
 
 /** Image ajustée à une taille max. */
 export function fit(img: Phaser.GameObjects.Image, px: number) { img.setScale(px / Math.max(img.width, img.height)); return img; }
+
+/** Compteur d'étoiles « jeu » : pilule sombre, grosse étoile qui déborde à gauche. */
+export function starCounter(s: Phaser.Scene, rx: number, cy: number, label: string) {
+  const t = hd(s, 0, cy - 1, label, 20, '#ffe27a').setOrigin(1, 0.5);
+  const w = t.width + 50, x = rx - w, g = s.add.graphics();
+  g.fillStyle(OUT).fillRoundedRect(x - 3, cy - 19, w + 6, 40, 20);
+  g.fillStyle(0x2a2270).fillRoundedRect(x, cy - 16, w, 34, 17);
+  g.fillStyle(0x3d3399).fillRoundedRect(x, cy - 16, w, 30, 15);
+  t.setX(rx - 14); s.children.bringToTop(t);
+  fit(s.add.image(x + 6, cy, 'star'), 38);
+  return w;
+}
+
+/** Fond animé : dégradé de couleur, bandes diagonales qui défilent, halos. */
+export function backdrop(s: Phaser.Scene, v: { x0: number; y0: number; VW: number; VH: number }, c = 0x5b3fd1) {
+  const g = s.add.graphics();
+  const dk = Phaser.Display.Color.IntegerToColor(c).darken(38).color, dd = Phaser.Display.Color.IntegerToColor(c).darken(52).color;
+  g.fillGradientStyle(c, c, dd, dd, 1).fillRect(v.x0 - 40, v.y0 - 40, v.VW + 80, v.VH + 80);
+  g.fillStyle(0xffffff, 0.06).fillCircle(v.x0 + v.VW * 0.15, v.y0 + v.VH * 0.1, v.VH * 0.5);
+  g.fillStyle(dk, 0.5).fillCircle(v.x0 + v.VW * 0.9, v.y0 + v.VH * 1.05, v.VH * 0.6);
+  const st = s.add.graphics(), step = 90, H = v.VH + 160;
+  for (let x = -H; x < v.VW + H + step * 2; x += step) st.fillStyle(0xffffff, 0.035).fillPoints([{ x, y: 0 }, { x: x + 40, y: 0 }, { x: x + 40 - H, y: H }, { x: x - H, y: H }], true);
+  st.setPosition(v.x0 - step, v.y0 - 80);
+  s.tweens.add({ targets: st, x: v.x0, duration: 6000, repeat: -1 });
+  // vignette
+  const vg = s.add.graphics();
+  vg.fillGradientStyle(0x000000, 0x000000, 0x000000, 0x000000, 0, 0, 0.45, 0.45).fillRect(v.x0 - 40, v.y0 + v.VH * 0.55, v.VW + 80, v.VH * 0.45 + 40);
+  return g;
+}
+
+/** Reflet brillant qui balaie une zone (masquée) de temps en temps. */
+export function shine(s: Phaser.Scene, mask: Phaser.Display.Masks.GeometryMask, x: number, y: number, w: number, h: number, every = 2600) {
+  const g = s.add.graphics().setMask(mask);
+  g.fillStyle(0xffffff, 0.22).fillPoints([{ x: 0, y: 0 }, { x: 34, y: 0 }, { x: 34 - h * 0.4, y: h }, { x: -h * 0.4, y: h }], true);
+  g.fillStyle(0xffffff, 0.12).fillPoints([{ x: 44, y: 0 }, { x: 56, y: 0 }, { x: 56 - h * 0.4, y: h }, { x: 44 - h * 0.4, y: h }], true);
+  g.setPosition(x - 80, y);
+  const tw = s.tweens.add({ targets: g, x: x + w + h * 0.4 + 20, duration: 900, ease: 'Sine.inOut', repeat: -1, repeatDelay: every, onRepeat: () => g.setX(x - 80) });
+  return { g, tw };
+}
+
+/** Barre de progression en relief. */
+export function gbar(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, f: number, c = 0xffcc33) {
+  g.fillStyle(OUT).fillRoundedRect(x - 2.5, y - 2.5, w + 5, h + 5, (h + 5) / 2);
+  g.fillStyle(0x1a1550).fillRoundedRect(x, y, w, h, h / 2);
+  if (f > 0) {
+    const fw = Math.max(h, w * Math.min(1, f));
+    g.fillStyle(c).fillRoundedRect(x, y, fw, h, h / 2);
+    g.fillStyle(0xffffff, 0.4).fillRoundedRect(x + 3, y + 2, fw - 6, h * 0.3, h * 0.15);
+  }
+}
