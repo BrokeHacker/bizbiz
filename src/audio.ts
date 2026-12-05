@@ -93,8 +93,11 @@ class Sfx {
     s.buffer = buf; g.gain.value = vol; s.connect(g); g.connect(ac.destination); s.start();
   }
 
+  /** Sons composés ailleurs (ex. coffres), appelés par leur nom. */
+  extra: Record<string, () => void> = {};
   play(name: string) {
     if (!this.ac || !fxOn()) return;
+    if (this.extra[name]) { this.extra[name](); return; }
     try {
       switch (name) {
         case 'slap': this.noise(0.2, 0.55); break;

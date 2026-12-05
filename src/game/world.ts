@@ -268,7 +268,7 @@ export class World {
   /** Ouvrir le coffre fait un peu de bruit : les dormeurs de la pièce s'agitent. */
   private openChest() {
     const c = this.chest!; c.open = 0.01; c.opening = false; c.at = this.t; c.items = this.onChestOpen();
-    this.shake = Math.max(this.shake, 6); this.onSfx('power');
+    this.shake = Math.max(this.shake, 6); this.onSfx('chestOpen');
     this.burst(c.x, c.y - 10, 26, [0xffd166, 0xfff6c8, 0xffffff], [120, 320], 0.8, [3, 6]);
 
     for (const p of this.people) if (!p.out && p.state === 'sleep' && (!this.plan || p.room === c.room)) { p.alert += 18 * p.alertMul; if (p.alert > 30) this.say(p, 'Hein ? CRIIIC ?', 1.2); }
@@ -946,7 +946,7 @@ export class World {
       this.boost.trompe = 10;
       this.float(m.x, m.y - 40, 'TROMPE TURBO !', '#ffb36e', true);
     } else return false;
-    this.shake = Math.max(this.shake, 6); this.onSfx('power');
+    this.shake = Math.max(this.shake, 6); this.onSfx('chestOpen');
     return true;
   }
 

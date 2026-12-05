@@ -19,6 +19,7 @@ import { champName } from '../champions';
 import { equipped, mosKey } from '../cosmetics';
 import { preview } from '../stylePreview';
 import { sfx } from '../audio';
+import { chestSfx } from '../chestSfx';
 import { view } from '../view';
 import { passTier, passState, XP_PER_TIER, TIERS } from '../cosmetics';
 import { bz, text, panel, button, starfield, fadeIn, keys, SECONDARY } from '../ui';
@@ -156,7 +157,7 @@ export class EndScene extends Phaser.Scene {
         const st = this.add.image(x, y, 'star').setScale(0);
         const del = 450 + i * 260;
         this.tweens.add({ targets: st, scale: 1.4, duration: 300, delay: del, ease: 'Back.out', onStart: () => {
-          sfx.play('coin');
+          chestSfx.pop(i, false);
           const b = this.add.graphics(); this.root?.add(b);
           const o = { t: 0 };
           this.tweens.add({ targets: o, t: 1, duration: 420, onUpdate: () => {
@@ -343,7 +344,7 @@ export class EndScene extends Phaser.Scene {
 
     // 1 · le coffre tombe du ciel au centre et rebondit
     this.tweens.add({ targets: st, y: CY, duration: 520, ease: 'Quad.in', onComplete: () => {
-      sfx.play('land'); this.cameras.main.shake(160, 0.008);
+      chestSfx.land(); this.cameras.main.shake(160, 0.008);
       spark(12, [60, 180], 40); st.sx = 1.3; st.sy = 0.7;
       this.tweens.add({ targets: st, sx: 1, sy: 1, duration: 420, ease: 'Elastic.out' });
       this.tweens.add({ targets: [title, rar], alpha: 1, duration: 300 });
@@ -364,7 +365,7 @@ export class EndScene extends Phaser.Scene {
       if (st.phase !== 'idle') return;
       taps++; drawDots();
       if (taps >= NT) { st.phase = 'charge'; hint.setVisible(false); this.tweens.killTweensOf(hint); charge(); return; }
-      sfx.play('hit'); sfx.play('rumble');
+      chestSfx.tap(taps);
       const k = taps / NT;
       this.cameras.main.shake(120 + taps * 60, 0.006 + taps * 0.004);
       this.tweens.killTweensOf(st);
@@ -377,16 +378,16 @@ export class EndScene extends Phaser.Scene {
       this.tweens.add({ targets: hint, scale: { from: 1.5, to: 1 }, duration: 260, ease: 'Back.out' });
     };
     const charge = () => {
-      sfx.play('click');
+      chestSfx.tap(3);
       const ms = [450, 550, 700, 950][rank], ticks = 4 + rank * 2;
-      for (let i = 0; i < ticks; i++) this.time.delayedCall((ms * i) / ticks, () => sfx.play('rumble'));
+      chestSfx.charge(ms / 1000, rank); void ticks;
       this.tweens.add({ targets: st, charge: 1, shake: 10 + rank * 3, sx: 1.15, sy: 0.84, duration: ms, ease: 'Quad.in', onComplete: burst });
     };
 
     // 3 · explosion
     const burst = () => {
       dots.destroy();
-      st.phase = 'open'; st.charge = 0; st.shake = 0; st.sx = 0.8; st.sy = 1.35; st.ring = 0; sfx.play('pop');
+      st.phase = 'open'; st.charge = 0; st.shake = 0; st.sx = 0.8; st.sy = 1.35; st.ring = 0; chestSfx.burst(rank);
       this.cameras.main.shake(300 + rank * 80, 0.016 + rank * 0.004);
       this.tweens.add({ targets: st, sx: 1, sy: 1, duration: 600, ease: 'Elastic.out' });
       this.tweens.add({ targets: st, open: 1, duration: 260, ease: 'Back.out' });
@@ -397,7 +398,6 @@ export class EndScene extends Phaser.Scene {
       this.tweens.add({ targets: fl2, alpha: 0, duration: 700, onComplete: () => fl2.destroy() });
       spark([40, 55, 80, 120][rank], [200, 560 + rank * 60], 240, 0.4);
       if (rank >= 2) this.time.delayedCall(220, () => spark(25 + rank * 10, [120, 380], 300, 0.5));
-      if (tier === 'or') this.time.delayedCall(300, () => sfx.play('fanfare'));
       // le coffre descend et rapetisse pour laisser la scène au butin
       this.time.delayedCall(500, () => {
         this.tweens.add({ targets: [title, rar], alpha: 0, duration: 250 });
@@ -447,18 +447,18 @@ export class EndScene extends Phaser.Scene {
       const sub = text(this, 0, 134, KIND(l), 20, special ? '#9dffbf' : T.dim); card.add(sub);
       // jaillit du coffre en arc, grossit, puis « pop »
       const from = { x: CX, y: st.y - 30 }, arc = { k: 0 };
-      card.setPosition(from.x, from.y).setScale(0.2); big.setAlpha(0); sub.setAlpha(0); sfx.play('throw');
+      card.setPosition(from.x, from.y).setScale(0.2); big.setAlpha(0); sub.setAlpha(0); chestSfx.fly();
       st.sx = 1.2; st.sy = 0.8; this.tweens.add({ targets: st, sx: 1, sy: 1, duration: 300, ease: 'Back.out' });
       this.tweens.add({ targets: arc, k: 1, duration: 380, ease: 'Quad.out', onUpdate: () => {
         const k = arc.k; card.setPosition(from.x, from.y + (MY - from.y) * k - Math.sin(k * Math.PI) * 60); card.setScale(0.2 + 0.95 * k);
       }, onComplete: () => {
-        sfx.play(special ? 'fanfare' : 'coin'); this.cameras.main.shake(120, special ? 0.01 : 0.004);
+        chestSfx.pop(idx - 1, special); this.cameras.main.shake(120, special ? 0.01 : 0.004);
         this.tweens.add({ targets: card, scale: 1, duration: 300, ease: 'Back.out' });
         this.tweens.add({ targets: [big, sub], alpha: 1, duration: 150 });
         this.tweens.add({ targets: big, scale: { from: 1.6, to: 1 }, duration: 320, ease: 'Back.out' });
         st.ring = 0;
         for (let k = 0; k < (special ? 36 : 18); k++) { const a = (k / (special ? 36 : 18)) * Math.PI * 2, sp = 200 + Math.random() * 200; parts.push({ x: CX, y: MY, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 80, life: 0, max: 0.7, size: 2, col: special ? 0x9dffbf : [col, 0xffffff, 0xffd166][k % 3], kind: l.k === 'gems' && k % 3 === 0 ? 1 : 0 }); }
-        if (l.k === 'gems') { const n = { v: 0 }; this.tweens.add({ targets: n, v: l.n, duration: 700, ease: 'Quad.out', onUpdate: () => { big.setText('+' + bz(Math.round(n.v))); if (Math.random() < 0.4) sfx.play('tick'); } }); }
+        if (l.k === 'gems') { const n = { v: 0 }; this.tweens.add({ targets: n, v: l.n, duration: 700, ease: 'Quad.out', onUpdate: () => { big.setText('+' + bz(Math.round(n.v))); if (Math.random() < 0.4) chestSfx.tick(n.v / l.n); } }); }
         this.time.delayedCall(300, () => { ready = true; this.tweens.add({ targets: more, alpha: { from: 0, to: 1 }, duration: 300 }); this.tweens.add({ targets: more, alpha: 0.35, duration: 650, yoyo: true, repeat: -1, delay: 300 }); });
       } });
     };
@@ -469,7 +469,7 @@ export class EndScene extends Phaser.Scene {
       this.tweens.add({ targets: st, y: v.y1 + 140, duration: 400, ease: 'Quad.in' });
       const sc = Math.min(1.35, (v.VW - 80) / (130 * Math.max(1, tray.length)));
       layoutTray(v.y0 + v.VH * 0.44, sc, 420);
-      sfx.play('power');
+      chestSfx.finish();
       this.time.delayedCall(450, () => {
         const b = button(this, CX, v.y1 - 60, 'Super !', () => { ev.remove(); c.destroy(); }, { w: 260, h: 60, size: 24 });
         c.add(b); this.tweens.add({ targets: b, scale: { from: 0, to: 1 }, duration: 300, ease: 'Back.out' });
