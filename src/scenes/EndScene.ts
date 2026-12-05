@@ -10,7 +10,7 @@ import { responsiveMenu } from '../view';
 import { save } from '../save';
 import { music } from '../music';
 import { celebrate } from '../celebrate';
-import { drawChest, TIERS_INFO, type Tier } from '../chestArt';
+import { drawChest, TIERS_INFO, TIER_ORDER, type Tier } from '../chestArt';
 import { lootLabel, type Loot } from '../loot';
 import { equipped } from '../cosmetics';
 import { preview } from '../stylePreview';
@@ -189,46 +189,143 @@ export class EndScene extends Phaser.Scene {
     }
   }
 
-  /** Ouverture du coffre à la Clash Royale : il tremble, s'ouvre, puis le butin sort objet par objet. */
+  /**
+   * Ouverture du coffre, en 4 temps : il tombe et rebondit ; au toucher il se charge (tremble, s'écrase,
+   * la lumière fuit) ; il explose (flash, onde, rayons, gerbe d'étoiles et de pièces) ; le butin jaillit
+   * du coffre vers sa ligne, les Bzz défilent. Tout est plus long et plus fort quand le coffre est rare.
+   */
   private reveal(tier: Tier, loot: Loot[]) {
     const v = view(this), c = this.add.container(0, 0).setDepth(40);
-    const bg = this.add.graphics().fillStyle(0x05040c, 0.92).fillRect(v.x0, v.y0, v.VW, v.VH); c.add(bg);
+    const info = TIERS_INFO[tier], rank = TIER_ORDER.indexOf(tier), col = info.glow;
+    const CX = W / 2, CY = 430, skin = equipped('chest');
+    const bg = this.add.graphics().fillStyle(0x05040c, 1).fillRect(v.x0, v.y0, v.VW, v.VH); c.add(bg);
     c.add(this.add.zone(v.x0, v.y0, v.VW, v.VH).setOrigin(0).setInteractive());
-    const info = TIERS_INFO[tier];
-    c.add(text(this, W / 2, 186, info.name.toUpperCase(), 34, info.css));
-    c.add(text(this, W / 2, 222, info.rar.toUpperCase(), 17, info.css));
-    const hint = text(this, W / 2, 262, 'Touche le coffre !', 17, T.dim); c.add(hint);
-    const g = this.add.graphics(); c.add(g);
-    const st = { open: 0, shake: 0, t: 0, s: 3.2, opened: false };
-    const skin = equipped('chest');
-    const ev = this.time.addEvent({ delay: 16, loop: true, callback: () => {
-      st.t += 0.016; const dx = st.shake ? Math.sin(st.t * 60) * st.shake : 0;
-      g.clear(); drawChest(g, W / 2 + dx, 420, st.s, skin, tier, st.open, st.t);
-    } });
-    const open = () => {
-      if (st.opened) return; st.opened = true; hint.setVisible(false); sfx.play('click');
-      this.tweens.add({ targets: st, shake: 8, s: 3.6, duration: 600, ease: 'Sine.in', onComplete: () => {
-        st.shake = 0; sfx.play('power');
-        this.tweens.add({ targets: st, open: 1, s: 3, duration: 280, ease: 'Back.out' });
-        const fl = this.add.graphics().fillStyle(0xffffff, 1).fillRect(v.x0, v.y0, v.VW, v.VH); c.add(fl);
-        this.tweens.add({ targets: fl, alpha: 0, duration: 400, onComplete: () => fl.destroy() });
-        loot.forEach((l, i) => this.time.delayedCall(350 + i * 380, () => {
-          const y = 548 + i * 50, row = this.add.container(W / 2, y).setScale(0); c.add(row);
-          const ix = -150;
-          if (l.k === 'gems') row.add(this.add.image(ix, 0, 'globule').setScale(1.2));
-          else if (l.k === 'boost') row.add(this.add.image(ix, 0, 'b_' + l.id).setScale(0.6));
-          else if (l.k === 'life') row.add(this.add.image(ix, 0, 'heart').setScale(0.9));
-          else if (l.k === 'xp') { const b = this.add.graphics().fillStyle(0xff5d73, 1).fillRoundedRect(ix - 20, -14, 40, 28, 8); row.add([b, text(this, ix, 0, 'XP', 15, '#1a1530', { stroke: undefined, strokeThickness: 0 })]); }
-          else for (const o of preview(this, l.item, 0, 0, 0.45)) { (o as unknown as Phaser.GameObjects.Components.Transform).x += ix; row.add(o); }
-          row.add(text(this, ix + 36, 0, lootLabel(l) + (l.k === 'item' ? ' !' : ''), 22, l.k === 'item' ? '#9dffbf' : l.k === 'gems' ? T.gold : T.white, { fontFamily: '"Lilita One", sans-serif' }).setOrigin(0, 0.5));
-          sfx.play('coin');
-          this.tweens.add({ targets: row, scale: 1, duration: 260, ease: 'Back.out' });
-        }));
-        this.time.delayedCall(450 + loot.length * 380, () => c.add(button(this, W / 2, Math.max(760, 590 + loot.length * 50), 'Super !', () => { ev.remove(); c.destroy(); }, { w: 220, h: 56, size: 22 })));
-      } });
+    const fx = this.add.graphics(); c.add(fx);          // rayons, halo, onde (derrière le coffre)
+    const g = this.add.graphics(); c.add(g);            // coffre
+    const px = this.add.graphics(); c.add(px);          // particules (devant)
+    const title = text(this, CX, 186, info.name.toUpperCase(), 34, info.css).setAlpha(0), rar = text(this, CX, 222, info.rar.toUpperCase(), 17, info.css).setAlpha(0);
+    const hint = text(this, CX, 262, 'Touche le coffre !', 17, T.dim).setAlpha(0); c.add([title, rar, hint]);
+    const st = { y: -140, s: 3.2, sx: 1, sy: 1, open: 0, shake: 0, charge: 0, rays: 0, ring: -1, t: 0, phase: 'drop' as 'drop' | 'idle' | 'charge' | 'open' };
+    type P = { x: number; y: number; vx: number; vy: number; life: number; max: number; size: number; col: number; kind: 0 | 1 };
+    const parts: P[] = [];
+    const spark = (n: number, sp: [number, number], up = 0, coins = 0) => {
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2, s = sp[0] + Math.random() * (sp[1] - sp[0]), coin = Math.random() < coins;
+        parts.push({ x: CX, y: st.y - 20, vx: Math.cos(a) * s, vy: Math.sin(a) * s - up, life: 0, max: 0.7 + Math.random() * 0.8, size: 2 + Math.floor(Math.random() * 3),
+          col: coin ? 0xffd166 : [col, 0xffffff, col, 0xfff3b0][i % 4], kind: coin ? 1 : 0 });
+      }
     };
-    const z = this.add.zone(W / 2, 420, 260, 220).setInteractive({ useHandCursor: true }); c.add(z);
+    const star = (G: Phaser.GameObjects.Graphics, x: number, y: number, s: number, cl: number, a: number) => {
+      const p = 3, k = Math.max(1, Math.round(s)); x = Math.round(x / p) * p; y = Math.round(y / p) * p;
+      G.fillStyle(cl, a).fillRect(x - k * p, y, (2 * k + 1) * p, p).fillRect(x, y - k * p, p, (2 * k + 1) * p);
+      if (k > 1) G.fillRect(x - p, y - p, 3 * p, 3 * p);
+    };
+    const ev = this.time.addEvent({ delay: 16, loop: true, callback: () => {
+      const dt = 0.016; st.t += dt;
+      // fond : lueur de rareté et rayons qui tournent (plus nombreux et plus forts quand c'est rare)
+      fx.clear();
+      const pu = 0.5 + 0.5 * Math.sin(st.t * 3), glowA = (st.phase === 'open' ? 0.22 : 0.08 + st.charge * 0.18) * (0.6 + rank * 0.2);
+      for (let r = 230; r > 40; r -= 30) fx.fillStyle(col, glowA * (1 - r / 260) * (0.8 + 0.2 * pu)).fillCircle(CX, st.y - 10, r);
+      const nr = 8 + rank * 4, rl = 260 + rank * 60;
+      if (st.rays > 0) for (let i = 0; i < nr; i++) {
+        const a = st.t * (0.35 + rank * 0.08) + (i / nr) * Math.PI * 2, w = 0.07 + (i % 2) * 0.04;
+        fx.fillStyle(i % 2 ? 0xffffff : col, 0.13 * st.rays).fillTriangle(CX, st.y - 20, CX + Math.cos(a - w) * rl, st.y - 20 + Math.sin(a - w) * rl, CX + Math.cos(a + w) * rl, st.y - 20 + Math.sin(a + w) * rl);
+      }
+      if (st.ring >= 0) { st.ring += dt * 2.2; const R = 40 + st.ring * 340, A = Math.max(0, 1 - st.ring); fx.lineStyle(10 * A + 2, col, A).strokeCircle(CX, st.y - 20, R); fx.lineStyle(4 * A + 1, 0xffffff, A * 0.8).strokeCircle(CX, st.y - 20, R * 0.85); if (A <= 0) st.ring = -1; }
+      // coffre (écrasement + tremblement)
+      const dx = st.shake ? (Math.random() * 2 - 1) * st.shake : 0, dy = st.shake ? (Math.random() * 2 - 1) * st.shake * 0.5 : 0;
+      const bob = st.phase === 'idle' ? Math.sin(st.t * 2.4) * 4 : 0;
+      g.clear().setPosition(CX + dx, st.y + dy + bob).setScale(st.sx, st.sy);
+      drawChest(g, 0, 0, st.s, skin, tier, st.open, st.t);
+      // fuite de lumière par les jointures pendant la charge
+      if (st.charge > 0 && st.open <= 0) {
+        const L = st.charge;
+        g.fillStyle(0xffffff, 0.5 * L).fillRect(-21 * st.s, -7 * st.s, 42 * st.s, 3 * st.s);
+        for (let i = -2; i <= 2; i++) { const a = -Math.PI / 2 + i * 0.35; g.lineStyle(4 * st.s * L, col, 0.35 * L).lineBetween(0, -6 * st.s, Math.cos(a) * 60 * L * st.s, -6 * st.s + Math.sin(a) * 60 * L * st.s); }
+      }
+      // particules (étoiles et pièces), gravité
+      px.clear();
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const p = parts[i]; p.life += dt; if (p.life > p.max) { parts.splice(i, 1); continue; }
+        p.vy += 520 * dt; p.vx *= 0.985; p.x += p.vx * dt; p.y += p.vy * dt;
+        const a = Math.min(1, (p.max - p.life) * 3);
+        if (p.kind) { px.fillStyle(0x7a4a00, a).fillCircle(p.x, p.y, p.size * 2 + 1); px.fillStyle(0xffd166, a).fillCircle(p.x, p.y, p.size * 2); px.fillStyle(0xfff3b0, a).fillRect(p.x - 1, p.y - p.size, 2, p.size); }
+        else star(px, p.x, p.y, p.size * (1 - p.life / p.max) + 0.6, p.col, a);
+      }
+      // en attente : quelques étincelles qui montent
+      if ((st.phase === 'idle' || st.phase === 'charge') && Math.random() < 0.08 + rank * 0.05 + st.charge * 0.3)
+        parts.push({ x: CX + (Math.random() - 0.5) * 120, y: st.y - 10, vx: 0, vy: -120 - Math.random() * 80, life: 0, max: 0.8, size: 1 + (Math.random() < 0.3 ? 1 : 0), col: Math.random() < 0.5 ? col : 0xffffff, kind: 0 });
+    } });
+
+    // 1 · le coffre tombe du ciel et rebondit
+    this.tweens.add({ targets: st, y: CY, duration: 520, ease: 'Quad.in', onComplete: () => {
+      sfx.play('land'); this.cameras.main.shake(140, 0.006);
+      spark(10, [60, 160], 40); st.sx = 1.25; st.sy = 0.75;
+      this.tweens.add({ targets: st, sx: 1, sy: 1, duration: 420, ease: 'Elastic.out' });
+      this.tweens.add({ targets: [title, rar], alpha: 1, duration: 300 });
+      this.tweens.add({ targets: title, scale: { from: 1.4, to: 1 }, duration: 380, ease: 'Back.out' });
+      this.tweens.add({ targets: hint, alpha: 1, duration: 300, delay: 250, onComplete: () => this.tweens.add({ targets: hint, alpha: 0.35, duration: 600, yoyo: true, repeat: -1 }) });
+      st.phase = 'idle';
+    } });
+
+    // 2 · charge (plus longue pour un coffre rare), puis 3 · explosion
+    const chargeMs = [650, 850, 1100, 1500][rank];
+    const open = () => {
+      if (st.phase !== 'idle') return; st.phase = 'charge'; this.tweens.killTweensOf(hint); hint.setVisible(false); sfx.play('click');
+      const ticks = 5 + rank * 2;
+      for (let i = 0; i < ticks; i++) this.time.delayedCall((chargeMs * i) / ticks, () => sfx.play('rumble'));
+      this.tweens.add({ targets: st, charge: 1, shake: 6 + rank * 2, sx: 1.12, sy: 0.86, duration: chargeMs, ease: 'Quad.in', onComplete: burst });
+    };
+    const burst = () => {
+      st.phase = 'open'; st.charge = 0; st.shake = 0; st.sx = 0.85; st.sy = 1.3; st.ring = 0; sfx.play('pop');
+      this.cameras.main.shake(260 + rank * 80, 0.012 + rank * 0.004);
+      this.tweens.add({ targets: st, sx: 1, sy: 1, duration: 600, ease: 'Elastic.out' });
+      this.tweens.add({ targets: st, open: 1, duration: 260, ease: 'Back.out' });
+      this.tweens.add({ targets: st, rays: 1, duration: 300 });
+      const fl = this.add.graphics().fillStyle(0xffffff, 1).fillRect(v.x0, v.y0, v.VW, v.VH); c.add(fl);
+      const fl2 = this.add.graphics().fillStyle(col, 0.6).fillRect(v.x0, v.y0, v.VW, v.VH); c.add(fl2);
+      this.tweens.add({ targets: fl, alpha: 0, duration: 260, onComplete: () => fl.destroy() });
+      this.tweens.add({ targets: fl2, alpha: 0, duration: 700, onComplete: () => fl2.destroy() });
+      spark([30, 45, 70, 110][rank], [180, 520 + rank * 60], 220, 0.35);
+      if (rank >= 2) this.time.delayedCall(220, () => spark(25 + rank * 10, [120, 380], 300, 0.5));
+      if (tier === 'or') {
+        this.time.delayedCall(350, () => { sfx.play('fanfare'); const b = text(this, CX, 300, 'LÉGENDAIRE !', 40, info.css, { fontFamily: NUM }); c.add(b); this.tweens.add({ targets: b, scale: { from: 2.4, to: 1 }, alpha: { from: 0, to: 1 }, duration: 420, ease: 'Back.out' }); this.tweens.add({ targets: b, angle: { from: -3, to: 3 }, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); });
+      }
+      // 4 · le butin jaillit du coffre vers sa ligne, l'un après l'autre
+      const t0 = 450 + rank * 150;
+      this.time.delayedCall(t0, () => this.tweens.add({ targets: st, rays: 0.4, duration: 500 }));
+      loot.forEach((l, i) => this.time.delayedCall(t0 + i * 420, () => {
+        const y = 560 + i * 54, row = this.add.container(CX, y); c.add(row);
+        const ix = -150, card = this.add.graphics(); row.add(card);
+        card.fillStyle(col, 0.12).fillRoundedRect(-185, -23, 370, 46, 12).lineStyle(2, col, 0.45).strokeRoundedRect(-185, -23, 370, 46, 12);
+        const icon = this.add.container(0, 0);
+        if (l.k === 'gems') icon.add(this.add.image(0, 0, 'globule').setScale(1.2));
+        else if (l.k === 'boost') icon.add(this.add.image(0, 0, 'b_' + l.id).setScale(0.6));
+        else if (l.k === 'life') icon.add(this.add.image(0, 0, 'heart').setScale(0.9));
+        else if (l.k === 'xp') icon.add([this.add.graphics().fillStyle(0xff5d73, 1).fillRoundedRect(-20, -14, 40, 28, 8), text(this, 0, 0, 'XP', 15, '#1a1530', { stroke: undefined, strokeThickness: 0 })]);
+        else for (const o of preview(this, l.item, 0, 0, 0.45)) icon.add(o);
+        const lab = text(this, ix + 36, 0, l.k === 'gems' ? '+0 Bzz' : lootLabel(l) + (l.k === 'item' ? ' !' : ''), 22, l.k === 'item' ? '#9dffbf' : l.k === 'gems' ? T.gold : T.white, { fontFamily: '"Lilita One", sans-serif' }).setOrigin(0, 0.5);
+        row.add([lab, icon]); card.setAlpha(0); lab.setAlpha(0);
+        // l'icône part du coffre et vole en arc jusqu'à sa place
+        const from = { x: 0, y: CY - 40 - y }, arc = { k: 0 };
+        icon.setPosition(from.x, from.y).setScale(0.3); sfx.play('throw');
+        this.tweens.add({ targets: arc, k: 1, duration: 420, ease: 'Quad.out', onUpdate: () => {
+          const k = arc.k; icon.setPosition(from.x + (ix - from.x) * k, from.y + (0 - from.y) * k - Math.sin(k * Math.PI) * 120); icon.setScale(0.3 + 1.1 * k);
+        }, onComplete: () => {
+          sfx.play('coin'); this.tweens.add({ targets: icon, scale: 1, duration: 260, ease: 'Back.out' });
+          this.tweens.add({ targets: [card, lab], alpha: 1, duration: 160 });
+          this.tweens.add({ targets: row, scale: { from: 1.12, to: 1 }, duration: 260, ease: 'Back.out' });
+          for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; parts.push({ x: CX + ix, y, vx: Math.cos(a) * 160, vy: Math.sin(a) * 160 - 60, life: 0, max: 0.5, size: 1, col: l.k === 'item' ? 0x9dffbf : col, kind: 0 }); }
+          if (l.k === 'gems') { const n = { v: 0 }; this.tweens.add({ targets: n, v: l.n, duration: 650, ease: 'Quad.out', onUpdate: () => { lab.setText('+' + bz(Math.round(n.v)) + ' Bzz'); if (Math.random() < 0.35) sfx.play('tick'); } }); }
+        } });
+      }));
+      this.time.delayedCall(t0 + loot.length * 420 + 500, () => {
+        const b = button(this, CX, Math.max(780, 600 + loot.length * 54), 'Super !', () => { ev.remove(); c.destroy(); }, { w: 220, h: 56, size: 22 });
+        c.add(b); this.tweens.add({ targets: b, scale: { from: 0, to: 1 }, duration: 300, ease: 'Back.out' });
+      });
+    };
+    const z = this.add.zone(CX, CY - 20, 280, 260).setInteractive({ useHandCursor: true }); c.add(z);
     z.on('pointerup', open);
-    this.time.delayedCall(2500, open); // s'ouvre tout seul si on ne touche pas
+    this.time.delayedCall(3000, open); // s'ouvre tout seul si on ne touche pas
   }
 }

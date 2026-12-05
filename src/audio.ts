@@ -108,6 +108,11 @@ class Sfx {
         case 'power': this.tone('sine', 440, 1320, 0.3, 0.1); this.tone('triangle', 660, 1760, 0.35, 0.08, 0.08); break;
         case 'coin': this.tone('square', 988, 988, 0.07, 0.06); this.tone('square', 1319, 1319, 0.2, 0.06, 0.07); break;
         case 'click': this.tone('square', 660, 880, 0.05, 0.05); break;
+        case 'rumble': this.tone('triangle', 90, 60, 0.12, 0.16); this.noise(0.1, 0.08, 2); break;
+        case 'land': this.tone('triangle', 160, 50, 0.2, 0.2); this.noise(0.15, 0.12, 3); break;
+        case 'tick': this.tone('square', 1500, 1500, 0.025, 0.035); break;
+        case 'pop': this.noise(0.35, 0.3, 3); this.tone('sine', 220, 880, 0.25, 0.14); [523, 659, 784, 1047].forEach((f, i) => this.tone('triangle', f, f, 0.35, 0.07, 0.06 + i * 0.05)); break;
+        case 'fanfare': [784, 988, 1175, 1568].forEach((f, i) => this.tone('square', f, f, i === 3 ? 0.5 : 0.12, 0.05, i * 0.11)); break;
       }
     } catch { /* ignore */ }
   }
