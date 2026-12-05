@@ -118,11 +118,11 @@ export class MenuScene extends Phaser.Scene {
   }
 
   /** Carte de menu en relief, couleur propre, avec appui (s'enfonce) et halo. */
-  private nav(x: number, y: number, w: number, h: number, p: Pal, onTap: () => void, face = 0x4a3fb0) {
+  private nav(x: number, y: number, w: number, h: number, p: Pal, onTap: () => void, face = 0x4a3fb0, band = true) {
     const c = this.add.container(x + w / 2, y + h / 2), g = this.add.graphics();
     card3(g, -w / 2, -h / 2, w, h, p, { face, r: 18 }); c.add(g);
     // Bande de couleur en haut de carte (repère visuel par fonction)
-    const tg = this.add.graphics(); tg.fillStyle(p[0], 0.22).fillRoundedRect(-w / 2 + 6, -h / 2 + 6, w - 12, h * 0.42, { tl: 14, tr: 14, bl: 0, br: 0 }); c.add(tg);
+    const tg = this.add.graphics(); if (band) tg.fillStyle(p[0], 0.22).fillRoundedRect(-w / 2 + 6, -h / 2 + 6, w - 12, h * 0.42, { tl: 14, tr: 14, bl: 0, br: 0 }); c.add(tg);
     c.setSize(w, h).setInteractive({ useHandCursor: true });
     c.on('pointerdown', () => this.tweens.add({ targets: c, scale: 0.95, duration: 70 }));
     c.on('pointerout', () => this.tweens.add({ targets: c, scale: 1, duration: 120 }));
@@ -315,31 +315,33 @@ export class MenuScene extends Phaser.Scene {
   private resume(x: number, y: number, w: number, h: number, enter: (o: Phaser.GameObjects.Container, dx: number) => void) {
     const cur = CAMPAIGN.find(l => !isDone(l.id) && levelOpen(l, save.stars)) || null;
     const go = () => cur ? this.scene.start('Brief', { id: cur.id }) : this.scene.start('Chapters');
-    const card = this.nav(x, y, w, h, PAL.yellow, go, 0x3d3399);
-    const X = -w / 2, Y = -h / 2, ch = cur ? CHAPTERS[cur.ch! - 1] : null;
-    const rb = ribbon(this, X + 96, Y + 4, 160, 28, PAL.yellow, cur ? 'REPRENDRE' : 'CAMPAGNE', 14); card.add([rb.g, rb.t]);
-    const total = starsTotal(save.stars);
-    const sc = chip(this, X + w - 64, Y + 26, `★ ${total} / 150`, PAL.purple, 12); card.add([sc.g, sc.t]);
-    card.add(hd(this, X + 20, Y + 62, cur ? `Mission ${cur.num} · ${cur.name}` : 'Campagne terminée !', 21, '#ffffff', { align: 'left', wordWrap: { width: w - 110 } }).setOrigin(0, 0.5));
-    card.add(text(this, X + 20, Y + 88, ch ? `Chapitre ${ch.id} · ${ch.name}` : 'Va chercher les 3 ★ partout', 13, '#e4def9').setOrigin(0, 0.5));
-    // Icône de la mission dans un écrin
-    this.gem(card, X + w - 46, Y + 76, 26, 0xffcc33);
-    const icon = fit(this.add.image(X + w - 46, Y + 76, cur?.icon && this.textures.exists(cur.icon) ? cur.icon : 'drop'), 38);
-    card.add(icon);
-    this.tweens.add({ targets: icon, angle: { from: -8, to: 8 }, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    const bh = Math.min(76, h - 150);
-    if (cur) {
-      const got = save.stars[cur.id] || 0, free = h - bh - 36 - 108;
-      if (free > 34) card.add(text(this, X + 20, Y + 108, `« ${cur.pitch} »`, 13, '#9de8ff', { align: 'left', wordWrap: { width: w - 40 }, lineSpacing: 2 }).setOrigin(0, 0));
-      if (free > 74) {
-        const sy = Y + h - bh - 44;
-        for (let i = 0; i < 3; i++) card.add(fit(this.add.image(X + 32 + i * 32, sy, i < got ? 'star' : 'star_off'), 26));
-        card.add(text(this, X + 128, sy, 'à gagner', 12, '#d9d3ff').setOrigin(0, 0.5));
-      }
-    }
-    const map = gbtn(this, X + w - 66, Y + h - bh - 44, 100, 32, 'CARTE ›', PAL.blue, () => this.scene.start('Chapters'), 13);
+    const card = this.nav(x, y, w, h, PAL.yellow, go, 0x3d3399, false);
+    const X = -w / 2, Y = -h / 2, ch = cur ? CHAPTERS[cur.ch! - 1] : null, bh = Math.min(72, h * 0.34);
+    // En-tête : ce qu'on reprend + accès à la carte
+    card.add(hd(this, X + 18, Y + 27, cur ? 'REPRENDRE' : 'CAMPAGNE', 15, '#ffe27a').setOrigin(0, 0.5));
+    if (ch) card.add(text(this, X + 18 + 96, Y + 24, `Chapitre ${ch.id} · ${ch.name}`, 12, '#d9d3ff').setOrigin(0, 0.5).setY(Y + 27));
+    const map = gbtn(this, X + w - 54, Y + 27, 80, 28, 'CARTE ›', PAL.blue, () => this.scene.start('Chapters'), 13);
     map.c.on('pointerup', (_p: unknown, _x: number, _y: number, e: Phaser.Types.Input.EventData) => e?.stopPropagation?.());
     card.add(map.c);
+    // Fiche mission dans un écrin : icône, nom, accroche, étoiles
+    const wy = Y + 50, wh = h - bh - 50 - 28, wg = this.add.graphics(); card.add(wg);
+    wg.fillStyle(OUT).fillRoundedRect(X + 12, wy - 2, w - 24, wh + 4, 16).fillStyle(0x221c5c).fillRoundedRect(X + 14, wy, w - 28, wh, 14).fillStyle(0x2f2777).fillRoundedRect(X + 14, wy + 4, w - 28, wh - 4, 14);
+    const icx = X + 14 + Math.min(54, wh / 2), icy = wy + wh / 2;
+    this.gem(card, icx, icy, Math.min(36, wh / 2 - 8), 0xffcc33);
+    const icon = fit(this.add.image(icx, icy, cur?.icon && this.textures.exists(cur.icon) ? cur.icon : 'drop'), Math.min(54, wh - 30));
+    card.add(icon);
+    this.tweens.add({ targets: icon, angle: { from: -8, to: 8 }, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    const tx = icx + Math.min(54, wh / 2) + 4, tw = X + w - 24 - tx;
+    const nm = hd(this, tx, icy - 30, cur ? `Mission ${cur.num} · ${cur.name}` : 'Campagne terminée !', 19, '#ffffff', { align: 'left' }).setOrigin(0, 0.5);
+    if (nm.width > tw) nm.setScale(tw / nm.width); card.add(nm);
+    if (cur && wh > 96) card.add(text(this, tx, icy - 14, `« ${cur.pitch} »`, 12, '#9de8ff', { align: 'left', wordWrap: { width: tw } }).setOrigin(0, 0));
+    const got = cur ? save.stars[cur.id] || 0 : 3, sy = icy + 26;
+    for (let i = 0; i < 3; i++) {
+      const st = fit(this.add.image(tx + 14 + i * 34, sy, 'star'), 30); card.add(st); if (i >= got) st.setTint(0x7069b8);
+      if (i >= got) this.tweens.add({ targets: st, scale: st.scale * 1.12, duration: 500, delay: i * 160, yoyo: true, repeat: -1, repeatDelay: 1400 });
+    }
+    const total = starsTotal(save.stars);
+    const sc = chip(this, X + w - 24 - 46, sy, `★ ${total} / 150`, PAL.purple, 12); card.add([sc.g, sc.t]);
     const play = gbtn(this, 0, Y + h - bh / 2 - 16, w - 36, bh, 'JOUER', PAL.green, go, 38);
     card.add(play.c);
     this.tweens.add({ targets: play.c, scale: 1.04, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
