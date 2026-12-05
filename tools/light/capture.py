@@ -11,7 +11,7 @@ async def main(ids):
       await pg.evaluate("(id)=>{const g=window.__game; g.scene.getScenes(true).forEach(s=>s.scene.stop()); g.scene.start('Game',{id});}", id)
       await pg.wait_for_timeout(2200)
       info = await pg.evaluate("""()=>{const s=window.__game.scene.getScene('Game'), w=s.world;
-        return {id:w.L.id, scene:w.L.scene, day:!!w.L.day, plan:!!w.plan, pad:160, rooms:w.plan?w.plan.rooms.map((r,i)=>({x0:r.x0,y0:r.y0,scene:w.plan.def.rooms[i].scene})):[{x0:0,y0:0,scene:w.L.scene}], people:w.people.map(p=>({x:p.x,y:p.y,dir:p.dir,furn:p.furn,seat:p.seat}))}}""")
+        return {id:w.L.id, scene:w.L.scene, day:!!w.L.day, plan:!!w.plan, pad:160, rooms:w.plan?w.plan.rooms.map((r,i)=>({x0:r.x0,y0:r.y0,scene:w.plan.def.rooms[i].scene})):[{x0:0,y0:0,scene:w.L.scene}], people:w.people.map(p=>({x:p.x,y:p.y,dir:p.dir,furn:p.furn,seat:p.seat,vip:!!p.vip})), blocks:(w.plan&&w.plan.def.blocks)||[]}}""")
       data = await pg.evaluate("()=>new Promise(r=>window.__game.scene.getScene('Game').rend.bg.snapshot(img=>r(img.src)))")
       open(f'{OUT}/{id}.png', 'wb').write(base64.b64decode(data.split(',')[1]))
       json.dump(info, open(f'{OUT}/{id}.json', 'w')); print(id, info['scene'], len(info['people'])); await pg.close()

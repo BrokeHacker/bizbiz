@@ -27,6 +27,14 @@ def person_solids(p):
   if p['furn'] == 'couch': return [[p['x'] - 132, p['y'] - 60, 264, 120]]
   return []
 
+RW = 600 + 40  # pièce + mur (GAP de rooms.ts)
+_BR = [{'x': 110, 'y': 560, 'color': 0x5fb8ff, 'intensity': 1.1, 'radius': 190, 'e': 170, 'er': 26},
+       {'x': 2 * RW + 490, 'y': 560, 'color': 0xff6f91, 'intensity': 1.1, 'radius': 190, 'e': 170, 'er': 26},
+       {'x': RW + 300, 'y': 540, 'color': 0xffc94a, 'intensity': 1.6, 'radius': 260, 'soft': True},
+       {'x': RW + 150, 'y': 470, 'color': 0xffc94a, 'intensity': 1.2, 'radius': 200, 'e': 230, 'er': 9},
+       {'x': RW + 450, 'y': 470, 'color': 0xffc94a, 'intensity': 1.2, 'radius': 200, 'e': 230, 'er': 9}]
+EXTRA = {'brawl_festin': _BR, 'brawl_roi': _BR}
+
 def inside(x, y, b): return b[0] <= x < b[0] + b[2] and b[1] <= y < b[1] + b[3]
 
 def job_for(info, i):
@@ -37,7 +45,14 @@ def job_for(info, i):
   covered = lambda x, y: any(inside(x, y, b) for b in beds)       # un lit posé sur une lampe la cache
   emit = [e for e in pre['emit'] if not covered(*(e['rect'][:2] if 'rect' in e else (e['x'], e['y'])))]
   lights = [l for l in pre['lights'] if l.get('soft') or not covered(l['x'], l['y'])]
-  return {'K': K, 'solids': pre['solids'] + beds, 'emit': emit, 'lights': lights, 'window': pre.get('window')}
+  # Bzzrawl! : meubles qui bloquent (ombres), lueur de chaque nid aux couleurs de l'équipe, halo doré du lit du Roi.
+  blocks = [[b['x'] - ox, b['y'] - oy, b['w'], b['h']] for b in info.get('blocks', []) if 0 <= b['x'] - ox < 600 and 0 <= b['y'] - oy < 960]
+  for l in EXTRA.get(info['id'], []):
+    x, y = l['x'] - ox, l['y'] - oy
+    if 0 <= x < 600 and 0 <= y < 960:
+      lights.append({**l, 'x': x, 'y': y})
+      if l.get('e'): emit.append({'x': x, 'y': y, 'r': l['er'], 'e': l['e']})
+  return {'K': K, 'solids': pre['solids'] + beds + blocks, 'emit': emit, 'lights': lights, 'window': pre.get('window')}
 
 def maps(final, albedo):
   f = np.asarray(Image.open(final).convert('RGB')).astype(float) / 255
