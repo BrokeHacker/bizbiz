@@ -1,4 +1,5 @@
 import { save, persist } from './save';
+import { fxOn, musicOn } from './settings';
 
 /**
  * Sons 100 % synthétisés (WebAudio) : bourdonnement continu + bruitages.
@@ -19,8 +20,11 @@ class Sfx {
     save.muted = !save.muted;
     persist();
     if (save.muted) this.buzz(0);
-    this.onMute?.(save.muted);
+    this.onMute?.(!musicOn());
   }
+
+  /** Réglages son modifiés : on applique tout de suite (musique et bourdonnement). */
+  refresh() { if (!fxOn()) this.buzz(0); this.onMute?.(!musicOn()); }
 
   unlock() {
     if (!this.ac) {
@@ -67,7 +71,7 @@ class Sfx {
   buzz(vol: number, freq?: number) {
     if (!this.ac || !this.buzzG || !this.buzzO) return;
     const t = this.ac.currentTime;
-    this.buzzG.gain.setTargetAtTime(save.muted ? 0 : vol, t, 0.05);
+    this.buzzG.gain.setTargetAtTime(fxOn() ? vol : 0, t, 0.05);
     if (freq) this.buzzO.frequency.setTargetAtTime(freq, t, 0.06);
   }
 
@@ -90,7 +94,7 @@ class Sfx {
   }
 
   play(name: string) {
-    if (!this.ac || save.muted) return;
+    if (!this.ac || !fxOn()) return;
     try {
       switch (name) {
         case 'slap': this.noise(0.2, 0.55); break;

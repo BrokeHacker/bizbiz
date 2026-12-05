@@ -10,6 +10,8 @@ export interface SaveData {
   /** Quelles étoiles précises ont été obtenues (bit 0 = 1re étoile…), cumulées sur toutes les parties. */
   sbits: Record<string, number>;
   muted: boolean;
+  /** Réglages (son séparé, joystick) : voir settings.ts. */
+  opt?: Partial<import('./settings').Opt>;
   /** Maladex : maladies découvertes (id → date de découverte). */
   dex: Record<string, number>;
   /** Meilleur résultat à la Souche du jour (numéro du jour). */

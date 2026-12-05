@@ -49,10 +49,14 @@ export class MenuScene extends Phaser.Scene {
     if (save.received) this.received(); else if (!sfx.ctx) this.startVeil(); else this.autoWheel();
 
     const mv = view(this);
-    const mute = this.add.image(mv.x1 - 36, mv.y0 + 36, sfx.muted ? 'speaker_off' : 'speaker').setScale(1.2).setInteractive({ useHandCursor: true });
+    // Roue crantée : réglages (son, joystick).
+    const gx = mv.x1 - 36, gy = mv.y0 + 36, gp = new Painter(this.add.graphics());
+    gp.circle(gx, gy, 22, C.ink); gp.circle(gx, gy, 20, C.panel2);
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; gp.circle(gx + Math.cos(a) * 11, gy + Math.sin(a) * 11, 4.5, 0xd8d2f5); }
+    gp.circle(gx, gy, 10, 0xd8d2f5); gp.circle(gx, gy, 4.5, C.panel2);
+    this.add.zone(gx, gy, 52, 52).setInteractive({ useHandCursor: true }).on('pointerup', () => { sfx.unlock(); sfx.play('click'); this.scene.launch('Settings', { from: 'Menu' }); this.scene.pause(); });
     wallet(this, mv.x1 - 150, mv.y0 + 36);
     hearts(this, mv.x1 - 300, mv.y0 + 36);
-    mute.on('pointerup', () => { sfx.unlock(); sfx.toggleMute(); mute.setTexture(sfx.muted ? 'speaker_off' : 'speaker'); });
   }
 
   /**

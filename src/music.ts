@@ -1,4 +1,5 @@
 import { sfx } from './audio';
+import { musicOn } from './settings';
 import { save } from './save';
 import { TRACKS, type Api, type Opt, type TrackId } from './musicTracks';
 
@@ -98,7 +99,7 @@ class Music {
   private begin() {
     const ac = sfx.ctx; if (!ac || !this.want || this.cur?.id === this.want) return;
     this.drop();
-    this.cur = new Player(this.want, ac, save.muted ? 0.0001 : 1);
+    this.cur = new Player(this.want, ac, musicOn() ? 1 : 0.0001);
   }
 }
 

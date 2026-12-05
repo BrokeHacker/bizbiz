@@ -22,6 +22,7 @@ import { EndScene } from './scenes/EndScene';
 import { DexScene } from './scenes/DexScene';
 import { LandingScene } from './scenes/LandingScene';
 import { AuthScene } from './scenes/AuthScene';
+import { SettingsScene } from './scenes/SettingsScene';
 import { ProfileScene } from './scenes/ProfileScene';
 import { OnlineScene } from './scenes/OnlineScene';
 import { initAccount } from './net/account';
@@ -51,7 +52,7 @@ async function start() {
     pixelArt: true,
     scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 3 },
-    scene: [BootScene, LandingScene, MenuScene, ChampionsScene, BriefScene, GameScene, EndScene, DexScene, ChaptersScene, MapScene, ShopScene, ContinueScene, PauseScene, WheelScene, LivesScene, PassScene, AuthScene, ProfileScene, OnlineScene],
+    scene: [BootScene, LandingScene, MenuScene, ChampionsScene, BriefScene, GameScene, EndScene, DexScene, ChaptersScene, MapScene, ShopScene, ContinueScene, PauseScene, WheelScene, LivesScene, PassScene, AuthScene, ProfileScene, OnlineScene, SettingsScene],
   });
   // Paysage partout (façon Brawl Stars). Écran tenu en portrait : on demande de tourner le téléphone.
   enableHiRes(game);

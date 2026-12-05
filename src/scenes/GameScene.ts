@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { loseLife } from '../lives';
 import { resolveLevel, mulberry, type LvData } from '../data/levels';
 import { World } from '../game/world';
+import { opt, joyOffset } from '../settings';
 import { Renderer, BTN, DASH, HOME, MUTE, BOOST_BTN, DENY, JOY } from '../game/render';
 import { use, count, LIVE, GEMS_PER_STAR, CONTINUE_PRICE, BRAWL_WIN, BRAWL_CAP, today, type BId } from '../boosters';
 import { sfx } from '../audio';
@@ -120,7 +121,12 @@ export class GameScene extends Phaser.Scene {
       // Souris (ordinateur) : le moustique suit déjà le curseur, donc n'importe quel clic pique.
       if (mouse) { if (!overHud(p)) aim(p); this.bite(); return; }
       this.steer = p.id;
-      if (view(this).wide) { JOY.on = true; JOY.ox = p.x; JOY.oy = p.y; JOY.dx = JOY.dy = 0; return; }
+      if (view(this).wide) {
+        // Flottant : la base se pose sous le pouce. Fixe : base toujours en bas à gauche.
+        JOY.on = true; JOY.dx = JOY.dy = 0;
+        if (opt().joy === 'fixed') { JOY.ox = 120; JOY.oy = view(this).VH - 120; joyMove(p); } else { JOY.ox = p.x; JOY.oy = p.y; }
+        return;
+      }
       aim(p);
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
@@ -152,10 +158,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   private pauseGame() {
-    const w = this.world; if (w.over || this.ended || this.scene.isActive('Pause')) return;
+    const w = this.world; if (w.over || this.ended || this.scene.isActive('Settings')) return;
     this.steer = null; sfx.buzz(0);
     const L = w.L;
-    this.scene.launch('Pause', { name: L.name, obj: L.objText(w), online: !!this.room,
+    this.scene.launch('Settings', { name: L.name, obj: L.objText(w), online: !!this.room,
       onResume: () => { if (!this.room) this.scene.resume(); },
       onRestart: !this.room && L.ch ? () => { this.scene.stop(); this.scene.start('Brief', { id: L.id }); } : undefined,
       onQuit: () => { if (!this.room) this.scene.resume(); this.quit(); } });
@@ -211,7 +217,7 @@ export class GameScene extends Phaser.Scene {
   update(_t: number, dms: number) {
     const w = this.world;
     if (!w.over) {
-      if (JOY.on) { const m = w.m, k = 170 / JOY.R; w.setTarget(m.x + JOY.dx * k, m.y + JOY.dy * k); }
+      if (JOY.on) { const m = w.m, [ox, oy] = joyOffset(JOY.dx, JOY.dy, JOY.R); w.setTarget(m.x + ox, m.y + oy); }
       w.update(Math.min(0.033, dms / 1000));
       sfx.buzz(w.buzzVol, w.buzzFreq * buzzMul());
     }
