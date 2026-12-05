@@ -113,7 +113,7 @@ export class ShopScene extends Phaser.Scene {
   create(d: { from: string; tab: ShopTab; need: number; kind?: Kind }) {
     if (d.kind) this.kind = d.kind; this.page = -1;
     this.events.off('shopClosed');
-    this.from = d.from; this.tab = d.tab; this.need = d.need || 0;
+    this.from = d.from; this.tab = d.tab === 'champs' ? 'offers' : d.tab; this.need = d.need || 0;
     centerCam(this); const v = veil(this, 0.94); softTex(this);
     const L = v.x0 + 18, R = v.x1 - 18, Y0 = v.y0;
     this.A = { x: L, y: Y0 + 78, w: R - L, h: v.y1 - 16 - (Y0 + 78) };
@@ -123,7 +123,7 @@ export class ShopScene extends Phaser.Scene {
     this.bal = hd(this, 0, Y0 + 31, '', 19).setOrigin(1, 0.5);
     closeBtn3(this, R - 23, Y0 + 32, () => this.close());
     this.balR = R - 60; this.balY = Y0 + 32;
-    const tabs: [ShopTab, string][] = [['gems', 'BZZ'], ['offers', 'OFFRES'], ['champs', 'CHAMPIONS'], ['style', 'STYLE'], ['boosters', 'BONUS']];
+    const tabs: [ShopTab, string][] = [['gems', 'BZZ'], ['offers', 'OFFRES'], ['style', 'STYLE'], ['boosters', 'BONUS']];
     const tw = [70, 92, 122, 82, 84], tx0 = L + 176;
     this.drawTabs = () => {
       this.tabsC?.destroy(); this.tabsC = this.add.container(0, 0);

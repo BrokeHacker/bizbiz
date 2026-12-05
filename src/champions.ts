@@ -124,3 +124,21 @@ export function buyFragOffer(o: FragOffer) {
   save.gems -= o.price; save.bought = { ...(save.bought || {}), [o.key]: 1 };
   addFrags(o.id, o.n); return true;
 }
+
+/* ---------- Nourrir : une fiole de Bzzlood pour le champion choisi, en Bzz ---------- */
+/** Bzz par goutte de Bzzlood. */
+const PER_DROP = 16;
+export interface Vial { n: number; price: number; deal: boolean; key: string }
+/** Fiole proposée : environ un quart de ce qu'il manque pour le prochain niveau ; la première du jour est à −50 %. */
+export function vial(id: string): Vial | null {
+  const nc = nextCost(id); if (!nc) return null;
+  const miss = nc.frags - frags(id); if (miss <= 0) return null;
+  const n = Math.min(miss, Math.max(3, Math.ceil(nc.frags / 4))), key = `feed${dayNum()}`, deal = !save.bought?.[key];
+  const price = Math.max(10, Math.round(n * PER_DROP * (deal ? 0.5 : 1) / 10) * 10);
+  return { n, price, deal, key };
+}
+export function feed(id: string): number {
+  const v = vial(id); if (!v || save.gems < v.price || !hasChamp(id)) return 0;
+  save.gems -= v.price; if (v.deal) save.bought = { ...(save.bought || {}), [v.key]: 1 };
+  addFrags(id, v.n); return v.n;
+}

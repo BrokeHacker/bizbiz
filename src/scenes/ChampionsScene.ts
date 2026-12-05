@@ -5,13 +5,13 @@ import { responsiveMenu, view } from '../view';
 import { save, persist } from '../save';
 import { sfx } from '../audio';
 import { text, fadeIn, keys, bz } from '../ui';
-import { OUT, PAL, type Pal, hd, bevel, gbtn, backBtn3, backdrop, fit, softTex } from '../ui3';
+import { OUT, PAL, type Pal, hd, bevel, gbtn, gbtnIco, backBtn3, backdrop, fit, softTex, card3, closeIn } from '../ui3';
 import { wallet, openShop, topRight } from './ShopScene';
 import { liveAntennae } from '../antenna';
 import { mosquitoHover } from '../hover';
 import { mosKey, equipped, equip, item, NEED, RARITY, type Rarity } from '../cosmetics';
 import {
-  CHAMPIONS, hasChamp, level, frags, nextCost, stat, statFrac, canUpgrade, upgrade, champName, ROLE,
+  CHAMPIONS, vial, feed, hasChamp, level, frags, nextCost, stat, statFrac, canUpgrade, upgrade, champName, ROLE,
   STAT_NAME, STAT_COL, ONLINE_CAP, type StatId,
 } from '../champions';
 
@@ -287,7 +287,7 @@ export class ChampionsScene extends Phaser.Scene {
       const tiles: [string, string, () => void][] = it.rarity === 'pass'
         ? [['Bzz Pass', 'saison en cours', () => this.scene.start('Pass')], ['Boutique', 'non vendu', () => openShop(this, 'style')], ['Coffres', 'non', () => openShop(this, 'style')]]
         : it.quest
-          ? [['Défi', `${Math.min(it.quest.cur(), it.quest.max)}/${it.quest.max}`, () => undefined], ['Boutique', 'non vendu', () => openShop(this, 'style')], ['Coffres', 'Bzzlood', () => openShop(this, 'champs')]]
+          ? [['Défi', `${Math.min(it.quest.cur(), it.quest.max)}/${it.quest.max}`, () => undefined], ['Boutique', 'non vendu', () => openShop(this, 'style')], ['Coffres', 'Bzzlood', () => this.bzzloodInfo()]]
           : [['Boutique', NEED[it.rarity] ? `${NEED[it.rarity]} ★ requises` : 'onglet Style', () => openShop(this, 'style')], ['Coffres', 'avec de la chance', () => openShop(this, 'style')], ['Roue', 'tente ta chance', () => this.scene.start('Wheel')]];
       const tw = (w - 16) / 3;
       tiles.forEach(([a, b, go], i) => {
@@ -308,12 +308,16 @@ export class ChampionsScene extends Phaser.Scene {
     }
 
     // Débloqué : AMÉLIORER, puis ÉQUIPER + BZZLOOD
-    const ay = by + 27;
-    if (nc) {
+    const ay = by + 27, vl = vial(id);
+    if (vl) {
+      // Pas assez de Bzzlood : on nourrit le champion, une fiole à la fois.
+      const b = gbtnIco(this, x + w / 2, ay, w - 10, 54, `NOURRIR +${vl.n} · ${bz(vl.price)}`, PAL.red, () => this.feedIt(id), 18);
+      this.tweens.add({ targets: b.c, scale: 1.03, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      if (vl.deal) { const dg = this.add.graphics(), dt = hd(this, 0, -1, '−50 %', 12), dc = this.add.container(x + w - 20, ay - 27, [dg, dt]); dg.fillStyle(OUT).fillRoundedRect(-32, -11, 64, 22, 9).fillStyle(0xffcc33).fillRoundedRect(-30, -9, 60, 18, 7); this.tweens.add({ targets: dc, angle: { from: -6, to: 6 }, duration: 500, yoyo: true, repeat: -1 }); }
+    } else if (nc) {
       const why = canUpgrade(id), ok = !why;
       const b = gbtn(this, x + w / 2, ay, w - 10, 54, `AMÉLIORER · ${bz(nc.bzz)}`, ok ? PAL.green : PAL.grey, () => {
         if (why === 'bzz') { openShop(this, 'gems', nc.bzz - save.gems); return; }
-        if (why === 'frags') { openShop(this, 'champs'); return; }
         if (upgrade(id)) { sfx.play('fanfare'); this.cameras.main.flash(250, 180, 150, 255); this.time.delayedCall(260, () => this.scene.restart({ id })); }
       }, 20);
       this.withBzz(b);
@@ -326,8 +330,50 @@ export class ChampionsScene extends Phaser.Scene {
       if (id !== 'classique') equip(it); else { save.equip = { ...(save.equip || {}), skin: 'classique' }; persist(); }
       sfx.play('fanfare'); this.scene.restart({ id });
     }, 17);
-    gbtn(this, x + w - 5 - hw / 2, ry, hw, 44, 'BZZLOOD', PAL.purple, () => openShop(this, 'champs'), 17);
+    gbtn(this, x + w - 5 - hw / 2, ry, hw, 44, 'ⓘ BZZLOOD', PAL.purple, () => this.bzzloodInfo(), 17);
     void ONLINE_CAP;
+  }
+
+  /** Nourrir : une fiole de Bzzlood tombe dans le bocal, puis la fiche se met à jour. */
+  private feedIt(id: string) {
+    const v = vial(id); if (!v) return;
+    if (save.gems < v.price) { openShop(this, 'gems', v.price - save.gems); return; }
+    const n = feed(id); if (!n || !this.root) return;
+    sfx.play('coin'); this.input.enabled = false;
+    for (let k = 0; k < Math.min(8, 3 + Math.floor(n / 4)); k++) {
+      const d = fit(this.add.image(362 + Phaser.Math.Between(-50, 50), 40, 'drop'), 26).setAlpha(0); this.root.add(d);
+      this.tweens.add({ targets: d, y: 200 + Phaser.Math.Between(-10, 20), alpha: { from: 1, to: 0.9 }, duration: 420, delay: k * 60, ease: 'Quad.in', onComplete: () => {
+        d.destroy(); if (k === 0) sfx.play('bite');
+      } });
+    }
+    const t = hd(this, 362, 70, `+${n} Bzzlood`, 26, '#ff5d73'); this.root.add(t);
+    this.tweens.add({ targets: t, y: 40, alpha: { from: 1, to: 0 }, duration: 900, delay: 300 });
+    this.time.delayedCall(820, () => { this.input.enabled = true; this.scene.restart({ id }); });
+  }
+
+  /** D'où vient le Bzzlood (remplace l'ancien onglet de la boutique). */
+  private bzzloodInfo() {
+    sfx.unlock(); sfx.play('click');
+    const v = view(this), objs: Phaser.GameObjects.GameObject[] = [];
+    const dim = this.add.rectangle(v.x0, v.y0, v.VW, v.VH, 0x0c0a1c, 0.7).setOrigin(0).setInteractive().setDepth(50); objs.push(dim);
+    const w = Math.min(480, v.VW - 40), h = 280, x0 = v.x0 + (v.VW - w) / 2, y0 = v.y0 + (v.VH - h) / 2;
+    const g = this.add.graphics().setDepth(50); card3(g, x0, y0, w, h, PAL.purple); objs.push(g);
+    const L = x0 + 26, close = () => objs.forEach(o => o.destroy());
+    objs.push(hd(this, x0 + w / 2, y0 + 34, "D'OÙ VIENT LE BZZLOOD ?", 20).setDepth(51));
+    const rows: [string, string][] = [
+      ['Coffres des missions', 'bois 60 % (3–6) · argent 27 % (10–18)\nmagique 10 % (25–40) · or 3 % (60–100)'],
+      ['Nourrir', 'une fiole par appui · la première du jour à −50 %'],
+      ['Bzz Pass', 'des fioles parmi les récompenses de saison'],
+    ];
+    let y = y0 + 70;
+    rows.forEach(([a, b]) => {
+      objs.push(fit(this.add.image(L + 10, y + 10, 'drop'), 22).setDepth(51));
+      objs.push(hd(this, L + 30, y, a, 17, '#ffe27a').setOrigin(0, 0).setDepth(51));
+      const tb = text(this, L + 30, y + 22, b, 14, '#e4def9', { align: 'left', lineSpacing: 2 }).setOrigin(0, 0).setDepth(51); objs.push(tb);
+      y += 32 + tb.height;
+    });
+    const cb = closeIn(this, x0, y0, w, close); (Array.isArray(cb) ? cb : [cb]).forEach((o: unknown) => { const go = (o as { c?: Phaser.GameObjects.Container }).c ?? o as Phaser.GameObjects.Container; go.setDepth?.(52); objs.push(go); });
+    dim.on('pointerup', close);
   }
 
   /** Ajoute l'icône Bzz à gauche du libellé d'un bouton. */
