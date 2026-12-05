@@ -4,8 +4,9 @@ import { save, persist } from './save';
  * Réglages du joueur : son (musique / effets séparés) et joystick (sensibilité, flottant ou fixe).
  * Accessibles depuis le bouton pause en jeu et la roue crantée de l'accueil.
  */
-export interface Opt { music: boolean; fx: boolean; sens: number; joy: 'float' | 'fixed' }
-const DEF: Opt = { music: true, fx: true, sens: 2, joy: 'float' };
+/** mode : « finger » = le moustique suit le doigt (comme la toute première version), « joy » = joystick. */
+export interface Opt { music: boolean; fx: boolean; sens: number; joy: 'float' | 'fixed'; mode: 'finger' | 'joy' }
+const DEF: Opt = { music: true, fx: true, sens: 2, joy: 'float', mode: 'finger' };
 
 export const opt = (): Opt => ({ ...DEF, ...(save.opt || {}) });
 export function setOpt(p: Partial<Opt>) {

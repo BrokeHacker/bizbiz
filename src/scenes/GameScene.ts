@@ -121,7 +121,7 @@ export class GameScene extends Phaser.Scene {
       // Souris (ordinateur) : le moustique suit déjà le curseur, donc n'importe quel clic pique.
       if (mouse) { if (!overHud(p)) aim(p); this.bite(); return; }
       this.steer = p.id;
-      if (view(this).wide) {
+      if (view(this).wide && opt().mode === 'joy') {
         // Flottant : la base se pose sous le pouce. Fixe : base toujours en bas à gauche.
         JOY.on = true; JOY.dx = JOY.dy = 0;
         if (opt().joy === 'fixed') { JOY.ox = 120; JOY.oy = view(this).VH - 120; joyMove(p); } else { JOY.ox = p.x; JOY.oy = p.y; }

@@ -3,6 +3,7 @@ import { mosKey, equipped, antennaColors } from '../cosmetics';
 import { AntennaSim } from '../antenna';
 import { drawChest, TIERS_INFO, TIER_ORDER, type Tier } from '../chestArt';
 import Phaser from 'phaser';
+import { opt } from '../settings';
 import { dzColor, dzName, dzCss } from '../data/diseases';
 import { W, H, C, T } from '../config';
 import { Painter } from '../pixel/painter';
@@ -878,7 +879,7 @@ export class Renderer {
       X.get(can ? 'CLIC pour piquer !' : 'Clic ou Espace pour piquer', VW - 16, this.v.VH - 24, can ? 18 : 15, can ? T.rose : T.dim, { ox: 1 });
       return;
     }
-    if (this.wide) {
+    if (this.wide && opt().mode === 'joy') {
       // Joystick : base discrète en bas à gauche au repos, sous le pouce quand il est posé.
       const J = JOY, bx = J.on ? J.ox : 120, by = J.on ? J.oy : this.v.VH - 120;
       P.circle(bx, by, J.R + 6, 0xffffff, J.on ? 0.14 : 0.07); P.ring(bx, by, J.R + 6, 3, 0xffffff, J.on ? 0.35 : 0.18);
