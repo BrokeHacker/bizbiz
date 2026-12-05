@@ -11,6 +11,7 @@ import { CAMPAIGN, levelOpen } from '../data/campaign';
 import { shareText, toast } from '../share';
 import { Room, current, NetError, type Mode } from '../net/room';
 import { account } from '../net/account';
+import { music } from '../music';
 import { BRAWL, TEAM_CSS, TEAM_NAME } from '../data/brawl';
 
 /**
@@ -32,7 +33,7 @@ export class OnlineScene extends Phaser.Scene {
     if (current && !current.closed && current.lobby.mode) this.mode = current.lobby.mode;
     centerCam(this); const rc = () => centerCam(this); this.scale.on('resize', rc);
     this.events.once('shutdown', () => this.scale.off('resize', rc));
-    fadeIn(this); starfield(this);
+    fadeIn(this); starfield(this); music.play(this.mode === 'brawl' ? 'brawl' : 'coop');
     this.busy = false; this.body = null; this.sig = '';
     const v = view(this);
     const back = text(this, v.x0 + 24, v.y0 + 34, '‹ Menu', 20, T.dim).setOrigin(0, 0.5).setInteractive({ useHandCursor: true });

@@ -48,7 +48,7 @@ export class EndScene extends Phaser.Scene {
     const nxt = L.ch ? nextLevel(L) : undefined;
     const won = d.result === 'win', hasNext = won && !!nxt && levelOpen(nxt, save.stars);
     responsiveMenu(this, d); fadeIn(this); starfield(this);
-    this.time.delayedCall(won ? 700 : 300, () => music.play());
+    this.time.delayedCall(won ? 700 : 300, () => music.play(d.net ? (L.brawl ? 'brawl' : 'coop') : 'campagne'));
     panel(this, 40, 70, W - 80, 820, C.panel);
 
     /* 1. Verdict */

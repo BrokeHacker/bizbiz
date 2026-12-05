@@ -16,7 +16,7 @@ export class ChaptersScene extends Phaser.Scene {
   constructor() { super('Chapters'); }
 
   create() {
-    responsiveMenu(this); fadeIn(this); starfield(this); music.play();
+    responsiveMenu(this); fadeIn(this); starfield(this); music.play('campagne');
     const total = starsTotal(save.stars);
     // Mode test caché : 5 tapes rapides sur le titre ouvrent (ou referment) tous les niveaux.
     const ttl = text(this, W / 2, 86, 'CAMPAGNE', 38, T.gold).setInteractive();
@@ -66,7 +66,7 @@ export class MapScene extends Phaser.Scene {
 
   create(data: { ch: number }) {
     const ch = CHAPTERS[(data.ch || 1) - 1], lv = chapterLevels(ch.id);
-    responsiveMenu(this, data); fadeIn(this); starfield(this); music.play();
+    responsiveMenu(this, data); fadeIn(this); starfield(this); music.play('campagne');
     panel(this, 24, 40, W - 48, 880, C.panel);
     text(this, W / 2, 76, `CHAPITRE ${ch.id}`, 15, T.dim);
     text(this, W / 2, 108, ch.name, 32, T.gold);

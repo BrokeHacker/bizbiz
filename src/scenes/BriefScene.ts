@@ -27,7 +27,7 @@ export class BriefScene extends Phaser.Scene {
   create(data: LvData) {
     const L = resolveLevel(data);
     const idx = LEVELS.indexOf(L);
-    responsiveMenu(this, data); fadeIn(this); starfield(this); music.play();
+    responsiveMenu(this, data); fadeIn(this); starfield(this); music.play('campagne');
     panel(this, 40, 50, W - 80, 850, C.panel);
 
     this.add.image(W / 2, 112, L.icon).setScale(2.2);
