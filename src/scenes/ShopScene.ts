@@ -9,6 +9,7 @@ import { save, persist } from '../save';
 import { sfx } from '../audio';
 import { Painter } from '../pixel/painter';
 import { bz, text, panel, button, bar, SECONDARY } from '../ui';
+import { tx, cap, glass, closeBtn, pill, tag, vgrad, clockIcon, GOLD_DARK } from '../ui2';
 import { fragOffers, offerBought, buyFragOffer, champName, nextCost, level, frags, isChampion, stat, statFrac, STAT_NAME, STAT_COL, type StatId } from '../champions';
 import { ODDS, ODDS_BOSS } from '../loot';
 import { TIER_ORDER, TIERS_INFO } from '../chestArt';
@@ -555,50 +556,134 @@ export class WheelScene extends Phaser.Scene {
   landscapeReady = true;
   constructor() { super('Wheel'); }
   create(d: { from: string }) {
-    centerCam(this); veil(this);
-    panel(this, -130, 200, 860, 560, C.panel, C.gold);
-    const RX = 500;
-    text(this, RX, 290, 'ROUE DU JOUR', 32, T.gold);
-    text(this, RX, 330, 'Un tour gratuit par jour', 16, T.dim);
-    const cx = 150, cy = 480, R = 190, n = WHEEL.length;
+    const v = centerCam(this); veil(this, 0.88);
+    const CX = (v.x0 + v.x1) / 2, CY = (v.y0 + v.y1) / 2;
+    const pw = Math.min(v.VW - 60, 900), ph = Math.min(v.VH - 40, 520), px = CX - pw / 2, py = CY - ph / 2;
+    const pg = this.add.graphics();
+    glass(pg, px, py, pw, ph, 28, 0x15132a, 0.98, C.gold, 0.55);
+    vgrad(pg, px + 2, py + 2, pw - 4, 120, 0x5b4bb7, 0.25, 0);
+    const close = () => { this.scene.stop(); this.scene.resume(d.from); this.scene.get(d.from).events.emit('shopClosed'); };
+    closeBtn(this, px + pw - 30, py + 30, close);
+
+    // ---- La roue
+    const R = Math.min(ph * 0.35, 180), cx = px + 40 + R + 14, cy = CY + 6, n = WHEEL.length, seg = Math.PI * 2 / n;
+    const rays = this.add.container(cx, cy), rg = this.add.graphics();
+    for (let i = 0; i < 18; i++) { const a = i * Math.PI * 2 / 18; rg.fillStyle(0xffd166, i % 2 ? 0.05 : 0.1).slice(0, 0, R + 70, a, a + Math.PI / 18).fillPath(); }
+    rays.add(rg);
+    this.tweens.add({ targets: rays, rotation: Math.PI * 2, duration: 40000, repeat: -1 });
+    const glow = this.add.graphics(); glow.fillStyle(0xffd166, 0.12).fillCircle(cx, cy, R + 34); glow.fillStyle(0x000000, 0.4).fillCircle(cx, cy + 10, R + 18);
     const wheel = this.add.container(cx, cy);
-    const g = this.add.graphics(); const p = new Painter(g); wheel.add(g);
-    p.circle(0, 0, R + 8, C.ink);
+    const g = this.add.graphics(); wheel.add(g);
     WHEEL.forEach((s, i) => {
-      p.shape(-R, -R, R, R, (x, y) => { if (x * x + y * y > R * R) return false; const a = (Math.atan2(y, x) + Math.PI * 2.5) % (Math.PI * 2); return Math.floor(a / (Math.PI * 2 / n)) === i; }, s.c);
-      const a = (i + 0.5) * (Math.PI * 2 / n) - Math.PI / 2, rx = Math.cos(a), ry = Math.sin(a);
-      const ic = this.add.image(rx * R * 0.68, ry * R * 0.68, s.id ? 'b_' + s.id : 'globule').setScale(s.id ? 0.9 : 1.3).setRotation(a + Math.PI / 2);
-      const t = text(this, rx * R * 0.4, ry * R * 0.4, s.gems ? bz(s.gems) : '', 18, T.white).setRotation(a + Math.PI / 2);
+      const a0 = i * seg - Math.PI / 2, a1 = a0 + seg;
+      g.fillStyle(s.c).slice(0, 0, R, a0, a1).fillPath();
+      g.fillStyle(0xffffff, 0.1).slice(0, 0, R, a0, a0 + seg / 2).fillPath();
+      g.fillStyle(0x000000, 0.18).slice(0, 0, R * 0.36, a0, a1).fillPath();
+    });
+    g.lineStyle(3, 0xffe7a3, 0.9);
+    WHEEL.forEach((_, i) => { const a = i * seg - Math.PI / 2; g.lineBetween(Math.cos(a) * 30, Math.sin(a) * 30, Math.cos(a) * R, Math.sin(a) * R); });
+    WHEEL.forEach((s, i) => {
+      const a = (i + 0.5) * seg - Math.PI / 2, rx = Math.cos(a), ry = Math.sin(a);
+      const ic = this.add.image(rx * R * 0.72, ry * R * 0.72, s.id ? 'b_' + s.id : 'globule').setScale(s.id ? 1 : 1.35).setRotation(a + Math.PI / 2);
+      const t = text(this, rx * R * 0.48, ry * R * 0.48, s.gems ? bz(s.gems) : '', s.gems && s.gems >= 1000 ? 17 : 20, T.white, { fontFamily: NUM, stroke: '#1a1530', strokeThickness: 5 }).setRotation(a + Math.PI / 2);
       wheel.add([ic, t]);
     });
-    p.circle(0, 0, 30, C.ink); p.circle(0, 0, 26, C.gold);
-    const ptr = this.add.graphics(); new Painter(ptr).shape(cx - 22, cy - R - 30, cx + 22, cy - R + 14, (x, y) => Math.abs(x - cx) < (cy - R + 14 - y) * 0.5, C.white);
-    const close = () => { this.scene.stop(); this.scene.resume(d.from); this.scene.get(d.from).events.emit('shopClosed'); };
-    const msg = text(this, RX, 460, '', 22, T.green, { wordWrap: { width: 320 } });
+    // Jante dorée + ampoules
+    const rim = this.add.graphics();
+    rim.lineStyle(24, 0x1a1530).strokeCircle(cx, cy, R + 10);
+    rim.lineStyle(20, GOLD_DARK).strokeCircle(cx, cy, R + 9);
+    rim.lineStyle(5, 0xffe7a3, 0.9).strokeCircle(cx, cy, R + 4);
+    rim.lineStyle(2, 0x1a1530, 0.8).strokeCircle(cx, cy, R);
+    const bulbs = Array.from({ length: 20 }, (_, i) => {
+      const a = i * Math.PI / 10;
+      return this.add.circle(cx + Math.cos(a) * (R + 9), cy + Math.sin(a) * (R + 9), 5.5, 0xfff6c8).setStrokeStyle(1.5, 0x5a3d0c);
+    });
+    let blink = 0, fast = false;
+    const lights = () => { blink++; bulbs.forEach((b, i) => { const on = fast ? blink % 2 === 0 : (i + blink) % 2 === 0; b.setFillStyle(on ? 0xfff6c8 : 0x8a6420); b.setScale(on ? 1.15 : 0.9); }); };
+    lights(); this.time.addEvent({ delay: 380, loop: true, callback: () => { if (!fast) lights(); } });
+    // Moyeu
+    const hub = this.add.graphics();
+    hub.fillStyle(0x000000, 0.35).fillCircle(cx, cy + 4, 36); hub.fillStyle(0x1a1530).fillCircle(cx, cy, 36);
+    hub.fillStyle(GOLD_DARK).fillCircle(cx, cy, 32); hub.fillStyle(C.gold).fillCircle(cx, cy - 2, 29); hub.fillStyle(0xfff1b8, 0.5).fillEllipse(cx - 8, cy - 14, 22, 10);
+    const mos = this.add.image(cx, cy - 1, 'mosq_a0').setScale(1);
+    this.tweens.add({ targets: mos, y: cy - 4, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    // Pointeur
+    const ptr = this.add.container(cx, cy - R - 16), pt = this.add.graphics();
+    pt.fillStyle(0x000000, 0.35).fillTriangle(-17, -14, 17, -14, 0, 30);
+    pt.fillStyle(0x1a1530).fillTriangle(-17, -18, 17, -18, 0, 26);
+    pt.fillStyle(C.gold).fillTriangle(-13, -15, 13, -15, 0, 20);
+    pt.fillStyle(0x1a1530).fillCircle(0, -14, 11); pt.fillStyle(0xd0142f).fillCircle(0, -14, 8); pt.fillStyle(0xffffff, 0.6).fillCircle(-3, -17, 3);
+    ptr.add(pt);
+
+    // ---- Colonne droite
+    const rx0 = cx + R + 50, rw = px + pw - 36 - rx0, RX = rx0 + rw / 2;
+    text(this, RX, py + 74, 'ROUE DU JOUR', 32, T.gold, { fontFamily: FONT });
+    tx(this, RX, py + 108, 'Un tour gratuit chaque jour', 15, '#d4cdf5', { align: 'center' }).setOrigin(0.5);
+    const info = this.add.container(0, 0);
+    const jack = tag(this, info, 0, 0, 'Gros lot : 5 000 Bzz', { icon: 'globule', bg: C.gold, ba: 0.16, color: T.gold, h: 30, size: 13 });
+    info.setPosition(RX - jack / 2, py + 130);
+    const card = this.add.container(RX, CY + 30).setVisible(false);
     if (!wheelReady()) {
       const left = (today() + 1) * 86400000 + new Date().getTimezoneOffset() * 60000 - Date.now();
-      msg.setText(`Prochain tour dans ${Math.floor(left / 3600000)} h ${Math.floor(left / 60000) % 60} min`).setColor(T.dim).setFontSize(17);
-      button(this, RX, 620, 'Fermer', close, { w: 200, h: 50, size: 18, ...SECONDARY });
+      const cg = this.add.graphics(); glass(cg, RX - rw / 2, CY - 40, rw, 96, 18, 0x0b0d1a, 0.6);
+      clockIcon(cg, RX, CY - 12, 12, 0xb9b2e0);
+      tx(this, RX, CY + 22, `Prochain tour dans ${Math.floor(left / 3600000)} h ${Math.floor(left / 60000) % 60} min`, 15, T.white, { align: 'center' }).setOrigin(0.5);
+      pill(this, 52, 18, close, { fill: 0x3a3466, shade: 0x26214a, color: '#f4f1ff' }).set('Fermer', 200, true, false).c.setPosition(RX, py + ph - 60);
       return;
     }
+    // Lots possibles
+    const lots = this.add.container(0, 0), cols = 4, gap = 8, tw = Math.min(78, (rw - gap * (cols - 1)) / cols), th = tw * 0.92;
+    const gx0 = RX - (cols * tw + (cols - 1) * gap) / 2, gy0 = py + 196;
+    lots.add(cap(this, RX, gy0 - 13, 'Lots possibles', '#9d95cf').setOrigin(0.5));
+    WHEEL.forEach((s, i) => {
+      const x = gx0 + (i % cols) * (tw + gap), y = gy0 + Math.floor(i / cols) * (th + gap), lg = this.add.graphics();
+      lg.fillStyle(s.c, 0.22).fillRoundedRect(x, y, tw, th, 12).lineStyle(1.5, s.c, 0.6).strokeRoundedRect(x + 0.75, y + 0.75, tw - 1.5, th - 1.5, 12);
+      const im = this.add.image(x + tw / 2, y + th * 0.38, s.id ? 'b_' + s.id : 'globule').setScale(s.id ? 0.8 : 1);
+      const lb = tx(this, x + tw / 2, y + th * 0.78, s.gems ? bz(s.gems) : `×${s.n ?? 1}`, 13, T.white, { align: 'center' }).setOrigin(0.5);
+      lots.add([lg, im, lb]);
+    });
     let spun = false;
-    const spin = button(this, RX, 600, 'TOURNER !', () => {
-      if (spun) return; spun = true; spin.setVisible(false);
-      const k = pickWheel(), seg = Math.PI * 2 / n;
+    const spin = pill(this, 64, 24, () => {
+      if (spun) return; spun = true; spin.c.setVisible(false);
+      const k = pickWheel();
       const end = -(k + 0.5) * seg + Math.PI * 2 * 6;
       save.wheel = today(); persist();
       let last = 0;
-      this.tweens.add({ targets: wheel, rotation: end, duration: 4200, ease: 'Cubic.out',
-        onUpdate: () => { const s = Math.floor(wheel.rotation / seg); if (s !== last) { last = s; sfx.play('click'); } },
+      this.tweens.add({ targets: wheel, rotation: end, duration: 4600, ease: 'Cubic.out',
+        onUpdate: () => {
+          const s = Math.floor((wheel.rotation + seg / 2) / seg);
+          if (s !== last) { last = s; sfx.play('click'); this.tweens.killTweensOf(ptr); ptr.rotation = -0.35; this.tweens.add({ targets: ptr, rotation: 0, duration: 140, ease: 'Back.out' }); }
+        },
         onComplete: () => {
-          const r = WHEEL[k]; sfx.play('coin');
-          if (r.gems) { save.gems += r.gems; persist(); msg.setText(`+${bz(r.gems)} Bzz !`); }
-          else { give(r.id!, r.n); msg.setText(`+${r.n} ${BOOSTERS.find(b => b.id === r.id)!.name} !`); }
-          this.tweens.add({ targets: msg, scale: 1.15, duration: 300, yoyo: true, repeat: 2 });
-          button(this, RX, 610, 'Super !', close, { w: 220, h: 54, size: 20 });
+          const r = WHEEL[k]; sfx.play('coin'); fast = true;
+          this.time.addEvent({ delay: 120, repeat: 16, callback: lights });
+          let label: string, icon: string;
+          if (r.gems) { save.gems += r.gems; persist(); label = `+${bz(r.gems)} Bzz`; icon = 'globule'; }
+          else { give(r.id!, r.n); label = `+${r.n} ${BOOSTERS.find(b => b.id === r.id)!.name}`; icon = 'b_' + r.id; }
+          info.setVisible(false); lots.setVisible(false);
+          const cg = this.add.graphics(); glass(cg, -rw / 2, -110, rw, 180, 20, 0x0b0d1a, 0.7, C.gold, 0.5);
+          cg.fillStyle(C.gold, 0.15).fillCircle(0, -50, 46);
+          const im = this.add.image(0, -50, icon).setScale(0);
+          const t = tx(this, 0, 24, label, 24, T.green, { align: 'center' }).setOrigin(0.5);
+          card.add([cg, im, cap(this, 0, -96, 'Tu gagnes', '#ffd166').setOrigin(0.5), t]).setVisible(true).setScale(0.6).setAlpha(0);
+          this.tweens.add({ targets: card, scale: 1, alpha: 1, duration: 360, ease: 'Back.out' });
+          this.tweens.add({ targets: im, scale: r.gems ? 2.4 : 2, duration: 500, delay: 150, ease: 'Back.out' });
+          this.confetti(RX, CY - 20);
+          pill(this, 56, 20, close, { glow: true }).set('Super !', 220, true, false).c.setPosition(RX, py + ph - 60);
         } });
-    }, { w: 280, h: 62, size: 26 });
-    this.tweens.add({ targets: spin, scale: 1.06, duration: 500, yoyo: true, repeat: -1 });
-    button(this, 700, 232, '×', close, { w: 44, h: 40, size: 22, ...SECONDARY });
+    }, { glow: true });
+    spin.set('TOURNER', Math.min(260, rw), true, false).c.setPosition(RX, py + ph - 64);
+    this.tweens.add({ targets: spin.c, scale: 1.05, duration: 550, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+  }
+
+  /** Pluie de confettis. */
+  private confetti(x: number, y: number) {
+    const cols = [0xffd166, 0xff5d73, 0x7dffa8, 0x9be7ff, 0xb36bff, 0xffffff];
+    for (let i = 0; i < 46; i++) {
+      const r = this.add.rectangle(x, y, 6 + Math.random() * 5, 9 + Math.random() * 6, cols[i % cols.length]).setDepth(40);
+      const a = Math.random() * Math.PI * 2, d = 90 + Math.random() * 170;
+      this.tweens.add({ targets: r, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d * 0.6 + 140 + Math.random() * 120, angle: Math.random() * 720 - 360,
+        alpha: 0, duration: 1200 + Math.random() * 700, ease: 'Cubic.out', onComplete: () => r.destroy() });
+    }
   }
 }
