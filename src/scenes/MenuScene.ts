@@ -34,15 +34,12 @@ export class MenuScene extends Phaser.Scene {
     logo(this, W / 2, 208);
     text(this, W / 2, 266, 'Tu es un moustique. Ils veulent dormir.', 19, T.dim);
 
-    const Y0 = 304, DY = 112;
+    // Trois façons de jouer : seul, à deux, ou en équipes.
+    const Y0 = 330, DY = 140;
     const total = starsTotal(save.stars);
-    this.card(Y0, { ...INFINITE, icon: 'star' }, { id: '__campaign' }, 'Campagne', '50 missions · 5 chapitres · 15 lieux', true, -1, '', ['Étoiles', `${total}/150`]);
-    this.card(Y0 + DY, INFINITE, { id: 'inf' }, INFINITE.name, INFINITE.pitch, true, -1, 'gold', save.best ? ['Record', save.best.toLocaleString('fr-FR')] : null);
-    const epi = makeEpidemic({ seed: 1 });
-    this.card(Y0 + 2 * DY, epi, { id: 'epi' }, 'Épidémie', '8 dormeurs. Contamine tout l\'immeuble.', true, save.stars.epi || 0, 'green');
-    const n = dailyNum(), played = save.daily.n === n;
-    this.card(Y0 + 3 * DY, { ...epi, icon: 'germ' }, { id: 'daily' }, `Souche du jour #${n}`, played ? 'Même partie pour tout le monde. Bats tes potes.' : 'Nouvelle souche ! Même partie pour tous.', true, -1, 'pink',
-      played ? ['Ton score', save.daily.best.toLocaleString('fr-FR')] : ['', 'NOUVEAU'], !played);
+    this.card(Y0, { ...INFINITE, icon: 'star' }, { id: '__campaign' }, 'Campagne solo', '50 missions · 5 chapitres · 15 lieux', true, -1, '', ['Étoiles', `${total}/150`]);
+    this.card(Y0 + DY, { ...INFINITE, icon: 'drop' }, { id: '__coop' }, 'Campagne co-op', 'À deux en ligne, mêmes missions.', true, -1, 'green');
+    this.card(Y0 + 2 * DY, { ...INFINITE, icon: 'crown' }, { id: '__brawl' }, 'Bzzrawl!', 'En ligne · Bleus contre Roses.', true, -1, 'pink', ['', 'NOUVEAU'], true);
 
     // Boutique et roue du jour
     button(this, W / 2 - 128, 760, 'Boutique', () => openShop(this, 'gems'), { w: 230, h: 54, size: 19, ...SECONDARY, icon: 'globule', iconScale: 0.9 });
@@ -55,7 +52,6 @@ export class MenuScene extends Phaser.Scene {
     const pb = button(this, W / 2 + 128, 830, toClaim ? 'Bzz Pass !' : 'Bzz Pass', () => { this.scene.launch('Pass', { from: 'Menu' }); this.scene.pause(); }, { w: 230, h: 54, size: 19, fill: 0xffd166, shadow: 0xb08a2a });
     if (toClaim) this.tweens.add({ targets: pb, scale: 1.06, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     this.events.on('shopClosed', () => this.scene.restart());
-    button(this, W / 2, 900, 'Jouer en ligne', () => this.scene.start('Online'), { w: 486, h: 54, size: 20, fill: 0x9be7ff, shadow: 0x4f8fb0 });
 
     // Maladex (en haut à gauche)
     const mv0 = view(this), found = DEX.filter(dz => save.dex[dz.id]).length;
@@ -161,6 +157,6 @@ export class MenuScene extends Phaser.Scene {
     if (!ok) return;
     const zone = this.add.zone(x, y, w, h).setOrigin(0).setInteractive({ useHandCursor: true });
     zone.on('pointerover', () => draw(true)); zone.on('pointerout', () => draw(false));
-    zone.on('pointerup', () => { sfx.unlock(); sfx.play('click'); if (data.id === '__campaign') this.scene.start('Chapters'); else this.scene.start('Brief', prepare(data)); });
+    zone.on('pointerup', () => { sfx.unlock(); sfx.play('click'); if (data.id === '__campaign') this.scene.start('Chapters'); else if (data.id === '__coop') this.scene.start('Online', { mode: 'coop' }); else if (data.id === '__brawl') this.scene.start('Online', { mode: 'brawl' }); else this.scene.start('Brief', prepare(data)); });
   }
 }

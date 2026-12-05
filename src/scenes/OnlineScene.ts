@@ -22,9 +22,13 @@ export class OnlineScene extends Phaser.Scene {
   private body: Phaser.GameObjects.Container | null = null;
   private sig = '';
   private lvIdx = 0;
+  /** Mode choisi depuis le menu (co-op ou Bzzrawl!). */
+  private mode: Mode = 'coop';
   constructor() { super('Online'); }
 
-  create() {
+  create(data?: { mode?: Mode }) {
+    if (data?.mode) this.mode = data.mode;
+    if (current && !current.closed && current.lobby.mode) this.mode = current.lobby.mode;
     centerCam(this); const rc = () => centerCam(this); this.scale.on('resize', rc);
     this.events.once('shutdown', () => this.scale.off('resize', rc));
     fadeIn(this); starfield(this);
@@ -32,7 +36,7 @@ export class OnlineScene extends Phaser.Scene {
     const v = view(this);
     const back = text(this, v.x0 + 24, v.y0 + 34, '‹ Menu', 20, T.dim).setOrigin(0, 0.5).setInteractive({ useHandCursor: true });
     back.on('pointerup', () => { sfx.play('click'); current?.leave(); this.scene.start('Menu'); });
-    text(this, W / 2, v.y0 + 34, 'EN LIGNE', 26, T.gold);
+    text(this, W / 2, v.y0 + 34, this.mode === 'brawl' ? 'BZZRAWL!' : 'CAMPAGNE CO-OP', 26, T.gold);
     if (account.demo) text(this, v.x1 - 16, v.y0 + 34, 'MODE DÉMO', 12, T.pink).setOrigin(1, 0.5);
     if (current && !current.closed) this.salon(current); else this.home();
   }
@@ -46,8 +50,8 @@ export class OnlineScene extends Phaser.Scene {
       if (ok) button(this, W / 2, y + 116, label, cb, { w: 300, h: 50, size: 19 });
       else text(this, W / 2, y + 116, label, 18, T.pink);
     };
-    card(110, 'Campagne co-op', 'À deux sur les missions de la campagne. Vos piqûres comptent ensemble.', 0x1a2a3a, 0x9be7ff, true, 'Créer une salle', () => this.create_('coop'));
-    card(290, 'Bzzrawl!', 'De 2 à 4 joueurs, Bleus contre Roses. Volez-vous le sang, tenez le lit du Roi.', 0x2a1220, 0xff5d73, true, 'Créer une salle', () => this.create_('brawl'));
+    if (this.mode === 'brawl') card(200, 'Bzzrawl!', 'De 2 à 4 joueurs, Bleus contre Roses. Volez-vous le sang, tenez le lit du Roi.', 0x2a1220, 0xff5d73, true, 'Créer une salle', () => this.create_('brawl'));
+    else card(200, 'Campagne co-op', 'À deux sur les missions de la campagne. Vos piqûres comptent ensemble.', 0x1a2a3a, 0x9be7ff, true, 'Créer une salle', () => this.create_('coop'));
 
     text(this, W / 2, 498, 'Rejoindre une salle', 22, T.gold);
     text(this, W / 2, 530, 'Demande le code à 4 lettres à ton pote.', 15, T.dim);
