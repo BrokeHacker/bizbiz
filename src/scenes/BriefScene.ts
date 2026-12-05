@@ -17,7 +17,8 @@ import { drawChest, TIERS_INFO } from '../chestArt';
 import { chestTier } from '../loot';
 import { equipped } from '../cosmetics';
 import { CHAPTERS } from '../data/campaign';
-import { tx, cap, glass, backBtn, pill, thumb, loadThumbs, cover, vgrad, INK } from '../ui2';
+import { tx, thumb, loadThumbs, cover, vgrad, INK } from '../ui2';
+import { hd, bevel, board, well, gbtn, ribbon, backBtn3, badge, fit, PAL, OUT } from '../ui3';
 
 /**
  * Briefing d'une nuit : de haut en bas, ce qu'il faut savoir dans l'ordre où on en a besoin.
@@ -46,120 +47,119 @@ export class BriefScene extends Phaser.Scene {
       if (L.ch) vgrad(ov, v.x0, v.y0, v.VW, 140, CHAPTERS[L.ch - 1].color, 0.35, 0);
     }
     const back = () => L.ch ? this.scene.start('Map', { ch: L.ch }) : this.scene.start('Menu');
-    backBtn(this, VL + 21, Y0 + 32, back);
-    cap(this, VL + 54, Y0 + 32, L.ch ? `Chapitre ${L.ch}  ·  Niveau ${L.num}` : idx >= 0 ? `Nuit ${idx + 1}` : L.daily ? 'Défi quotidien · même partie pour tous' : L.epidemic ? 'Mode épidémie' : 'Mode infini', '#e4def9').setOrigin(0, 0.5);
+    backBtn3(this, VL + 25, Y0 + 32, back);
+    hd(this, VL + 62, Y0 + 30, L.ch ? `Chapitre ${L.ch} · Niveau ${L.num}` : idx >= 0 ? `Nuit ${idx + 1}` : L.daily ? 'Défi du jour' : L.epidemic ? 'Épidémie' : 'Mode infini', 22).setOrigin(0, 0.5);
     if (camp) { wallet(this, VR - 80, Y0 + 32); hearts(this, VR - 250, Y0 + 32); }
 
-    const top = Y0 + 64, H = VB - 16 - top, lw = Math.round((VR - VL - 16) * 0.58), rw = VR - VL - 16 - lw, rx0 = VL + lw + 16;
-    glass(this.add.graphics(), VL, top, lw, H, 22, 0x15132a, 0.9);
-    glass(this.add.graphics(), rx0, top, rw, H, 22, 0x15132a, 0.9);
+    // ---- Fenêtre centrale (façon « départ de niveau » de jeu mobile)
+    const boss = /^BOSS/.test(L.name), PW = Math.min(VR - VL, 900), px = (VL + VR) / 2 - PW / 2, top = Y0 + 92, PH = VB - 14 - top;
+    board(this.add.graphics(), px, top, PW, PH);
+    const title = L.name.replace(/^BOSS( FINAL)? · /, '');
+    ribbon(this, (VL + VR) / 2, top + 2, Math.min(520, PW - 150), 54, boss ? PAL.red : PAL.yellow, title, 30);
+    if (boss) { const bt = hd(this, (VL + VR) / 2, top - 36, /FINAL/.test(L.name) ? 'BOSS FINAL' : 'BOSS', 16, '#ffd0d6'); bt.setDepth(1); }
+    const ix = px + 22, iw = PW - 44;
+    let y = top + 42;
 
-    // ---- Colonne gauche : ce qu'il faut savoir
-    const px = VL + 26, ww = lw - 52;
-    const icol = L.ch ? CHAPTERS[L.ch - 1].color : C.border;
-    const hasTh = !!L.ch && this.textures.exists(thumb(L.id)), BH = hasTh ? 132 : 70;
-    if (hasTh) {
-      const im = cover(this.add.image(VL + lw / 2, top + BH / 2, thumb(L.id)), lw - 4, BH);
-      const mk = this.make.graphics({}, false); mk.fillStyle(0xffffff).fillRoundedRect(VL + 2, top + 2, lw - 4, BH, { tl: 20, tr: 20, bl: 0, br: 0 });
-      im.setMask(mk.createGeometryMask()).setTint(0xd8d4e8);
-      const sc = this.add.graphics();
-      vgrad(sc, VL + 2, top + 2, lw - 4, BH * 0.5, icol, 0.35, 0);
-      vgrad(sc, VL + 2, top + BH * 0.3, lw - 4, BH * 0.7 + 2, 0x15132a, 0, 1);
-      sc.lineStyle(1, 0xffffff, 0.08).lineBetween(VL + 20, top + BH + 1, VL + lw - 20, top + BH + 1);
-    }
-    const iy = top + BH - (hasTh ? 30 : 24);
-    const ib = this.add.graphics();
-    ib.fillStyle(0x000000, 0.35).fillRoundedRect(px, iy - 22, 50, 50, 14);
-    ib.fillStyle(icol).fillRoundedRect(px, iy - 24, 48, 48, 14).lineStyle(1.5, 0xffffff, 0.35).strokeRoundedRect(px + 0.75, iy - 23.25, 46.5, 46.5, 13);
-    const ic = this.add.image(px + 24, iy, L.icon); ic.setScale(30 / Math.max(ic.width, ic.height));
-    const nm = tx(this, px + 64, iy, L.name.replace(/^BOSS( FINAL)? · /, ''), 30, T.white, { wordWrap: { width: ww - 64 }, shadow: { offsetY: 2, color: '#000', blur: 6, fill: true } }).setOrigin(0, 0.5);
-    if (/^BOSS/.test(L.name)) { cap(this, px + 64, iy - nm.height / 2 - 4, /FINAL/.test(L.name) ? 'Boss final' : 'Boss', '#ff8a9a').setOrigin(0, 1); }
-    let y = top + BH + 18;
-    if (L.germ) {
-      const g = dzFromId(L.germ)!;
-      const from = data.chain?.length ? `Reçue de ${data.chain[data.chain.length - 1]} · génération ${data.gen}` : 'Ta souche de départ';
-      const gb = this.add.graphics();
-      const t1 = tx(this, px + 44, y + 12, dzName(g), 16, dzCss(g)).setOrigin(0, 0);
-      const t0 = tx(this, px + 44 + t1.width + 10, y + 15, from, 11, '#9d95cf').setOrigin(0, 0);
-      const ds = tx(this, px + 14, y + 38, dzDesc(g), 13, '#e4def9', { fontStyle: '800', wordWrap: { width: ww - 28 } }).setOrigin(0, 0);
-      const bh = ds.height + 50;
-      gb.fillStyle(0xd0142f, 0.14).fillRoundedRect(px, y, ww, bh, 12); gb.lineStyle(1.5, 0xd0142f, 0.4).strokeRoundedRect(px, y, ww, bh, 12);
-      this.add.image(px + 24, y + 22, 'germ').setScale(0.8);
-      void t0;
-      y += bh + 12;
-    }
-    const rule = tx(this, px, y, L.rule, 15, '#e4def9', { fontStyle: '800', wordWrap: { width: ww }, lineSpacing: 3 }).setOrigin(0, 0);
-    y += rule.height + 14;
-    // Objectif mis en avant
-    const ob = this.add.graphics();
-    cap(this, px + 16, y + 12, 'Objectif', T.gold, 11).setOrigin(0, 0);
-    const obj = tx(this, px + 16, y + 27, L.objText(new World(L)).replace(/\s*\(\d+\/\d+\)/, ''), 19, T.white, { wordWrap: { width: ww - 32 } }).setOrigin(0, 0);
-    const bh = obj.height + 40;
-    ob.fillStyle(C.gold, 0.13).fillRoundedRect(px, y, ww, bh, 12);
-    ob.fillStyle(C.gold).fillRoundedRect(px, y, 5, bh, { tl: 12, bl: 12, tr: 0, br: 0 });
-    y += bh + 18;
-    // Objets lancés : tuiles
-    if (L.throws.length && !L.epidemic && y < VB - 120) {
-      cap(this, px, y, `Ils peuvent te lancer · ${L.ammo} chacun`, '#9d95cf').setOrigin(0, 0); y += 22;
-      const ts = 64, n = L.throws.length, step = Math.min(ts + 34, ww / n);
-      L.throws.forEach((t, i) => {
-        const x = px + i * step, g = this.add.graphics();
-        g.fillStyle(0xffffff, 0.06).fillRoundedRect(x, y, ts, ts, 14).lineStyle(1.5, 0xffffff, 0.1).strokeRoundedRect(x + 0.75, y + 0.75, ts - 1.5, ts - 1.5, 14);
-        const tex = this.textures.get(t).getSourceImage() as HTMLCanvasElement;
-        this.add.image(x + ts / 2, y + ts / 2, t).setScale(38 / Math.max(tex.width, tex.height));
-        tx(this, x + ts / 2, y + ts + 12, THROW[t].name, 12, '#d4cdf5', { align: 'center' }).setOrigin(0.5);
-      });
-    }
-
-    // ---- Colonne droite : coffre, étoiles, bonus, JOUER
-    const rx = rx0 + rw / 2, rp = rx0 + 22, riw = rw - 44;
-    let ry = top + 22;
-    if (L.ch) {
-      const got = !!save.chests?.[L.id], tier = chestTier(L), g = this.add.graphics();
-      g.fillStyle(INK, 0.5).fillRoundedRect(rp, ry, riw, 76, 16).lineStyle(1.5, TIERS_INFO[tier].glow, got ? 0.15 : 0.55).strokeRoundedRect(rp + 0.75, ry + 0.75, riw - 1.5, 74.5, 16);
-      g.fillStyle(TIERS_INFO[tier].glow, got ? 0.05 : 0.18).fillCircle(rp + 42, ry + 38, 30);
-      drawChest(g, rp + 42, ry + 37, 0.85, equipped('chest'), tier, got ? 1 : 0, 0, got ? 0.5 : 1);
-      cap(this, rp + 86, ry + 26, 'Coffre du niveau', '#9d95cf', 11).setOrigin(0, 0.5);
-      tx(this, rp + 86, ry + 49, got ? 'Déjà récupéré' : `${TIERS_INFO[tier].name} · ${TIERS_INFO[tier].rar}`, 16, got ? '#9d95cf' : TIERS_INFO[tier].css).setOrigin(0, 0.5);
-      ry += 94;
-    }
+    // Ligne 1 : les 3 étoiles (ou le record)
     if (L.stars) {
-      cap(this, rp, ry, 'Étoiles', '#9d95cf').setOrigin(0, 0); ry += 22;
-      L.stars.forEach((s, i) => {
+      const n = L.stars.length, gap = 12, cw = (iw - gap * (n - 1)) / n, ch = 74;
+      L.stars.forEach((st, i) => {
         const bits = !L.daily && save.sbits[L.id], got = bits ? !!(bits & (1 << i)) : (L.daily ? (save.daily.n === L.daily ? save.daily.stars : 0) : save.stars[L.id] || 0) > i;
-        const g = this.add.graphics(); g.fillStyle(0xffffff, got ? 0.08 : 0.04).fillRoundedRect(rp, ry, riw, 38, 12);
-        this.add.image(rp + 22, ry + 19, got ? 'star' : 'star_off').setScale(0.55).setAlpha(got ? 1 : 0.5);
-        const t = tx(this, rp + 44, ry + 19, s, 15, got ? T.white : '#d4cdf5', { fontStyle: '800' }).setOrigin(0, 0.5);
-        if (t.width > riw - 56) t.setScale((riw - 56) / t.width, 1);
-        ry += 44;
+        const x = ix + i * (cw + gap), g = this.add.graphics();
+        well(g, x, y, cw, ch, 16, got ? 0x3b2f8a : 0x241d66);
+        if (got) g.fillStyle(0xffd166, 0.18).fillCircle(x + 38, y + ch / 2, 30);
+        const si = fit(this.add.image(x + 38, y + ch / 2, 'star'), 48);
+        if (!got) si.setTint(0x4b4390);
+        const t = hd(this, x + 70, y + ch / 2, st, 18, got ? '#ffe27a' : '#ffffff', { wordWrap: { width: cw - 82 }, align: 'left' }).setOrigin(0, 0.5);
+        if (t.height > ch - 10) t.setScale((ch - 10) / t.height);
       });
-      ry += 8;
+      y += ch + 14;
     } else if (save.best) {
-      tx(this, rx, ry + 10, 'Record : ' + save.best.toLocaleString('fr-FR'), 18, T.gold, { align: 'center' }).setOrigin(0.5); ry += 40;
+      const g = this.add.graphics(); well(g, ix, y, iw, 54, 16);
+      hd(this, ix + iw / 2, y + 27, 'Record : ' + save.best.toLocaleString('fr-FR'), 24, '#ffe27a');
+      y += 68;
     }
 
-    // Bonus de départ (campagne) : chaque bonus coché sera consommé au lancement.
+    // Ligne 2 : objectif (gauche) | coffre + projectiles (droite)
+    const lw = Math.round(iw * 0.6), rx = ix + lw + 14, rw = iw - lw - 14, btnH = 66, rowH = top + PH - 22 - btnH - 16 - y;
+    const lH = top + PH - 18 - y, lg = this.add.graphics(); well(lg, ix, y, lw, lH, 18);
+    // Pastille d'icône du niveau
+    const ic0 = this.add.graphics(); bevel(ic0, ix + 16, y + 16, 60, 56, 16, boss ? PAL.red : PAL.purple, 5);
+    fit(this.add.image(ix + 46, y + 44, L.icon), 38);
+    hd(this, ix + 90, y + 24, 'OBJECTIF', 15, '#ffd166').setOrigin(0, 0.5);
+    const obj = hd(this, ix + 90, y + 52, L.objText(new World(L)).replace(/\s*\(\d+\/\d+\)/, ''), 28, '#ffffff', { wordWrap: { width: lw - 106 }, align: 'left' }).setOrigin(0, 0.5);
+    if (obj.width > lw - 106) obj.setScale((lw - 106) / obj.width);
+    let ly = y + 92;
+    if (L.germ) {
+      const gm = dzFromId(L.germ)!, gg = this.add.graphics();
+      gg.fillStyle(0xd0142f, 0.22).fillRoundedRect(ix + 14, ly, lw - 28, 34, 12);
+      this.add.image(ix + 32, ly + 17, 'germ').setScale(0.75);
+      const t1 = hd(this, ix + 50, ly + 17, dzName(gm), 16, dzCss(gm)).setOrigin(0, 0.5);
+      tx(this, ix + 58 + t1.width, ly + 17, data.chain?.length ? `de ${data.chain[data.chain.length - 1]} · gén. ${data.gen}` : dzDesc(gm), 12, '#e4def9').setOrigin(0, 0.5).setCrop(0, 0, lw - 90 - t1.width, 40);
+      ly += 44;
+    }
+    const pre = camp ? PRE.filter(b => isUnlocked(b.id)) : [];
+    const lBot = y + lH - (pre.length ? 78 : 14);
+    const rule = tx(this, ix + 18, ly, L.rule, 16, '#e2ddff', { fontStyle: '800', wordWrap: { width: lw - 36 }, lineSpacing: 3 }).setOrigin(0, 0);
+    if (rule.height > lBot - ly) rule.setScale(Math.max(0.72, (lBot - ly) / rule.height));
+    // Aperçu du niveau dans l'espace restant
+    const ty0 = ly + rule.height * rule.scaleY + 14, th = lBot - ty0;
+    if (camp && th >= 70 && this.textures.exists(thumb(L.id))) {
+      const tw2 = lw - 36, fr = this.add.graphics();
+      fr.fillStyle(OUT).fillRoundedRect(ix + 15, ty0 - 3, tw2 + 6, th + 6, 15);
+      const im = cover(this.add.image(ix + 18 + tw2 / 2, ty0 + th / 2, thumb(L.id)), tw2, th);
+      const mk = this.make.graphics({}, false); mk.fillStyle(0xffffff).fillRoundedRect(ix + 18, ty0, tw2, th, 12);
+      im.setMask(mk.createGeometryMask());
+      const fr2 = this.add.graphics(); fr2.lineStyle(3, 0x7d70ee).strokeRoundedRect(ix + 18, ty0, tw2, th, 12);
+      hd(this, ix + 30, ty0 + th - 16, 'APERÇU', 13, '#ffffff').setOrigin(0, 0.5);
+    }
+
+    const rg = this.add.graphics(); well(rg, rx, y, rw, rowH, 18);
+    let ry = y + 10;
+    if (camp) {
+      const got = !!save.chests?.[L.id], tier = chestTier(L), info = TIERS_INFO[tier];
+      const cx0 = rx + rw / 2, cy0 = ry + 50;
+      rg.fillStyle(info.glow, got ? 0.08 : 0.25).fillCircle(cx0, cy0, 42);
+      const rays = this.add.graphics();
+      for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5; rays.fillStyle(info.glow, 0.12).slice(0, 0, 60, a, a + Math.PI / 10).fillPath(); }
+      rays.setPosition(cx0, cy0); if (!got) this.tweens.add({ targets: rays, rotation: Math.PI * 2, duration: 14000, repeat: -1 }); else rays.setVisible(false);
+      const cg = this.add.graphics(); drawChest(cg, cx0, cy0 - 4, 1.35, equipped('chest'), tier, got ? 1 : 0, 0, got ? 0.5 : 1);
+      const nm = hd(this, cx0, cy0 + 44, got ? 'Déjà récupéré' : info.name, 22, got ? '#b9b2e0' : info.css);
+      if (nm.width > rw - 24) nm.setScale((rw - 24) / nm.width);
+      if (!got) { const tg = this.add.graphics(); bevel(tg, cx0 - 46, ry + 2, 92, 20, 10, PAL.yellow, 3, 2); hd(this, cx0, ry + 11, 'À GAGNER', 12); }
+      ry += 122;
+    }
+    if (L.throws.length && !L.epidemic && ry + 70 < y + rowH) {
+      hd(this, rx + rw / 2, ry + 8, 'ILS TE LANCENT', 14, '#c8c0ff'); ry += 26;
+      const ts = Math.min(64, (rw - 32 - (L.throws.length - 1) * 12) / L.throws.length), tx0 = rx + rw / 2 - (L.throws.length * (ts + 12) - 12) / 2;
+      L.throws.forEach((t, i) => {
+        const x = tx0 + i * (ts + 12), g = this.add.graphics();
+        bevel(g, x, ry, ts, ts - 4, 14, PAL.grey, 4);
+        const tex = this.textures.get(t).getSourceImage() as HTMLCanvasElement;
+        this.add.image(x + ts / 2, ry + ts / 2 - 3, t).setScale((ts - 18) / Math.max(tex.width, tex.height));
+        badge(this, x + ts - 4, ry + 2, '×' + L.ammo, 0xff3b55, 12);
+      });
+    }
+
+    // Ligne 3 : bonus de départ (gauche) + JOUER (droite)
+    const by = top + PH - 22 - btnH / 2 - 4;
     const chosen = new Set<string>(data.boost || []);
     if (camp) {
-      const pre = PRE.filter(b => isUnlocked(b.id));
-      if (pre.length && ry < VB - 170) {
-        cap(this, rp, ry, 'Bonus de départ', '#9d95cf').setOrigin(0, 0);
-        const ts = 58, by = ry + 24;
+      if (pre.length) {
+        hd(this, ix + 20, y + lH - 40, 'BONUS', 15, '#c8c0ff').setOrigin(0, 0.5);
+        const ts = 56;
         pre.forEach((b, i) => {
-          const x = rp + i * (ts + 12), yb = by;
+          const x = ix + 92 + i * (ts + 12), yb = y + lH - 40 - ts / 2;
           const g = this.add.graphics();
-          const ic = this.add.image(x + ts / 2, yb + ts / 2, 'b_' + b.id).setScale(0.85);
-          const bgB = this.add.graphics();
-          const badge = tx(this, x + ts - 4, yb + 4, '', 11, '#1a1530', { align: 'center' }).setOrigin(0.5);
+          const ic = fit(this.add.image(x + ts / 2, yb + ts / 2 - 2, 'b_' + b.id), 34);
+          const bd = this.add.graphics(), bt = hd(this, x + ts - 3, yb + 3, '', 13);
           const draw = () => {
             const on = chosen.has(b.id), k = count(b.id);
-            g.clear();
-            g.fillStyle(on ? C.gold : 0xffffff, on ? 0.2 : 0.06).fillRoundedRect(x, yb, ts, ts, 14);
-            g.lineStyle(on ? 2.5 : 1.5, on ? C.gold : 0xffffff, on ? 1 : 0.12).strokeRoundedRect(x + 1, yb + 1, ts - 2, ts - 2, 14);
-            bgB.clear().fillStyle(on ? 0x7dffa8 : k ? C.gold : 0x7dffa8).fillCircle(x + ts - 4, yb + 4, 11);
-            badge.setText(on ? 'OK' : k ? String(k) : '+').setFontSize(on ? 9 : 12); ic.setAlpha(on || k ? 1 : 0.5);
+            g.clear(); bevel(g, x, yb, ts, ts - 5, 14, on ? PAL.green : PAL.grey, 5);
+            bd.clear().fillStyle(OUT).fillCircle(x + ts - 3, yb + 3, 13).fillStyle(on ? 0x5fd63b : k ? 0xff3b55 : 0x3ea2ff).fillCircle(x + ts - 3, yb + 3, 10.5);
+            bt.setText(on ? 'OK' : k ? String(k) : '+').setFontSize(on ? 10 : 14); ic.setAlpha(on || k ? 1 : 0.55);
           };
-          this.children.bringToTop(ic); this.children.bringToTop(bgB); this.children.bringToTop(badge); draw();
+          this.children.bringToTop(ic); this.children.bringToTop(bd); this.children.bringToTop(bt); draw();
           this.add.zone(x, yb, ts, ts).setOrigin(0).setInteractive({ useHandCursor: true }).on('pointerup', () => {
             sfx.unlock(); sfx.play('click');
             if (chosen.has(b.id)) chosen.delete(b.id);
@@ -173,8 +173,8 @@ export class BriefScene extends Phaser.Scene {
     }
     const start = () => this.scene.start('Game', { id: L.id, boost: [...chosen] });
     const go = () => { if (camp && lives() < 1) openLives(this, start); else start(); };
-    const play = pill(this, 62, 24, go, { glow: true });
-    play.set('JOUER', riw, true, true); play.c.setPosition(rx, top + H - 22 - 31 - 2);
+    const play = gbtn(this, rx + rw / 2, by, Math.min(300, rw), btnH, 'JOUER', PAL.green, go, 32);
+    this.tweens.add({ targets: play.c, scale: 1.04, duration: 650, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     keys(this, go, back);
     if (camp) { const nb = unlockNew(); if (nb.length) this.time.delayedCall(250, () => this.gift(nb, data)); }
   }

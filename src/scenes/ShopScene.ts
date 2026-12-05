@@ -9,7 +9,8 @@ import { save, persist } from '../save';
 import { sfx } from '../audio';
 import { Painter } from '../pixel/painter';
 import { bz, text, panel, button, bar, SECONDARY } from '../ui';
-import { tx, cap, glass, closeBtn, pill, tag, vgrad, clockIcon, GOLD_DARK } from '../ui2';
+import { tx, cap, glass, tag, clockIcon, GOLD_DARK } from '../ui2';
+import { hd, bevel, board, gbtn, ribbon, PAL, OUT } from '../ui3';
 import { fragOffers, offerBought, buyFragOffer, champName, nextCost, level, frags, isChampion, stat, statFrac, STAT_NAME, STAT_COL, type StatId } from '../champions';
 import { ODDS, ODDS_BOSS } from '../loot';
 import { TIER_ORDER, TIERS_INFO } from '../chestArt';
@@ -560,10 +561,9 @@ export class WheelScene extends Phaser.Scene {
     const CX = (v.x0 + v.x1) / 2, CY = (v.y0 + v.y1) / 2;
     const pw = Math.min(v.VW - 60, 900), ph = Math.min(v.VH - 40, 520), px = CX - pw / 2, py = CY - ph / 2;
     const pg = this.add.graphics();
-    glass(pg, px, py, pw, ph, 28, 0x15132a, 0.98, C.gold, 0.55);
-    vgrad(pg, px + 2, py + 2, pw - 4, 120, 0x5b4bb7, 0.25, 0);
+    board(pg, px, py + 14, pw, ph - 14);
     const close = () => { this.scene.stop(); this.scene.resume(d.from); this.scene.get(d.from).events.emit('shopClosed'); };
-    closeBtn(this, px + pw - 30, py + 30, close);
+    const cb = gbtn(this, px + pw - 12, py + 18, 44, 40, '', PAL.red, close); const xg = this.add.graphics(); ([[OUT, 7], [0xffffff, 4.5]] as const).forEach(([c, w]) => xg.lineStyle(w, c).lineBetween(-8, -11, 8, 5).lineBetween(8, -11, -8, 5)); cb.c.add(xg);
 
     // ---- La roue
     const R = Math.min(ph * 0.35, 180), cx = px + 40 + R + 14, cy = CY + 6, n = WHEEL.length, seg = Math.PI * 2 / n;
@@ -617,33 +617,33 @@ export class WheelScene extends Phaser.Scene {
 
     // ---- Colonne droite
     const rx0 = cx + R + 50, rw = px + pw - 36 - rx0, RX = rx0 + rw / 2;
-    text(this, RX, py + 74, 'ROUE DU JOUR', 32, T.gold, { fontFamily: FONT });
-    tx(this, RX, py + 108, 'Un tour gratuit chaque jour', 15, '#d4cdf5', { align: 'center' }).setOrigin(0.5);
+    ribbon(this, CX, py + 14, Math.min(420, pw - 160), 52, PAL.yellow, 'Roue du jour', 30);
+    hd(this, RX, py + 78, 'Un tour gratuit par jour !', 18, '#ffffff');
     const info = this.add.container(0, 0);
     const jack = tag(this, info, 0, 0, 'Gros lot : 5 000 Bzz', { icon: 'globule', bg: C.gold, ba: 0.16, color: T.gold, h: 30, size: 13 });
-    info.setPosition(RX - jack / 2, py + 130);
+    info.setPosition(RX - jack / 2, py + 112);
     const card = this.add.container(RX, CY + 30).setVisible(false);
     if (!wheelReady()) {
       const left = (today() + 1) * 86400000 + new Date().getTimezoneOffset() * 60000 - Date.now();
       const cg = this.add.graphics(); glass(cg, RX - rw / 2, CY - 40, rw, 96, 18, 0x0b0d1a, 0.6);
       clockIcon(cg, RX, CY - 12, 12, 0xb9b2e0);
       tx(this, RX, CY + 22, `Prochain tour dans ${Math.floor(left / 3600000)} h ${Math.floor(left / 60000) % 60} min`, 15, T.white, { align: 'center' }).setOrigin(0.5);
-      pill(this, 52, 18, close, { fill: 0x3a3466, shade: 0x26214a, color: '#f4f1ff' }).set('Fermer', 200, true, false).c.setPosition(RX, py + ph - 60);
+      gbtn(this, RX, py + ph - 58, 220, 56, 'Fermer', PAL.blue, close);
       return;
     }
     // Lots possibles
     const lots = this.add.container(0, 0), cols = 4, gap = 8, tw = Math.min(78, (rw - gap * (cols - 1)) / cols), th = tw * 0.92;
-    const gx0 = RX - (cols * tw + (cols - 1) * gap) / 2, gy0 = py + 196;
-    lots.add(cap(this, RX, gy0 - 13, 'Lots possibles', '#9d95cf').setOrigin(0.5));
+    const gx0 = RX - (cols * tw + (cols - 1) * gap) / 2, gy0 = py + 176;
+    lots.add(hd(this, RX, gy0 - 14, 'LOTS POSSIBLES', 14, '#c8c0ff'));
     WHEEL.forEach((s, i) => {
       const x = gx0 + (i % cols) * (tw + gap), y = gy0 + Math.floor(i / cols) * (th + gap), lg = this.add.graphics();
-      lg.fillStyle(s.c, 0.22).fillRoundedRect(x, y, tw, th, 12).lineStyle(1.5, s.c, 0.6).strokeRoundedRect(x + 0.75, y + 0.75, tw - 1.5, th - 1.5, 12);
+      const dk = Phaser.Display.Color.IntegerToColor(s.c).darken(25).color, lt = Phaser.Display.Color.IntegerToColor(s.c).lighten(18).color; bevel(lg, x, y, tw, th - 4, 12, [s.c, dk, lt], 4);
       const im = this.add.image(x + tw / 2, y + th * 0.38, s.id ? 'b_' + s.id : 'globule').setScale(s.id ? 0.8 : 1);
-      const lb = tx(this, x + tw / 2, y + th * 0.78, s.gems ? bz(s.gems) : `×${s.n ?? 1}`, 13, T.white, { align: 'center' }).setOrigin(0.5);
+      const lb = hd(this, x + tw / 2, y + th * 0.74, s.gems ? bz(s.gems) : `×${s.n ?? 1}`, 15);
       lots.add([lg, im, lb]);
     });
     let spun = false;
-    const spin = pill(this, 64, 24, () => {
+    const spin = gbtn(this, RX, py + ph - 62, Math.min(280, rw), 66, 'TOURNER', PAL.green, () => {
       if (spun) return; spun = true; spin.c.setVisible(false);
       const k = pickWheel();
       const end = -(k + 0.5) * seg + Math.PI * 2 * 6;
@@ -669,10 +669,9 @@ export class WheelScene extends Phaser.Scene {
           this.tweens.add({ targets: card, scale: 1, alpha: 1, duration: 360, ease: 'Back.out' });
           this.tweens.add({ targets: im, scale: r.gems ? 2.4 : 2, duration: 500, delay: 150, ease: 'Back.out' });
           this.confetti(RX, CY - 20);
-          pill(this, 56, 20, close, { glow: true }).set('Super !', 220, true, false).c.setPosition(RX, py + ph - 60);
+          gbtn(this, RX, py + ph - 58, 240, 60, 'Super !', PAL.green, close);
         } });
-    }, { glow: true });
-    spin.set('TOURNER', Math.min(260, rw), true, false).c.setPosition(RX, py + ph - 64);
+    }, 32);
     this.tweens.add({ targets: spin.c, scale: 1.05, duration: 550, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
   }
 
