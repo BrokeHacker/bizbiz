@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { perkOf, tierOf, nextTierLvl } from '../powers';
+import { perkInfo, tierOf, nextTierLvl } from '../powers';
 import { T, FONT } from '../config';
 import { responsiveMenu, view } from '../view';
 import { save, persist } from '../save';
@@ -222,7 +222,7 @@ export class ChampionsScene extends Phaser.Scene {
 
   /** Colonne droite : pouvoir (ou description), progression, puis actions. */
   private sheet(id: string) {
-    const it = item(id, 'skin'), have = hasChamp(id), lvl = level(id), nc = nextCost(id), pk = perkOf(id);
+    const it = item(id, 'skin'), have = hasChamp(id), lvl = level(id), nc = nextCost(id), pi = perkInfo(id), pk = pi?.d, soon = !!pi?.soon;
     const x = DW - 18 - 300, w = 300, y = 64, g = this.add.graphics(), ch = 84;
     // Carte du haut : le pouvoir signature, ou la description du champion
     card3(g, x, y, w, ch, pk ? PAL.purple : PAL.blue, { face: 0x2c2470, r: 14 });
@@ -232,9 +232,16 @@ export class ChampionsScene extends Phaser.Scene {
       hd(this, x + 30, y + 31, pk.icon, 16);
       text(this, x + 56, y + 19, 'POUVOIR · ' + pk.fam.toUpperCase(), 9, '#c9c0f5').setOrigin(0, 0.5);
       hd(this, x + 56, y + 36, pk.name.toUpperCase(), 17, pk.css).setOrigin(0, 0.5);
+      if (soon) {
+        // Pouvoir prévu : on le montre, mais clairement « pas encore actif »
+        const sg = this.add.graphics(), st = hd(this, 0, -1, 'BIENTÔT', 11), sc = this.add.container(x + w - 50, y + 24, [sg, st]);
+        sg.fillStyle(OUT).fillRoundedRect(-38, -12, 76, 24, 9).fillStyle(0xffcc33).fillRoundedRect(-36, -10, 72, 20, 7);
+        this.tweens.add({ targets: sc, angle: { from: -4, to: 4 }, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      } else {
       for (let k = 0; k < 4; k++) { const px = x + w - 66 + k * 13; g.fillStyle(OUT).fillCircle(px, y + 20, 5.5).fillStyle(k <= tr && have ? pk.col : 0x1a1550).fillCircle(px, y + 20, 4); }
       const nx = nextTierLvl(lvl);
       text(this, x + w - 14, y + 37, !have ? pk.tiers[0] : nx ? `niv. ${nx} : ${pk.tiers[tr + 1]}` : pk.tiers[tr], 10, '#d9d3ff').setOrigin(1, 0.5);
+      }
       text(this, x + 16, y + 62, pk.desc, 13, '#ffffff').setOrigin(0, 0.5);
     } else {
       text(this, x + 16, y + 19, 'À PROPOS', 9, '#c9c0f5').setOrigin(0, 0.5);
