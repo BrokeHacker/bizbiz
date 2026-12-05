@@ -1,3 +1,4 @@
+import { addFrags } from './champions';
 import Phaser from 'phaser';
 import { bz } from './ui';
 import { PX } from './config';
@@ -175,16 +176,17 @@ export function antennaColors(skin: string) {
  * ==================================================================== */
 export const SEASON = { id: 1, name: 'Saison 1 · Noël', ends: new Date(2027, 0, 5).getTime(), price: '4,99 €' };
 export const XP_PER_TIER = 100;
-export type Reward = { gems: number } | { boost: BId; n: number } | { item: string; kind: Kind };
-const g = (gems: number): Reward => ({ gems }), b = (boost: BId, n = 1): Reward => ({ boost, n }), c = (kind: Kind, item: string): Reward => ({ kind, item });
+/** frags : fragments d'ADN pour le champion équipé au moment de la récupération. */
+export type Reward = { gems: number } | { boost: BId; n: number } | { item: string; kind: Kind } | { frags: number };
+const g = (gems: number): Reward => ({ gems }), b = (boost: BId, n = 1): Reward => ({ boost, n }), c = (kind: Kind, item: string): Reward => ({ kind, item }), f = (frags: number): Reward => ({ frags });
 /** [gratuit, premium] pour chaque palier (1 → 30). */
 export const TIERS: [Reward | null, Reward][] = [
-  [g(150), g(300)], [null, b('trompe', 2)], [b('berceuse'), g(300)], [null, b('panne', 2)], [g(250), c('trail', 'flocons')],
-  [null, g(500)], [b('vie'), b('turbo', 2)], [null, g(500)], [g(250), b('panse', 2)], [b('trompe'), c('crack', 'cadeaux')],
-  [null, g(600)], [g(250), b('berceuse', 2)], [null, g(600)], [b('panne'), b('vie', 2)], [g(400), c('skin', 'noel')],
-  [null, g(800)], [b('turbo'), b('trompe', 3)], [null, g(800)], [g(400), b('panne', 3)], [b('berceuse'), c('win', 'boule')],
-  [null, g(1000)], [g(500), b('vie', 3)], [null, g(1000)], [b('panse'), b('berceuse', 3)], [g(500), c('chest', 'cadeau')],
-  [null, b('turbo', 3)], [b('vie'), g(1500)], [null, b('panse', 3)], [g(750), g(2000)], [g(1000), c('skin', 'renne')],
+  [g(150), g(300)], [null, b('trompe', 2)], [b('berceuse'), f(15)], [f(5), b('panne', 2)], [g(250), c('trail', 'flocons')],
+  [null, f(25)], [b('vie'), b('turbo', 2)], [null, g(500)], [g(250), f(35)], [b('trompe'), c('crack', 'cadeaux')],
+  [f(10), g(600)], [g(250), f(45)], [null, b('berceuse', 2)], [b('panne'), b('vie', 2)], [g(400), c('skin', 'noel')],
+  [null, f(60)], [b('turbo'), g(800)], [f(15), f(70)], [g(400), b('panne', 3)], [b('berceuse'), c('win', 'boule')],
+  [null, f(90)], [g(500), b('vie', 3)], [f(20), g(1000)], [b('panse'), f(110)], [g(500), c('chest', 'cadeau')],
+  [null, f(130)], [b('vie'), g(1500)], [f(25), b('panse', 3)], [g(750), f(160)], [g(1000), c('skin', 'renne')],
 ];
 export const passState = () => {
   const p = save.pass && save.pass.season === SEASON.id ? save.pass : { season: SEASON.id, xp: 0, premium: false, got: {} as Record<string, boolean> };
@@ -204,7 +206,7 @@ function gain(p: ReturnType<typeof passState>, before: number, xp: number) {
   p.xp += xp; persist();
   return { xp, up: passTier() > before };
 }
-export const rewardLabel = (r: Reward) => 'gems' in r ? `${bz(r.gems)} Bzz` : 'boost' in r ? `${r.n}×` : item(r.item, r.kind).name;
+export const rewardLabel = (r: Reward) => 'gems' in r ? `${bz(r.gems)} Bzz` : 'boost' in r ? `${r.n}×` : 'frags' in r ? `${r.frags} ADN` : item(r.item, r.kind).name;
 export function claimable(i: number, prem: boolean) {
   const p = passState(), r = TIERS[i][prem ? 1 : 0];
   return !!r && i < passTier() && (!prem || p.premium) && !p.got[`${i}${prem ? 'p' : 'f'}`];
@@ -215,6 +217,7 @@ export function claim(i: number, prem: boolean) {
   p.got[`${i}${prem ? 'p' : 'f'}`] = true;
   if ('gems' in r) save.gems += r.gems;
   else if ('boost' in r) give(r.boost, r.n);
+  else if ('frags' in r) addFrags(equipped('skin'), r.frags);
   else { const itm = item(r.item, r.kind); grant(itm); equip(itm); }
   persist(); return r;
 }

@@ -4,7 +4,7 @@ import { centerCam, view } from '../view';
 import { sfx } from '../audio';
 import { Painter } from '../pixel/painter';
 import { text, panel, button, SECONDARY } from '../ui';
-import { SEASON, TIERS, XP_PER_TIER, passState, passTier, claimable, claim, buyPremium, item, rewardLabel, RARITY, type Reward } from '../cosmetics';
+import { SEASON, TIERS, XP_PER_TIER, passState, passTier, claimable, claim, buyPremium, item, mosKey, rewardLabel, RARITY, type Reward } from '../cosmetics';
 import { preview } from '../stylePreview';
 import { B } from '../boosters';
 
@@ -84,8 +84,9 @@ export class PassScene extends Phaser.Scene {
     const ix = x - w / 2 + 38;
     if ('gems' in r) add(this.add.image(ix, y, 'globule').setScale(1.4));
     else if ('boost' in r) add(this.add.image(ix, y, 'b_' + r.boost).setScale(0.7));
+    else if ('frags' in r) { add(this.add.image(ix, y, mosKey('a', 2)).setScale(1.1)); }
     else for (const o of preview(this, item(r.item, r.kind), ix, y, 0.62)) add(o);
-    add(text(this, ix + 30, y - (cos ? 10 : 0), 'boost' in r ? `${r.n}× ${B[r.boost].name}` : rewardLabel(r), cos || 'boost' in r ? 15 : 18, cos ? T.white : 'boost' in r ? T.ice : T.gold, { fontFamily: NUM, wordWrap: { width: 112 }, align: 'left' }).setOrigin(0, 0.5));
+    add(text(this, ix + 30, y - (cos ? 10 : 0), 'boost' in r ? `${r.n}× ${B[r.boost].name}` : rewardLabel(r), cos || 'boost' in r ? 15 : 18, cos ? T.white : 'boost' in r ? T.ice : 'frags' in r ? '#d6c8ff' : T.gold, { fontFamily: NUM, wordWrap: { width: 112 }, align: 'left' }).setOrigin(0, 0.5));
     if (cos) add(text(this, ix + 30, y + 16, ({ skin: 'Moustique', trail: 'Traînée', crack: 'Craquage', win: 'Victoire', chest: 'Coffre' } as const)[r.kind], 13, R!.css, { fontFamily: NUM }).setOrigin(0, 0.5));
     if (got) { const k = add(this.add.graphics()); new Painter(k).circle(x + w / 2 - 14, y - h / 2 + 14, 12, 0x7dffa8); add(text(this, x + w / 2 - 14, y - h / 2 + 14, '✓', 16, '#1a1530', { stroke: undefined, strokeThickness: 0 })); }
     else if (!unlocked || !reached) add(this.add.image(x + w / 2 - 16, y - h / 2 + 16, 'lock').setScale(0.45).setAlpha(0.85));

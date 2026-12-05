@@ -9,7 +9,7 @@ import { music } from '../music';
 import { save, persist, discover } from '../save';
 import { dist } from '../util';
 import { onResize, view } from '../view';
-import { addXP, addBrawlXP, buzzMul, addStats, checkQuests } from '../cosmetics';
+import { addXP, addBrawlXP, buzzMul, addStats, checkQuests, mosKey } from '../cosmetics';
 import { hasChest, chestTier, rollLoot, applyLoot, lootLabel, type Loot } from '../loot';
 import { current, type Room } from '../net/room';
 import { snapshot, applySnap, myInput, applyInput, type Snap } from '../net/sync';
@@ -52,7 +52,7 @@ export class GameScene extends Phaser.Scene {
       // Le butin est tiré dès l'ouverture, pour le montrer tout de suite ; il n'est donné qu'en cas de victoire.
       this.world.onChestOpen = () => {
         const loot = this.loot = rollLoot(this.world.chest!.tier as never);
-        return loot.map(l => ({ label: lootLabel(l), icon: l.k === 'gems' ? 'globule' : l.k === 'boost' ? 'b_' + l.id : l.k === 'life' ? 'heart' : l.k === 'xp' ? 'xp' : 'star', css: l.k === 'gems' ? '#ffd166' : l.k === 'item' ? '#9dffbf' : l.k === 'xp' ? '#ff8a9a' : '#ffffff' }));
+        return loot.map(l => ({ label: lootLabel(l), icon: l.k === 'gems' ? 'globule' : l.k === 'boost' ? 'b_' + l.id : l.k === 'life' ? 'heart' : l.k === 'xp' ? 'xp' : l.k === 'frags' ? mosKey('a', 2, l.id) : 'star', css: l.k === 'gems' ? '#ffd166' : l.k === 'frags' ? '#b39ddb' : l.k === 'item' ? '#9dffbf' : l.k === 'xp' ? '#ff8a9a' : '#ffffff' }));
       };
     }
     // Bonus de départ choisis au briefing : consommés maintenant.

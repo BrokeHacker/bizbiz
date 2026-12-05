@@ -45,6 +45,9 @@ export interface SaveData {
   pass?: { season: number; xp: number; premium: boolean; got: Record<string, boolean> };
   /** Compte : avatar choisi (id de skin), choix fait à l'écran de connexion, date de dernière modification. */
   avatar?: string;
+  /** Champions : niveau (1-9) et fragments d'ADN par moustique. */
+  clvl?: Record<string, number>;
+  frags?: Record<string, number>;
   auth?: 'guest' | 'account';
   at?: number;
 }

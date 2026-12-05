@@ -12,7 +12,7 @@ import { music } from '../music';
 import { celebrate } from '../celebrate';
 import { drawChest, TIERS_INFO, TIER_ORDER, type Tier } from '../chestArt';
 import { lootLabel, type Loot } from '../loot';
-import { equipped } from '../cosmetics';
+import { equipped, mosKey } from '../cosmetics';
 import { preview } from '../stylePreview';
 import { sfx } from '../audio';
 import { view } from '../view';
@@ -295,7 +295,7 @@ export class EndScene extends Phaser.Scene {
       const t0 = 450 + rank * 150;
       this.time.delayedCall(t0, () => this.tweens.add({ targets: st, rays: 0.4, duration: 500 }));
       loot.forEach((l, i) => this.time.delayedCall(t0 + i * 420, () => {
-        const y = 560 + i * 54, row = this.add.container(CX, y); c.add(row);
+        const step = Math.min(54, 380 / Math.max(1, loot.length - 1)), y = 560 + i * step, row = this.add.container(CX, y).setScale(Math.min(1, step / 50)); c.add(row);
         const ix = -150, card = this.add.graphics(); row.add(card);
         card.fillStyle(col, 0.12).fillRoundedRect(-185, -23, 370, 46, 12).lineStyle(2, col, 0.45).strokeRoundedRect(-185, -23, 370, 46, 12);
         const icon = this.add.container(0, 0);
@@ -303,8 +303,9 @@ export class EndScene extends Phaser.Scene {
         else if (l.k === 'boost') icon.add(this.add.image(0, 0, 'b_' + l.id).setScale(0.6));
         else if (l.k === 'life') icon.add(this.add.image(0, 0, 'heart').setScale(0.9));
         else if (l.k === 'xp') icon.add([this.add.graphics().fillStyle(0xff5d73, 1).fillRoundedRect(-20, -14, 40, 28, 8), text(this, 0, 0, 'XP', 15, '#1a1530', { stroke: undefined, strokeThickness: 0 })]);
+        else if (l.k === 'frags') icon.add([this.add.image(0, 0, mosKey('a', 2, l.id)).setScale(0.9), text(this, 16, 12, 'ADN', 10, '#e9d5ff')]);
         else for (const o of preview(this, l.item, 0, 0, 0.45)) icon.add(o);
-        const lab = text(this, ix + 36, 0, l.k === 'gems' ? '+0 Bzz' : lootLabel(l) + (l.k === 'item' ? ' !' : ''), 22, l.k === 'item' ? '#9dffbf' : l.k === 'gems' ? T.gold : T.white, { fontFamily: '"Lilita One", sans-serif' }).setOrigin(0, 0.5);
+        const lab = text(this, ix + 36, 0, l.k === 'gems' ? '+0 Bzz' : lootLabel(l) + (l.k === 'item' ? ' !' : ''), 22, l.k === 'item' ? '#9dffbf' : l.k === 'gems' ? T.gold : l.k === 'frags' ? '#d6c8ff' : T.white, { fontFamily: '"Lilita One", sans-serif' }).setOrigin(0, 0.5);
         row.add([lab, icon]); card.setAlpha(0); lab.setAlpha(0);
         // l'icône part du coffre et vole en arc jusqu'à sa place
         const from = { x: 0, y: CY - 40 - y }, arc = { k: 0 };
