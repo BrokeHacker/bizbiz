@@ -38,9 +38,9 @@ const each = (n: number) => Object.fromEntries(BOOSTERS.map(b => [b.id, n])) as 
 export const PACKS: Pack[] = [
   { id: 'starter', name: 'Pack Débutant', gems: 40, price: '1,99 €', items: each(2), once: true },
   { id: 'g12', name: 'Une poignée', gems: 12, price: '0,99 €' },
-  { id: 'g70', name: 'Un essaim', gems: 70, bonus: 10, price: '4,99 €' },
+  { id: 'g70', name: 'Un essaim', gems: 70, bonus: 10, price: '4,99 €', tag: 'POPULAIRE' },
   { id: 'g160', name: 'Une nuée', gems: 160, bonus: 40, price: '9,99 €' },
-  { id: 'g500', name: 'Le grand essaim', gems: 500, bonus: 260, price: '19,99 €', tag: 'MEILLEURE AFFAIRE', items: each(3) },
+  { id: 'g500', name: 'Le grand essaim', gems: 500, bonus: 260, price: '19,99 €', items: each(3) },
   { id: 'g5000', name: 'La reine des moustiques', gems: 5000, bonus: 4400, price: '49,99 €', items: each(10) },
 ];
 

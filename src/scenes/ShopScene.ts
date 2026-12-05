@@ -6,7 +6,7 @@ import { sfx } from '../audio';
 import { Painter } from '../pixel/painter';
 import { text, panel, button, SECONDARY } from '../ui';
 import { lives, nextIn, fmt, addLife, watchAd, MAX_LIVES, REFILL_PRICE } from '../lives';
-import { NEED, ITEMS, RARITY, locked, checkQuests, owned, equipped, equip, buy, item, dailyOffers, buyOffer, msToMidnight, type Item, type Kind, type Offer } from '../cosmetics';
+import { SEASON, passState, NEED, ITEMS, RARITY, locked, checkQuests, owned, equipped, equip, buy, item, dailyOffers, buyOffer, msToMidnight, type Item, type Kind, type Offer } from '../cosmetics';
 import { preview } from '../stylePreview';
 import { BOOSTERS, PACKS, WHEEL, CONTINUE_PRICE, purchase, buyBooster, bundlePrice, isUnlocked, count, spend, give, today, wheelReady, pickWheel, type BId } from '../boosters';
 
@@ -114,22 +114,31 @@ export class ShopScene extends Phaser.Scene {
     if (this.tab === 'offers') return this.renderOffers(add);
     if (this.tab === 'gems') {
       // Rangées avec un vrai espace entre elles : l'étiquette (« POPULAIRE »…) se pose dans cet espace, jamais sur la carte du dessus.
-      let top = 256;
+      let top = 252;
+      // Bzz Pass en tête : c'est l'achat qu'on veut pousser (petit prix, récompenses toute la saison).
+      if (!passState().premium) {
+        const h = 76, cy = top + h / 2, g = add(this.add.graphics()), P = new Painter(g);
+        P.rrect(62, top - 2, W - 124, h + 4, 13, C.gold); P.rrect(65, top + 1, W - 130, h - 2, 11, 0x2a2140);
+        add(this.add.image(104, cy, 'crown').setScale(1.6));
+        add(text(this, 132, cy - 13, 'Bzz Pass', 24, T.gold, { fontFamily: NUM }).setOrigin(0, 0.5));
+        add(text(this, 132, cy + 14, `${SEASON.name.replace('Saison 1 · ', 'Saison ')} · 30 récompenses`, 14, T.white, { align: 'left' }).setOrigin(0, 0.5));
+        add(button(this, W - 136, cy, SEASON.price, () => this.openPass(), { w: 132, h: 48, size: 24, fill: 0xffd166, shadow: 0xb08a2a, font: NUM }));
+        top += h + 14;
+      }
       for (const pk of PACKS) {
         if (pk.once && save.bought[pk.id]) continue;
-        const big = pk.id === 'starter', h = big ? 108 : 64, cy = top + h / 2, y = big ? top + 34 : cy;
-        const p = row(cy, h);
-        if (pk.tag) { p.rrect(62, cy - h / 2 - 2, W - 124, h + 4, 13, C.gold); p.rrect(65, cy - h / 2 + 1, W - 130, h - 2, 11, C.panel2); }
-        add(this.add.image(104, y, 'globule').setScale(pk.gems >= 1000 ? 1.8 : pk.gems >= 300 ? 1.6 : pk.gems >= 140 ? 1.5 : pk.gems >= 60 ? 1.3 : 1.15));
-        add(text(this, 132, y - 12, `${pk.gems} Bzz`, 24, pk.tag ? T.gold : T.white, { fontFamily: NUM }).setOrigin(0, 0.5));
+        const big = pk.id === 'starter', h = big ? 100 : 60, cy = top + h / 2, y = big ? top + 32 : cy;
+        row(cy, h);
+        add(this.add.image(104, y, 'globule').setScale(pk.gems >= 1000 ? 1.6 : pk.gems >= 300 ? 1.45 : pk.gems >= 140 ? 1.35 : pk.gems >= 60 ? 1.2 : 1.1));
+        const amt = add(text(this, 132, y - 11, `${pk.gems} Bzz`, 22, T.white, { fontFamily: NUM }).setOrigin(0, 0.5));
+        if (pk.tag) add(text(this, amt.x + amt.width + 10, y - 11, pk.tag, 11, T.green, { fontFamily: NUM, backgroundColor: '#1f3a2c', padding: { x: 5, y: 2 }, stroke: undefined, strokeThickness: 0 }).setOrigin(0, 0.5));
         const extra = pk.once ? `${pk.name} · une seule fois` : [pk.bonus ? `+${pk.bonus} offerts` : pk.name, pk.items ? `+${Object.values(pk.items)[0]} de chaque bonus`.replace(' bonus', pk.bonus! >= 400 ? '' : ' bonus') : ''].filter(Boolean).join(' · ');
-        add(text(this, 132, y + 14, extra, 15, pk.bonus ? T.green : T.dim, { ...(pk.bonus ? { fontFamily: NUM } : {}), wordWrap: { width: 240 }, align: 'left' }).setOrigin(0, 0.5));
-        if (pk.tag) add(text(this, W - 72, top - 10, pk.tag, 13, '#1a1530', { fontFamily: NUM, backgroundColor: '#ffd166', padding: { x: 6, y: 2 }, stroke: undefined, strokeThickness: 0, fontStyle: 'normal' }).setOrigin(1, 0.5));
-        if (big) { const ids = Object.keys(pk.items!) as BId[]; ids.forEach((id, i) => add(this.add.image(146 + i * 38, top + 84, 'b_' + id).setScale(0.62))); add(text(this, 146 + ids.length * 38 - 8, top + 84, '×2', 18, T.white, { fontFamily: NUM }).setOrigin(0, 0.5)); }
+        add(text(this, 132, y + 13, extra, 14, pk.bonus ? T.green : T.dim, { ...(pk.bonus ? { fontFamily: NUM } : {}), wordWrap: { width: 240 }, align: 'left' }).setOrigin(0, 0.5));
+        if (big) { const ids = Object.keys(pk.items!) as BId[]; ids.forEach((id, i) => add(this.add.image(146 + i * 36, top + 76, 'b_' + id).setScale(0.58))); add(text(this, 146 + ids.length * 36 - 8, top + 76, '×2', 17, T.white, { fontFamily: NUM }).setOrigin(0, 0.5)); }
         add(button(this, W - 136, y, pk.price, async () => {
           if (await purchase(pk)) { sfx.play('coin'); this.toast(`+${pk.gems} Bzz !`); this.render(); }
-        }, { w: 132, h: 48, size: 24, fill: 0x7dffa8, shadow: 0x3fae6a, font: NUM }));
-        top += h + 22;
+        }, { w: 132, h: 46, size: 22, fill: 0x7dffa8, shadow: 0x3fae6a, font: NUM }));
+        top += h + 12;
       }
       add(text(this, W / 2, 818, 'Démo : les achats sont simulés, rien n’est débité.', 13, T.dim));
     } else {
