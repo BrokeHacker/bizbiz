@@ -90,7 +90,7 @@ export class ChampionsScene extends Phaser.Scene {
 
   /** Halo, rayons, étagère et bocal : le champion virevolte dedans. */
   private stage(id: string, rar: Rarity) {
-    const have = hasChamp(id), p = RP[rar], cx = 352, base = 268;
+    const have = hasChamp(id), p = RP[rar], cx = 362, base = 258;
     const ADD = Phaser.BlendModes.ADD;
     const glow = this.add.image(cx, 150, 'ch_glow').setTint(p[0]).setDisplaySize(520, 400).setAlpha(0.55).setBlendMode(ADD);
     const rays = this.add.image(cx, 146, 'ch_rays').setTint(p[2]).setDisplaySize(560, 560).setAlpha(0.4).setBlendMode(ADD);
@@ -98,12 +98,17 @@ export class ChampionsScene extends Phaser.Scene {
     this.tweens.add({ targets: glow, alpha: 0.38, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     // Étagère en bois
     const sh = this.add.graphics();
-    sh.fillStyle(0x000000, 0.3).fillRect(cx - 125, base + 26, 250, 12);
-    sh.fillStyle(OUT).fillRoundedRect(cx - 125, base - 4, 250, 28, 6).fillStyle(0x6b3f1f).fillRoundedRect(cx - 121, base, 242, 20, 4)
-      .fillStyle(0x9a6232).fillRoundedRect(cx - 121, base, 242, 11, 4).fillStyle(0xc88a4a, 0.6).fillRect(cx - 112, base + 3, 224, 3);
-    for (const k of [-95, -10, 60]) sh.fillStyle(0x6b3f1f).fillRect(cx + k, base + 4, 18, 2);
+    const SW = 135;
+    for (const k of [-SW + 26, SW - 26]) { // équerres
+      sh.fillStyle(OUT).fillPoints([{ x: cx + k - 9, y: base + 18 }, { x: cx + k + 9, y: base + 18 }, { x: cx + k + 9, y: base + 30 }, { x: cx + k - 1, y: base + 30 }], true);
+      sh.fillStyle(0x6d6896).fillRect(cx + k - 6, base + 20, 12, 6);
+    }
+    sh.fillStyle(0x000000, 0.3).fillRect(cx - SW, base + 24, SW * 2, 8);
+    sh.fillStyle(OUT).fillRoundedRect(cx - SW, base - 4, SW * 2, 26, 6).fillStyle(0x6b3f1f).fillRoundedRect(cx - SW + 4, base, SW * 2 - 8, 18, 4)
+      .fillStyle(0x9a6232).fillRoundedRect(cx - SW + 4, base, SW * 2 - 8, 10, 4).fillStyle(0xc88a4a, 0.6).fillRect(cx - SW + 12, base + 3, SW * 2 - 24, 3);
+    for (const k of [-115, -30, 40, 100]) sh.fillStyle(0x6b3f1f).fillRect(cx + k, base + 4, 18, 2);
     // Bocal : dos du verre, puis le champion, puis la face avant (reflets, contour)
-    const jw = 210, jh = 218, top = base - jh, R = 46;
+    const jw = 200, jh = 180, top = base - jh, R = 42;
     const jar = this.add.container(cx, base), back = this.add.graphics(), front = this.add.graphics();
     back.fillStyle(p[0], 0.2).fillRoundedRect(-jw / 2, -jh, jw, jh, R).fillStyle(p[2], 0.14).fillEllipse(0, -jh * 0.45, jw * 0.8, jh * 0.7)
       .fillStyle(0x000000, 0.22).fillEllipse(0, -10, jw - 30, 22);
@@ -114,22 +119,24 @@ export class ChampionsScene extends Phaser.Scene {
     // Col du bocal
     front.fillStyle(OUT).fillRoundedRect(-jw / 2 + 18, -jh - 14, jw - 36, 22, 8).fillStyle(0xd9f0ff, 0.5).fillRoundedRect(-jw / 2 + 22, -jh - 10, jw - 44, 14, 6);
     // Étiquette
-    front.fillStyle(OUT).fillRoundedRect(-52, -44, 104, 28, 7).fillStyle(0xfff3d6).fillRoundedRect(-49, -41, 98, 22, 5).fillStyle(p[0]).fillRect(-49, -41, 98, 5);
-    const lab = hd(this, 0, -28, item(id, 'skin')?.name ?? id, 13, '#3a2410', { stroke: '#fff3d6', strokeThickness: 2 });
+    front.fillStyle(OUT).fillRoundedRect(-52, -40, 104, 26, 7).fillStyle(0xfff3d6).fillRoundedRect(-49, -37, 98, 20, 5).fillStyle(p[0]).fillRect(-49, -37, 98, 5);
+    const lab = hd(this, 0, -25, item(id, 'skin')?.name ?? id, 13, '#3a2410', { stroke: '#fff3d6', strokeThickness: 2 });
     lab.setShadow(0, 0, '#000', 0);
     // Couvercle (à part : il saute)
     const lid = this.add.container(0, -jh - 18), lg = this.add.graphics();
-    lg.fillStyle(OUT).fillRoundedRect(-jw / 2 + 6, -16, jw - 12, 30, 8).fillStyle(0xc8701c).fillRoundedRect(-jw / 2 + 10, -12, jw - 20, 22, 6).fillStyle(0xffcc33).fillRoundedRect(-jw / 2 + 10, -12, jw - 20, 14, 6);
-    for (let i = 0; i < 9; i++) lg.fillStyle(0xc8701c).fillRect(-jw / 2 + 22 + i * ((jw - 44) / 8), -8, 3, 14);
+    const lw = jw - 24;
+    lg.fillStyle(OUT).fillRoundedRect(-lw / 2, -14, lw, 28, 8).fillStyle(0xc8701c).fillRoundedRect(-lw / 2 + 4, -10, lw - 8, 20, 6).fillStyle(0xffcc33).fillRoundedRect(-lw / 2 + 4, -10, lw - 8, 12, 6)
+      .fillStyle(0xffffff, 0.45).fillRoundedRect(-lw / 2 + 12, -7, lw * 0.4, 3, 1.5);
+    for (let i = 0; i < 8; i++) lg.fillStyle(0xc8701c).fillRect(-lw / 2 + 16 + i * ((lw - 32) / 7), -6, 3, 12);
     lid.add(lg);
-    if (!have) { lid.add(fit(this.add.image(0, 0, 'lock'), 30)); }
+    if (!have) { lid.add(fit(this.add.image(0, -16, 'lock'), 30)); }
     // Champion à l'intérieur (coordonnées du bocal)
-    const im = fit(this.add.image(0, -jh * 0.48, mosKey('a', 2, id)), 120);
+    const im = fit(this.add.image(0, -jh * 0.5, mosKey('a', 2, id)), 100);
     if (have) liveAntennae(this, im); else im.setTint(0x0e0b22).setAlpha(0.9);
     let f = 0; this.time.addEvent({ delay: 70, loop: true, callback: () => { f++; im.setTexture(mosKey(f % 2 ? 'b' : 'a', 2, id)); } });
     jar.add([back, im, front, lab, lid]);
     // Vol : des cibles au hasard dans le bocal, virages penchés ; contre la vitre, « tok » et le bocal tremble
-    const rx = jw / 2 - 62, ryT = -jh + 64, ryB = -92;
+    const rx = jw / 2 - 58, ryT = -jh + 56, ryB = -80;
     let free = true;
     const hop = () => {
       if (!im.active || !free) return;
@@ -150,30 +157,44 @@ export class ChampionsScene extends Phaser.Scene {
     if (this.enter) { jar.y = base - 160; jar.setAlpha(0); this.tweens.add({ targets: jar, y: base, alpha: 1, duration: 520, ease: 'Bounce.out' }); }
     else { jar.setScale(0.85); this.tweens.add({ targets: jar, scale: 1, duration: 260, ease: 'Back.out' }); }
     // Toucher : le couvercle saute, le champion fait un tour dehors et revient
-    this.add.zone(cx, base - jh / 2 - 10, jw, jh + 30).setInteractive({ useHandCursor: true }).on('pointerup', () => {
+    const jz = this.add.zone(cx, base - jh / 2 - 10, 330, jh + 50).setInteractive({ useHandCursor: true });
+    let jx0 = 0; jz.on('pointerdown', (pt: Phaser.Input.Pointer) => (jx0 = pt.x));
+    jz.on('pointerup', (pt: Phaser.Input.Pointer) => {
+      const dx = (pt.x - jx0) / (this.cameras.main.zoom * this.k);
+      if (Math.abs(dx) > 30) { this.nav(dx < 0 ? 1 : -1); return; }
       sfx.unlock(); sfx.play('click');
       if (!have || !free) { this.tweens.add({ targets: jar, angle: { from: -5, to: 5 }, duration: 70, yoyo: true, repeat: 3, onComplete: () => jar.setAngle(0) }); return; }
       free = false; this.tweens.killTweensOf(im);
-      this.tweens.add({ targets: lid, y: -jh - 90, x: 70, angle: 30, duration: 260, ease: 'Quad.out' });
+      this.tweens.add({ targets: lid, y: -jh - 60, x: 80, angle: 30, duration: 260, ease: 'Quad.out' });
       this.tweens.chain({ targets: im, tweens: [
-        { y: -jh - 40, x: 0, angle: 0, duration: 260, ease: 'Quad.out' },
-        { x: 120, y: -jh - 70, duration: 260, onStart: () => im.setFlipX(false) },
-        { x: 0, y: -jh - 110, duration: 260 },
-        { x: -120, y: -jh - 70, duration: 260, onStart: () => im.setFlipX(true) },
-        { x: 0, y: -jh * 0.48, duration: 360, ease: 'Quad.in', onComplete: () => {
+        { y: -jh - 34, x: 0, angle: 0, duration: 240, ease: 'Quad.out' },
+        { x: 160, y: -jh * 0.55, angle: 20, duration: 300, onStart: () => im.setFlipX(false) },
+        { x: 0, y: -jh - 50, angle: 0, duration: 300 },
+        { x: -160, y: -jh * 0.55, angle: -20, duration: 300, onStart: () => im.setFlipX(true) },
+        { x: 0, y: -jh - 34, angle: 0, duration: 260, onStart: () => im.setFlipX(false) },
+        { x: 0, y: -jh * 0.5, duration: 360, ease: 'Quad.in', onComplete: () => {
           this.tweens.add({ targets: lid, y: -jh - 18, x: 0, angle: 0, duration: 300, ease: 'Bounce.out', onComplete: () => { free = true; hop(); } });
         } },
       ] });
     });
+    gbtn(this, cx - 135, base + 6, 34, 42, '‹', PAL.blue, () => this.nav(-1), 24);
+    gbtn(this, cx + 135, base + 6, 34, 42, '›', PAL.blue, () => this.nav(1), 24);
     // Petits « z » qui s'échappent du couvercle
     this.time.addEvent({
       delay: 1500, loop: true, callback: () => {
         if (!this.root || !free) return;
-        const z = text(this, cx + Phaser.Math.Between(-60, 60), top - 20, 'z', Phaser.Math.Between(13, 19), '#ffffff', { fontFamily: FONT }).setAlpha(0.75);
+        const z = text(this, cx + Phaser.Math.Between(-50, 50), top - 26, 'z', Phaser.Math.Between(13, 19), '#ffffff', { fontFamily: FONT }).setAlpha(0.75);
         this.root.add(z);
-        this.tweens.add({ targets: z, y: top - 80, x: z.x + Phaser.Math.Between(-16, 16), alpha: 0, duration: 2000, onComplete: () => z.destroy() });
+        this.tweens.add({ targets: z, y: top - 60, x: z.x + Phaser.Math.Between(-16, 16), alpha: 0, duration: 2000, onComplete: () => z.destroy() });
       },
     });
+  }
+
+  /** Ordre de la collection (par rareté) : le même pour la rangée et le glissé. */
+  private order() { return CHAMPIONS().map(c => c.id).sort((a, b) => ORDER.indexOf(item(a, 'skin')?.rarity ?? 'base') - ORDER.indexOf(item(b, 'skin')?.rarity ?? 'base')); }
+  private nav(d: number) {
+    const l = this.order(), i = l.indexOf(this.sel), j = (i + d + l.length) % l.length;
+    sfx.unlock(); sfx.play('click'); ChampionsScene.scroll = -1; this.scene.restart({ id: l[j] });
   }
 
   /** Rareté, nom, rôle, lore (haut gauche) et niveau + Bzzlood (bas gauche). */
@@ -185,27 +206,36 @@ export class ChampionsScene extends Phaser.Scene {
     if (n.width > 220) n.setScale(220 / n.width);
     text(this, x + 1, 152, ROLE[id] || 'Équilibré', 14, RARITY[rar].css).setOrigin(0, 0.5);
 
-    const y = 250, g = this.add.graphics();
+    const it = item(id, 'skin');
+    if (it?.desc) text(this, x + 1, 176, it.desc, 12, '#e4def9', { align: 'left', wordWrap: { width: 186 }, lineSpacing: 2 }).setOrigin(0, 0);
+    const y = 238, g = this.add.graphics();
+    // Cartouche en relief sous la fiche
+    g.fillStyle(OUT).fillRoundedRect(x - 3, y - 9, 192, 68, 16).fillStyle(0x2a2270).fillRoundedRect(x, y - 6, 186, 62, 14)
+      .fillStyle(Phaser.Display.Color.IntegerToColor(p[1]).darken(25).color).fillRoundedRect(x, y - 6, 186, 58, 14);
     if (!have) {
-      fit(this.add.image(x + 15, y + 22, 'lock'), 28);
-      hd(this, x + 36, y + 22, 'À débloquer', 18, '#ffe27a').setOrigin(0, 0.5);
+      const lk = fit(this.add.image(x + 26, y + 22, 'lock'), 30);
+      this.tweens.add({ targets: lk, angle: { from: -8, to: 8 }, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      hd(this, x + 50, y + 13, 'À débloquer', 18, '#ffe27a').setOrigin(0, 0.5);
+      text(this, x + 50, y + 34, 'voir les tuiles à droite', 11, '#d9d3ff').setOrigin(0, 0.5);
       return;
     }
+    if (id === equipped('skin')) { const eg = this.add.graphics(), et = hd(this, x + 160, 152, '✓ ÉQUIPÉ', 11); eg.fillStyle(OUT).fillRoundedRect(x + 122, 141, 78, 22, 8).fillStyle(0x5fd63b).fillRoundedRect(x + 124, 143, 74, 18, 6); this.children.bringToTop(et); }
+    const g2 = this.add.graphics();
     const lvl = level(id), nc = nextCost(id);
-    bevel(g, x, y, 54, 50, 15, PAL.purple, 5);
-    text(this, x + 27, y + 12, 'NIV', 10, '#ffffff');
-    hd(this, x + 27, y + 31, String(lvl), 24);
-    if (!nc) { hd(this, x + 66, y + 26, 'NIVEAU MAX', 18, '#ffe27a').setOrigin(0, 0.5); return; }
-    const n2 = frags(id), ready = n2 >= nc.frags, bx = x + 66, by = y + 26, bw = 120;
+    bevel(g2, x + 6, y - 1, 54, 46, 15, PAL.purple, 5);
+    text(this, x + 33, y + 9, 'NIV', 10, '#ffffff');
+    hd(this, x + 33, y + 27, String(lvl), 22);
+    if (!nc) { hd(this, x + 70, y + 22, 'NIVEAU MAX', 18, '#ffe27a').setOrigin(0, 0.5); return; }
+    const n2 = frags(id), ready = n2 >= nc.frags, bx = x + 70, by = y + 24, bw = 84;
     hd(this, bx, y + 10, 'Bzzlood', 12, '#ff8a9a').setOrigin(0, 0.5);
-    g.fillStyle(OUT).fillRoundedRect(bx - 2.5, by - 2.5, bw + 5, 19, 9.5);
-    g.fillStyle(0x1a1550).fillRoundedRect(bx, by, bw, 14, 7);
+    g2.fillStyle(OUT).fillRoundedRect(bx - 2.5, by - 2.5, bw + 5, 19, 9.5);
+    g2.fillStyle(0x1a1550).fillRoundedRect(bx, by, bw, 14, 7);
     const fw = Math.max(14, bw * Math.min(1, n2 / nc.frags));
-    g.fillStyle(ready ? 0x5fd63b : 0xe8283c).fillRoundedRect(bx, by, fw, 14, 7);
-    g.fillStyle(0xffffff, 0.4).fillRoundedRect(bx + 3, by + 2, fw - 6, 4, 2);
+    g2.fillStyle(ready ? 0x5fd63b : 0xe8283c).fillRoundedRect(bx, by, fw, 14, 7);
+    g2.fillStyle(0xffffff, 0.4).fillRoundedRect(bx + 3, by + 2, fw - 6, 4, 2);
     hd(this, bx + bw / 2, by + 7, `${n2}/${nc.frags}`, 12);
     if (ready) {
-      const a = this.add.container(bx + bw + 20, by + 6), ag = this.add.graphics();
+      const a = this.add.container(bx + bw + 14, by + 6), ag = this.add.graphics();
       ag.fillStyle(OUT).fillCircle(0, 0, 14).fillStyle(0x2e9120).fillCircle(0, 1.5, 12).fillStyle(0x5fd63b).fillCircle(0, -0.5, 11.5);
       a.add([ag, hd(this, 0, -2, '↑', 15)]);
       this.tweens.add({ targets: a, y: a.y - 6, duration: 380, yoyo: true, repeat: -1, ease: 'Sine.out' });
@@ -303,7 +333,7 @@ export class ChampionsScene extends Phaser.Scene {
 
   /** Collection : vignettes cadrées par rareté, la choisie se soulève ; défilement au pouce. */
   private rail(ids: string[]) {
-    const list = [...ids].sort((a, b) => ORDER.indexOf(item(a, 'skin')?.rarity ?? 'base') - ORDER.indexOf(item(b, 'skin')?.rarity ?? 'base'));
+    const list = this.order(); void ids;
     const S = 58, gap = 10, x = 16, w = DW - 32, y = DH - 12 - S, total = list.length * (S + gap) - gap, maxS = Math.max(0, total - w);
     const band = this.add.graphics();
     band.fillGradientStyle(0x14112a, 0x14112a, 0x14112a, 0x14112a, 0, 0, 0.65, 0.65).fillRect(-200, DH - 92, DW + 400, 26);
