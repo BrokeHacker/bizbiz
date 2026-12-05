@@ -18,6 +18,7 @@ import { view, type View } from '../view';
 import type { World, Person } from './world';
 import { LIVE, isUnlocked, count, type BId } from '../boosters';
 import { NESTS, KING, TEAM_COL, TEAM_CSS, TEAM_NAME } from '../data/brawl';
+import { PERKS } from '../powers';
 
 /** Zones tactiles du HUD (partagées avec la scène pour l'entrée). */
 /** Positions en coordonnées écran ; recalculées à chaque changement de taille (voir layout()). */
@@ -570,6 +571,20 @@ export class Renderer {
       if (m.dash > 0) for (let k = 1; k <= 4; k++) M.circle(m.x - m.vx * 0.012 * k, m.y - m.vy * 0.012 * k, 14 - k * 2, TEAM_COL[m.team], 0.35 - k * 0.07);
       if (m.stun > 0) for (let k = 0; k < 3; k++) { const a = this.w.t * 6 + k * 2.09; this.fxTxt.get('★', m.x + Math.cos(a) * 22, m.y - 26 + Math.sin(a) * 7, 14, '#ffe36e'); }
     }
+    // Pouvoirs signature (voir powers.ts).
+    const pk = this.w.pk(m), t = this.w.t;
+    if (pk?.hid) alpha *= other ? 0.18 : 0.3;
+    if (pk?.hid && !other) this.fxTxt.get('OMBRE', m.x, m.y - 40, 13, PERKS.ninja.css);
+    if (pk?.id === 'coccinelle') {
+      const P = PERKS.coccinelle, rdy = pk.cd <= 0;
+      if (rdy) { const pu = 0.5 + 0.5 * Math.sin(t * 5); M.ring(m.x, m.y, 27, 3, P.col, 0.55 + 0.3 * pu, 10, t * 25); M.circle(m.x, m.y, 25, P.col, 0.08 + 0.05 * pu); }
+      else M.ring(m.x, m.y, 27, 2, P.col, 0.35, 0, -Math.PI / 2, Math.PI * 2 * (1 - pk.cd / P.val[pk.tier]));
+    }
+    if (pk?.id === 'robot' && pk.on > 0) {
+      const sk = other ? m.skin || 'classique' : equipped('skin'), qa0 = Math.round(m.ang / (Math.PI / 8)) * (Math.PI / 8);
+      for (let k = 3; k >= 1; k--) this.mosImg.get(mosKey('a', 0, sk, true), m.x - m.vx * 0.03 * k, m.y - m.vy * 0.03 * k, 1, qa0, (0.5 - k * 0.12) * Math.min(1, pk.on * 3)).setTintFill(0x5fe3ff);
+      if (Math.random() < 0.5) M.line(m.x + rand(-14, 14), m.y + rand(-14, 14), m.x + rand(-22, 22), m.y + rand(-22, 22), 2, 0xfff176, 0.9);
+    }
     if (m.inv > 0 && Math.floor(m.inv * 12) % 2 === 0) return;
     M.circle(m.x, m.y, 30, 0xbee6ff, 0.08 * alpha); M.circle(m.x, m.y, 20, 0xbee6ff, 0.1 * alpha);
     if (m.germ) { const c = dzColor(m.germ), pu = 0.5 + 0.5 * Math.sin(this.w.t * 8); M.ring(m.x, m.y, 30, 3, c, 0.4 + 0.4 * pu, 6, -this.w.t * 30); this.mosImg.get('germ_w', m.x + 22, m.y - 22, 0.4).setTint(c); }
@@ -749,6 +764,7 @@ export class Renderer {
     // Sang porté (à droite du bouton pause)
     X.get('Sang porté', 68, 16, 13, T.dim, { ox: 0 });
     I.get('drop', 76, 42, 0.8);
+    this.perkBadge(300, 31);
     P.rect(90, 33, 132, 18, INK); P.rect(93, 36, 126, 12, 0x2a2244); P.rect(93, 36, 126 * Math.min(1, m.blood / 100), 12, m.blood < 1 ? 0x2a2244 : C.blood);
     X.get(Math.round(m.blood) + ' ml', 230, 42, 14, m.blood >= 99 ? T.gold : T.white, { ox: 0 });
     // Score au centre : Bleus · minuterie · Roses
@@ -764,11 +780,32 @@ export class Renderer {
     X.get(w.L.objText(w), cx, 84, 15, T.gold);
   }
 
+  /** Badge du pouvoir signature : icône + anneau de recharge (ou de mise en ombre pour Ninja). */
+  private perkBadge(x: number, y: number) {
+    const w = this.w, pk = w.pk(w.mos[w.me] || w.m); if (!pk) return;
+    const D = PERKS[pk.id], P = this.gHud, v = D.val[pk.tier], t = w.t;
+    const f = pk.id === 'ninja' ? (pk.hid ? 1 : Math.min(1, pk.still / v)) : pk.cd <= 0 ? 1 : 1 - pk.cd / v;
+    const rdy = pk.id === 'ninja' ? pk.hid : pk.cd <= 0, hot = pk.on > 0 || (pk.id === 'coccinelle' && pk.cd > v - 0.6);
+    P.circle(x, y, 16, INK, 0.95); P.circle(x, y, 13, rdy ? 0x2a2550 : 0x1c1934);
+    if (hot) P.circle(x, y, 13, 0xffffff, 0.35 + 0.3 * Math.sin(t * 30));
+    P.ring(x, y, 15, 3, D.col, rdy ? 0.95 : 0.5, 0, -Math.PI / 2, Math.PI * 2 * f);
+    const a = rdy ? 1 : 0.45;
+    if (pk.id === 'robot') {
+      P.line(x + 3, y - 9, x - 4, y + 1, 3, 0xfff176, a); P.line(x - 4, y + 1, x + 4, y - 1, 3, 0xfff176, a); P.line(x + 4, y - 1, x - 3, y + 9, 3, 0xfff176, a);
+    } else if (pk.id === 'coccinelle') {
+      P.circle(x, y, 8, 0xff3b4e, a); P.rect(x - 1, y - 8, 2, 16, INK, a);
+      for (const [dx, dy] of [[-4, -3], [4, -3], [-4, 3], [4, 3]]) P.rect(x + dx - 1, y + dy - 1, 3, 3, INK, a);
+    } else {
+      P.circle(x, y, 8, D.col, a); P.rect(x - 8, y - 3, 16, 5, INK, a); P.rect(x - 5, y - 2, 3, 2, 0xffffff, a); P.rect(x + 2, y - 2, 3, 2, 0xffffff, a);
+    }
+  }
+
   /** HUD paysage des niveaux solo : une seule barre (vies + sang à gauche, heure au centre, score à droite). */
   private hudWideSolo() {
     const w = this.w, m = w.m, L = w.L, P = this.gHud, X = this.hudTxt, I = this.hudImg, VW = this.v.VW, cx = VW / 2;
     P.rect(0, 0, VW, 62, 0x0c0a1c, 0.93); P.rect(0, 62, VW, 3, C.border);
     for (let i = 0; i < Math.max(3, m.lives); i++) I.get(i < m.lives ? 'life' : 'life_off', 84 + i * 34, 19, 1);
+    this.perkBadge(84 + Math.max(3, m.lives) * 34 + 4, 20);
     I.get('drop', 76, 45, 0.7);
     P.rect(88, 37, 136, 16, INK); P.rect(90, 39, 132, 12, 0x2a2244);
     P.rect(90, 39, 132 * Math.min(1, m.blood / 100), 12, m.blood < 25 ? 0xff3355 : C.blood);
@@ -816,6 +853,7 @@ export class Renderer {
     if (this.wide) { if (w.brawl) this.hudWide(); else this.hudWideSolo(); } else {
       P.rect(0, 0, VW, 90, 0x0c0a1c, 0.94); P.rect(0, 90, VW, 3, C.border); P.rect(0, 93, VW, 48, 0x0c0a1c, 0.55);
       if (!w.brawl) for (let i = 0; i < Math.max(3, m.lives); i++) I.get(i < m.lives ? 'life' : 'life_off', 30 + i * 40, 27, 1);
+      this.perkBadge(w.brawl ? 140 : 30 + Math.max(3, m.lives) * 40 + 6, 27);
       if (w.brawl) X.get('Sang porté', 16, 27, 15, T.dim, { ox: 0 });
       I.get('drop', 22, 63, 1);
       P.rect(39, 51, 156, 22, INK); P.rect(42, 54, 150, 16, 0x2a2244);

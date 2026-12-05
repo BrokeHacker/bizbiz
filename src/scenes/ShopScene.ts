@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { perkOf } from '../powers';
 import { W, T, C, NUM, FONT } from '../config';
 import { CosFx } from '../game/cosfx';
 import { TxtPool } from '../game/pools';
@@ -558,6 +559,8 @@ export class ShopScene extends Phaser.Scene {
     y += 42; const rc = chip(this, 0, 0, RARITY[it.rarity].label.toUpperCase(), pR, 17, 150 * U);
     rc.g.setPosition(x + rc.w / 2, y); rc.t.setPosition(x + rc.w / 2, y - 1); add(rc.g); add(rc.t);
     y += 22; const ds = add(text(this, x, y + 4, it.desc, 15, '#ffffff', { align: 'left', wordWrap: { width: 210 * U }, lineSpacing: 2 }).setOrigin(0, 0));
+    const pkC = it.kind === 'skin' ? perkOf(it.id) : null;
+    if (pkC) { y += ds.height + 10; const pt = add(hd(this, x, y + 8, pkC.icon + ' ' + pkC.name + ' : ', 14, pkC.css).setOrigin(0, 0.5)); y += 2; add(text(this, x + pt.width, y + 6, pkC.desc, 13, '#ffffff').setOrigin(0, 0.5)); y -= ds.height - 6; }
     y += ds.height + 38; const bw = 170 * U, bx = x + bw / 2;
     if (isEq) { const c = chip(this, bx, y, '✓ ÉQUIPÉ', PAL.green, 17, bw); add(c.g); add(c.t); }
     else if (own) { const b = add(gbtn(this, bx, y, bw, 46, 'ÉQUIPER', PAL.green, () => { equip(it); sfx.play('power'); this.toast(it.name + ' équipé !'); this.render(); }, 19).c); this.tweens.add({ targets: b, scale: 1.06, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); }
@@ -675,7 +678,11 @@ export class ShopScene extends Phaser.Scene {
     const cat = KIND_LABEL[it.kind];
     const ch1 = chip(this, ix, Y0 + 60, `${R.label.toUpperCase()} · ${cat.toUpperCase()}`, p, 12); c.add(ch1.g); c.add(ch1.t);
     c.add(hd(this, ix, Y0 + 104, it.name, 34, '#ffffff', { wordWrap: { width: iw }, align: 'center' }));
-    c.add(text(this, ix, Y0 + 150, it.desc, 15, '#e4def9', { wordWrap: { width: iw } }).setOrigin(0.5, 0));
+    const pkD = it.kind === 'skin' ? perkOf(it.id) : null;
+    if (pkD) {
+      c.add(hd(this, ix, Y0 + 152, pkD.icon + ' POUVOIR : ' + pkD.name.toUpperCase(), 15, pkD.css));
+      c.add(text(this, ix, Y0 + 176, pkD.desc, 15, '#ffffff', { wordWrap: { width: iw } }));
+    } else c.add(text(this, ix, Y0 + 150, it.desc, 15, '#e4def9', { wordWrap: { width: iw } }).setOrigin(0.5, 0));
     if (it.kind === 'skin' && isChampion(it.id)) {
       const sy2 = Y0 + 232, bw = iw - 150, x0 = ix - iw / 2;
       well(g, x0 - 8, sy2 - 20, iw + 16, 92, 14, 0x2a2270);

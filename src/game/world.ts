@@ -1,4 +1,6 @@
 import { power, type Power } from '../champions';
+import { equipped } from '../cosmetics';
+import { PERKS, perkOf, mkPerk, type PerkState } from '../powers';
 import { W, H } from '../config';
 import { Plan, type Rect } from './rooms';
 import { THROW, LINES, type Level, type PersonDef, type GuardDef } from '../data/levels';
@@ -57,6 +59,8 @@ export interface Mos {
   id: string; name: string; skin: string; team: number; room: number; nx?: number; ny?: number; gone?: boolean;
   /** Bzzrawl! : étourdi, dard en cours, recharge du dard, réapparition, n° de réapparition, sang rapporté. */
   stun: number; dash: number; dashCd: number; dashHit: boolean; respawn: number; spawn: number; dep: number;
+  /** Pouvoir signature du champion (null = aucun). */
+  pk?: PerkState | null;
 }
 const mkMos = (): Mos => ({ x: 470, y: 700, vx: 0, vy: 0, tx: 470, ty: 700, lives: 3, blood: 70, bite: null, inv: 0, wing: 0, dead: 0, ang: 0, germ: null, blow: 0, id: '', name: '', skin: '', team: 0, room: 0, stun: 0, dash: 0, dashCd: 0, dashHit: false, respawn: 0, spawn: 0, dep: 0 });
 
@@ -597,8 +601,29 @@ export class World {
     if (this.baby) { this.baby.alert += 22; this.float(this.baby.x, this.baby.y - 70, 'Chuuut !', '#9be7ff'); }
     if (this.m.bite && this.m.bite.p === p) this.m.bite = null;
   }
+  /** Pouvoir signature d'un moustique (créé à la demande). */
+  pk(m: Mos = this.m): PerkState | null {
+    if (m.pk === undefined) {
+      const local = m === (this.mos[this.me] || this.m), id = (local ? equipped('skin') : m.skin) || 'classique';
+      m.pk = perkOf(id) ? mkPerk(id, local ? this.pow.lvl : 1) : null;
+    }
+    return m.pk;
+  }
+  /** Ninja caché (invisible pour les dormeurs et les gardes). */
+  hid(m: Mos = this.m) { return !!m.pk?.hid; }
+  private reveal(m: Mos) {
+    const k = m.pk; if (!k?.hid) return; k.hid = false; k.still = 0;
+    this.burst(m.x, m.y, 10, [0x2a2240, 0x6b5a9a, 0xb69cff], [40, 140], 0.45, [3, 6]);
+  }
   loseLife(txt: string) {
-    const m = this.m;
+    const m = this.m, pk = this.pk(m);
+    // Coccinelle : la carapace encaisse une tape, puis se recharge.
+    if (pk?.id === 'coccinelle' && pk.cd <= 0 && txt !== 'ÉPUISÉ !' && m.dead <= 0) {
+      pk.cd = PERKS.coccinelle.val[pk.tier]; m.inv = 1.2; m.bite = null; this.shake = Math.max(this.shake, 9); this.onSfx('shell');
+      this.burst(m.x, m.y, 18, [0xff3b4e, 0x1a1414, 0xff3b4e, 0xffe0e0], [90, 280], 0.6, [3, 5], 36);
+      this.float(m.x, m.y - 30, 'CARAPACE !', '#ff6b78', true); return;
+    }
+    this.reveal(m);
     // Résistance du champion : une chance d'encaisser le coup sans dommage.
     if (txt !== 'ÉPUISÉ !' && m.dead <= 0 && Math.random() < this.pow.dodge) {
       m.inv = 1; m.bite = null; this.shake = Math.max(this.shake, 6); this.onSfx('hit');
@@ -623,6 +648,11 @@ export class World {
   /* ---------- Mises à jour ---------- */
   updMos(dt: number) {
     const m = this.m; m.wing += dt * 70; if (m.inv > 0) m.inv -= dt;
+    const pk = this.pk(m);
+    if (pk) {
+      if (pk.cd > 0) pk.cd = Math.max(0, pk.cd - dt); if (pk.on > 0) pk.on = Math.max(0, pk.on - dt);
+      if (pk.hid && (m.dash > 0 || m.stun > 0 || m.bite || m.dead > 0 || m.blow > 0)) this.reveal(m);
+    }
     if (m.dashCd > 0) m.dashCd = Math.max(0, m.dashCd - dt);
     if (this.brawl && m.dead > 0 && !this.puppet) { m.respawn -= dt; if (m.respawn <= 0) { this.spawnAt(m.spawn); return; } }
     if (m.stun > 0 && m.dead <= 0) {
@@ -648,20 +678,34 @@ export class World {
       m.ang += dt * 25; return;
     }
     const spd = this.boost.speed * this.pow.speed, J = m === this.m ? this.joy : null;
-    let MAX = 470 * spd;
+    let MAX = 470 * spd * (pk?.on ? 1.45 : 1);
+    const v0 = Math.hypot(m.vx, m.vy), wob = pk?.hid ? 0.12 : 1, tg0 = J ? null : this.steerPt();
+    // Intention du joueur : direction du joystick, ou vers le point visé.
+    const ix = J ? J[0] : tg0!.x - m.x, iy = J ? J[1] : tg0!.y - m.y, im = J ? Math.hypot(ix, iy) : Math.hypot(ix, iy) / 120;
+    // Volt : virage serré à pleine vitesse → décharge (on repart net dans la nouvelle direction).
+    if (pk?.id === 'robot' && pk.cd <= 0 && v0 > 200 && im > 0.5 && angDiff(Math.atan2(iy, ix), Math.atan2(m.vy, m.vx)) > 1.2) {
+      pk.cd = PERKS.robot.val[pk.tier]; pk.on = 0.55; MAX = 470 * spd * 1.45;
+      const a = Math.atan2(iy, ix); m.vx = Math.cos(a) * MAX; m.vy = Math.sin(a) * MAX; this.onSfx('zap');
+      this.burst(m.x, m.y, 14, [0x5fe3ff, 0xfff176, 0xffffff], [120, 320], 0.4, [2, 3]);
+    }
     if (J) {
       // Joystick : on vise une vitesse (et non un point) → réponse immédiate, freinage net quand on relâche le pouce.
       const vx = J[0] * MAX, vy = J[1] * MAX, k = Math.min(1, dt * 11);
       m.vx += (vx - m.vx) * k; m.vy += (vy - m.vy) * k;
-      const wt = this.t * 7; m.vx += Math.sin(wt * 1.3) * 140 * dt; m.vy += Math.cos(wt * 1.7) * 140 * dt;
+      const wt = this.t * 7; m.vx += Math.sin(wt * 1.3) * 140 * wob * dt; m.vy += Math.cos(wt * 1.7) * 140 * wob * dt;
       MAX *= Math.max(1, Math.hypot(J[0], J[1])); m.tx = m.x + m.vx * 0.2; m.ty = m.y + m.vy * 0.2;
     } else {
-      const tg = this.steerPt(), ac = 28 * spd * spd, ax = (tg.x - m.x) * ac - m.vx * 7.5, ay = (tg.y - m.y) * ac - m.vy * 7.5;
+      const tg = tg0!, ac = 28 * spd * spd, ax = (tg.x - m.x) * ac - m.vx * 7.5, ay = (tg.y - m.y) * ac - m.vy * 7.5;
       m.vx += ax * dt; m.vy += ay * dt;
-      const wt = this.t * 7; m.vx += Math.sin(wt * 1.3) * 380 * dt; m.vy += Math.cos(wt * 1.7) * 380 * dt;
+      const wt = this.t * 7; m.vx += Math.sin(wt * 1.3) * 380 * wob * dt; m.vy += Math.cos(wt * 1.7) * 380 * wob * dt;
     }
     const sp = Math.hypot(m.vx, m.vy); if (sp > MAX) { m.vx *= MAX / sp; m.vy *= MAX / sp; }
     this.moveMos(clamp(m.x + m.vx * dt, this.bounds.x0 + 8, this.bounds.x1 - 8), clamp(m.y + m.vy * dt, this.bounds.y0 + 98, this.bounds.y1 - 8));
+    // Ninja : immobile assez longtemps → disparaît ; bouger le révèle.
+    if (pk?.id === 'ninja') {
+      if (im < (J ? 0.15 : 0.3)) { pk.still += dt; if (!pk.hid && pk.still >= PERKS.ninja.val[pk.tier]) { pk.hid = true; this.onSfx('vanish'); this.burst(m.x, m.y, 12, [0x2a2240, 0x6b5a9a, 0xb69cff], [30, 110], 0.6, [4, 7]); } }
+      else this.reveal(m);
+    }
     if (sp > 40) { let da = Math.atan2(m.vy, m.vx) - m.ang; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283; m.ang += da * Math.min(1, dt * 10); }
     if (!this.puppet && !this.brawl) { m.blood -= 2.3 * this.boost.drain * dt; if (m.blood <= 0) { m.blood = 55; this.loseLife('ÉPUISÉ !'); } }
   }
@@ -673,7 +717,7 @@ export class World {
     p.bubT -= dt; p.zt += dt; if (p.hsHint > 0) p.hsHint -= dt; if (p.exposedT > 0) p.exposedT -= dt;
     let stim = false;
     this.updPose(p, dt);
-    if (p.state !== 'rage' && m.dead <= 0 && this.here(p)) {
+    if (p.state !== 'rage' && m.dead <= 0 && !this.hid(m) && this.here(p)) {
       const d = Math.min(dist(m.x, m.y, g.e1x, g.e1y), dist(m.x, m.y, g.e2x, g.e2y)), R = 85;
       if (d < R) {
         if (p.headset > 0) { if (p.hsHint <= 0) { this.float(g.hx, g.hy - 50, 'Il entend rien… (casque)', '#9be7ff'); p.hsHint = 2.5; } }
@@ -703,7 +747,7 @@ export class World {
       if (p.throwing) this.updThrow(p, dt);
       else if (!p.hand) {
         if (!busy) {
-          const bp = this.bodyPos(p), reach = this.light > 0 ? 520 : (standing ? 200 : 285), d = dist(m.x, m.y, bp.x, bp.y), ready = m.dead <= 0 && p.st > p.pause && this.here(p);
+          const bp = this.bodyPos(p), reach = this.light > 0 ? 520 : (standing ? 200 : 285), d = dist(m.x, m.y, bp.x, bp.y), ready = m.dead <= 0 && !this.hid(m) && p.st > p.pause && this.here(p);
           if (p.slaps <= 0 && p.awake) {
             // Éveillé en permanence : il reprend des forces au lieu de se rendormir.
             if (standing) p.pose = 'returning';
@@ -722,13 +766,14 @@ export class World {
       } else {
         const h = p.hand; h.t += dt;
         if (h.phase === 'wind') {
-          const f = Math.min(1, dt * (2.3 + lv * 0.5)); h.x += (m.x - h.x) * f; h.y += (m.y - h.y) * f;
+          const f = this.hid(m) ? 0 : Math.min(1, dt * (2.3 + lv * 0.5)); h.x += (m.x - h.x) * f; h.y += (m.y - h.y) * f;
           if (h.t >= h.wind) {
             h.phase = 'slap'; h.t = 0; this.onSfx('slap'); this.shake = Math.max(this.shake, 6);
             if (this.has(p, 'hoquet')) { h.x += rand(-70, 70); h.y += rand(-70, 70); this.float(h.x, h.y - 40, 'HIC ! Raté', '#ffc777'); }
             this.burst(h.x, h.y, 10, [0xfff0c8], [80, 200], 0.35, [2, 2], 30);
             if (this.baby && dist(h.x, h.y, this.baby.x, this.baby.y) < 180) { this.baby.alert += 30; this.float(this.baby.x, this.baby.y - 70, 'Le bébé bouge…', '#9be7ff'); }
-            if (m.inv <= 0 && m.dead <= 0 && dist(m.x, m.y, h.x, h.y) < 46) { this.say(p, pick(LINES.hit)); this.loseLife('SPLAT !'); }
+            if (m.inv <= 0 && m.dead <= 0 && !this.hid(m) && dist(m.x, m.y, h.x, h.y) < 46) { this.say(p, pick(LINES.hit)); this.loseLife('SPLAT !'); }
+            else if (this.hid(m)) this.say(p, 'Il a… disparu ?!', 1.2);
             else this.say(p, pick(LINES.miss), 1.2);
           }
         } else if (h.t > 0.35) { p.hand = null; p.slaps--; p.alert = Math.max(45, p.alert - 10); this.resetAtk(p, 0.15, 0.9); }
@@ -758,7 +803,7 @@ export class World {
 
   /** Repéré (garde, lampe, explosion…) : tout le monde se réveille un peu. */
   spot(x: number, y: number, txt: string, src?: Person) {
-    if (this.spotCd > 0 || this.m.dead > 0 || this.boost.panne > 0) return;
+    if (this.spotCd > 0 || this.m.dead > 0 || this.boost.panne > 0 || this.hid()) return;
     this.spotted++; this.spotCd = 2.2; this.onSfx('spot'); this.float(x, y - 34, txt, '#ffe08a', true);
     for (const q of this.people) if (q.state !== 'rage' && !q.out) q.alert = Math.min(100, q.alert + (q === src ? 100 : 45));
     if (this.L.maxSpotted !== undefined && this.spotted > this.L.maxSpotted && !this.pending) { this.pending = 'spotted'; this.endT = 1.4; }

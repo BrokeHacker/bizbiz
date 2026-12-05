@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { perkOf, tierOf, nextTierLvl } from '../powers';
 import { T, FONT } from '../config';
 import { responsiveMenu, view } from '../view';
 import { save, persist } from '../save';
@@ -206,7 +207,14 @@ export class ChampionsScene extends Phaser.Scene {
     text(this, x + 1, 152, ROLE[id] || 'Équilibré', 14, RARITY[rar].css).setOrigin(0, 0.5);
 
     const it = item(id, 'skin');
-    if (it?.desc) text(this, x + 1, 176, it.desc, 12, '#e4def9', { align: 'left', wordWrap: { width: 180 }, lineSpacing: 2 }).setOrigin(0, 0);
+    const pk = perkOf(id);
+    if (pk) {
+      // Pouvoir signature : nom, effet, palier atteint (3 / 6 / 9).
+      const tr = tierOf(level(id)), nx = nextTierLvl(level(id));
+      hd(this, x + 1, 180, pk.icon + ' ' + pk.name.toUpperCase(), 14, pk.css).setOrigin(0, 0.5);
+      text(this, x + 1, 199, pk.desc, 12, '#ffffff').setOrigin(0, 0.5);
+      text(this, x + 1, 216, pk.tiers[tr] + (nx ? ` · mieux au niv. ${nx}` : ' · max'), 11, '#c9c0f5').setOrigin(0, 0.5);
+    } else if (it?.desc) text(this, x + 1, 176, it.desc, 12, '#e4def9', { align: 'left', wordWrap: { width: 180 }, lineSpacing: 2 }).setOrigin(0, 0);
     const y = 238, g = this.add.graphics(), CW = 174; // cartouche : laisse 14 px d'air avant la flèche ‹
     // Cartouche en relief sous la fiche
     g.fillStyle(OUT).fillRoundedRect(x - 3, y - 9, CW + 6, 68, 16).fillStyle(0x2a2270).fillRoundedRect(x, y - 6, CW, 62, 14)
