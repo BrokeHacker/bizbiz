@@ -76,5 +76,12 @@ def main(ids):
     fh.write('// Généré par tools/light/build.py — ne pas modifier à la main.\n')
     fh.write('/** Niveaux qui ont un éclairage calculé (pixelcore) : id → nombre de pièces. Cartes dans public/light/. */\n')
     fh.write('export const LIGHTMAPS: Record<string, number> = ' + json.dumps(dict(sorted(done.items()))).replace('"', "'").replace("':", "':").replace(', ', ', ') + ';\n')
+  import base64, glob
+  with open(os.path.join(ROOT, 'src', 'data', 'lightmapsData.ts'), 'w') as fd:
+    fd.write('// Généré par tools/light/build.py : cartes de lumière en base64 (secours si light/*.png ne charge pas).\n')
+    fd.write('const D: Record<string, string> = {\n')
+    for f in sorted(glob.glob(os.path.join(OUT, '*.png'))):
+      fd.write("  '%s': '%s',\n" % (os.path.basename(f)[:-4], base64.b64encode(open(f, 'rb').read()).decode()))
+    fd.write('};\nexport default D;\n')
 
 if __name__ == '__main__': main(sys.argv[1:])

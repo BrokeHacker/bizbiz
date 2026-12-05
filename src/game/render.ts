@@ -98,10 +98,19 @@ export class Renderer {
         this.addW(m); this.addW(a); return { m, a };
       });
     };
-    const missing = keys.filter(k => !sc.textures.exists(k + '_m'));
-    if (!missing.length) { make(); return; }
-    for (const k of missing) { const f = k.slice(6); sc.load.image(k + '_m', `light/${f}_m.png`); sc.load.image(k + '_a', `light/${f}_a.png`); }
-    sc.load.once('complete', make); sc.load.start();
+    const names = keys.flatMap(k => [k + '_m', k + '_a']).filter(t => !sc.textures.exists(t));
+    if (!names.length) { make(); return; }
+    // Balises <img> plutôt que le chargeur Phaser (XHR) : certains hébergeurs (page partagée,
+    // WebView) bloquent les requêtes XHR. En dernier recours : copie intégrée en base64.
+    const img = (src: string) => new Promise<HTMLImageElement>((ok, ko) => {
+      const im = new Image(); im.onload = () => ok(im); im.onerror = ko; im.src = src;
+    });
+    const add = (t: string, im: HTMLImageElement) => { if (!sc.textures.exists(t)) sc.textures.addImage(t, im); };
+    Promise.all(names.map(t => img(`light/${t.slice(6)}.png`).then(im => add(t, im))))
+      .catch(() => import('../data/lightmapsData').then(({ default: D }) =>
+        Promise.all(names.filter(t => !sc.textures.exists(t)).map(t => img('data:image/png;base64,' + D[t.slice(6)]).then(im => add(t, im))))))
+      .then(make)
+      .catch(e => console.warn('[lumière] cartes indisponibles', e));
   }
 
   destroy() { this.scene.cameras.remove(this.hudCam); }
