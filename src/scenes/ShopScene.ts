@@ -424,7 +424,7 @@ export class ShopScene extends Phaser.Scene {
   private fanPos = 0; private fanDeal = true;
   private fan: null | { list: Item[]; n: number; loop: boolean; cards: { c: Phaser.GameObjects.Container; j: number }[]; fcx: number; R: number; pivot: number; CH: number; SP: number; rect: Phaser.Geom.Rectangle; lay: (p: number, t?: number) => void; tick: number } = null;
   private fanDrag: null | { x0: number; p0: number; lx: number; lt: number; v: number; moved: boolean } = null;
-  private fanTw?: Phaser.Tweens.Tween;
+  private fanTw?: Phaser.Tweens.Tween; private fanWob?: Phaser.Tweens.Tween;
   private wrapO(o: number, n: number) { return ((o % n) + n * 1.5) % n - n / 2; }
   private fanSnap(target: number) {
     const F = this.fan; if (!F) return;
@@ -442,7 +442,7 @@ export class ShopScene extends Phaser.Scene {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       const F = this.fan; if (this.tab !== 'style' || this.detail || !F) return;
       const q = wp(p); if (!F.rect.contains(q.x, q.y)) return;
-      this.fanTw?.stop(); this.fanDrag = { x0: q.x, p0: this.fanPos, lx: q.x, lt: this.time.now, v: 0, moved: false };
+      this.fanTw?.stop(); this.fanWob?.stop(); this.fanDrag = { x0: q.x, p0: this.fanPos, lx: q.x, lt: this.time.now, v: 0, moved: false };
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       const F = this.fan, d = this.fanDrag; if (!F || !d || !p.isDown) return;
@@ -458,7 +458,7 @@ export class ShopScene extends Phaser.Scene {
       if (d.moved) { this.fanSnap(Math.round(this.fanPos - d.v * 4.5)); return; }
       // Toucher : la carte sous le doigt
       const q = wp(p), dx = q.x - F.fcx, half = F.CH * 0.36, o = Math.abs(dx) < half ? 0 : Math.sign(dx) * Math.max(1, Math.round((Math.abs(dx) - half) / F.SP + 0.5));
-      if (q.y < F.pivot - F.CH * 0.55 && o === 0) return;
+      if (q.y < F.pivot - F.CH * 0.6 && o === 0) return;
       if (o === 0) {
         const it = this.sel; if (!it) return; sfx.play('click');
         if (owned(it) && it.id !== equipped(it.kind)) { equip(it); sfx.play('power'); this.cameras.main.flash(180, 255, 230, 120); this.toast(it.name + ' équipé !'); this.render(); }
@@ -490,38 +490,53 @@ export class ShopScene extends Phaser.Scene {
     });
     add(text(this, A.x + A.w - 4, A.y + 48, 'Glisse pour battre les cartes', 12, '#d9d3ff').setOrigin(1, 0.5));
     add(text(this, A.x + A.w - 4, A.y + 66, owned(it) && it.id !== eq ? 'Touche la carte : équiper' : 'Touche la carte : voir en grand', 12, '#ffe27a').setOrigin(1, 0.5));
-    // La main de cartes (repère du concept : 844 × 390, cartes 130 × 180, choisie 160 × 220)
-    const CW = 160 * U, CH = 220 * U, SP = 86 * U, Y = (cy: number) => bot - (390 - cy) * U;
-    const selY = Y(300) - 60 * U;
-    add(glowAt(this, fcx, selY, CW * 2.6, CH * 1.8, pR[0], 0.75));
-    const rays = add(this.add.image(fcx, selY, 'ch_rays').setTint(pR[2]).setDisplaySize(CH * 2.4, CH * 2.4).setAlpha(0.35).setBlendMode(Phaser.BlendModes.ADD));
-    this.tweens.add({ targets: rays, angle: 360, duration: 18000, repeat: -1 });
+    // La main de cartes : la choisie prend toute la hauteur, les autres débordent en bas comme une main
+    const SH = Math.min(bot - A.y - 68, A.w * 0.42), SW = SH * 0.72, NS = 0.7, SP = SW * 0.5, selY = bot - 12 - SH / 2;
+    // Vignette : les bords s'assombrissent, le centre est éclairé
+    const beam = add(this.add.graphics().setBlendMode(Phaser.BlendModes.ADD));
+    beam.fillStyle(pR[2], 0.12).fillPoints([{ x: fcx - SW * 0.25, y: A.y + 20 }, { x: fcx + SW * 0.25, y: A.y + 20 }, { x: fcx + SW * 1.1, y: bot }, { x: fcx - SW * 1.1, y: bot }], true);
+    add(glowAt(this, fcx, selY, SW * 3.2, SH * 1.9, pR[0], 0.9));
+    const rays = add(this.add.image(fcx, selY, 'ch_rays').setTint(pR[2]).setDisplaySize(SH * 2.6, SH * 2.6).setAlpha(0.5).setBlendMode(Phaser.BlendModes.ADD));
+    this.tweens.add({ targets: rays, angle: 360, duration: 14000, repeat: -1 });
     const shown: number[] = [], span = loop ? 5 : n;
     for (let o = -span; o <= span; o++) { const j = loop ? ((si + o) % n + n) % n : si + o; if (j >= 0 && j < n && !shown.includes(j)) shown.push(j); }
     const fanC = add(this.add.container(0, 0));
-    const cards = shown.map(j => { const c = this.add.container(0, 0); fanC.add(c); this.card(c, list[j], CW, CH, j === si, list[j].id === eq); return { c, j }; });
+    const cards = shown.map(j => { const c = this.add.container(0, 0); fanC.add(c); this.card(c, list[j], SW, SH, j === si, list[j].id === eq); return { c, j }; });
+    const nh = SH * NS;
     const lay = (pos: number, t = 1) => {
       for (const { c, j } of cards) {
         let o = j - pos; if (loop) o = this.wrapO(o, n);
         const ao = Math.abs(o), vis = ao < 5.2; c.setVisible(vis); if (!vis) continue;
-        const w = Math.max(0, 1 - ao), ot = o * t;
-        c.setPosition(fcx + ot * SP + Math.sign(o) * Math.min(1, ao) * 22 * U * t, Y(300 + Math.pow(Math.abs(ot), 1.6) * 10) + 18 * U - 60 * U * w);
-        c.setAngle(ot * 9 * (1 - w * 0.999)).setScale(0.8125 + 0.1875 * w);
+        const w = Math.max(0, 1 - ao), ot = o * t, side = Math.sign(o) * Math.min(1, ao) * SW * 0.2 * t;
+        const yN = bot - nh * 0.36 + Math.pow(Math.abs(ot), 1.5) * 16 * U;
+        c.setPosition(fcx + ot * SP + side, yN + (selY - yN) * w);
+        c.setAngle(ot * 9 * (1 - w)).setScale(NS + (1 - NS) * w);
         c.setDepth(100 - ao * 10);
       }
       fanC.sort('depth');
     };
-    this.fan = { list, n, loop, cards, fcx, R: 0, pivot: selY, CH, SP, rect: new Phaser.Geom.Rectangle(A.x - 18, selY - CH * 0.6, A.w + 36, bot - selY + CH * 0.6), lay, tick: Math.round(this.fanPos) };
+    this.fan = { list, n, loop, cards, fcx, R: 0, pivot: selY, CH: SH, SP, rect: new Phaser.Geom.Rectangle(A.x - 18, A.y + 40, A.w + 36, bot - A.y - 40), lay, tick: Math.round(this.fanPos) };
     lay(this.fanPos);
-    if (this.fanDeal) { this.fanDeal = false; const pr = { t: 0 }; this.tweens.add({ targets: pr, t: 1, duration: 560, ease: 'Back.out', onUpdate: () => lay(this.fanPos, pr.t) }); }
+    const selC = cards.find(k => k.j === si)!.c;
+    if (this.fanDeal) { this.fanDeal = false; const pr = { t: 0 }; this.tweens.add({ targets: pr, t: 1, duration: 620, ease: 'Back.out', onUpdate: () => lay(this.fanPos, pr.t) }); }
+    else { // la nouvelle carte saute au visage
+      selC.setScale(0.8); selC.y += 40;
+      this.tweens.add({ targets: selC, scale: 1, y: selY, duration: 340, ease: 'Back.out(2.2)' });
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2, sp = add(this.add.image(fcx, selY, 'star').setTint(k % 2 ? 0xffe27a : pR[2]).setScale(1.4).setBlendMode(Phaser.BlendModes.ADD));
+        this.tweens.add({ targets: sp, x: fcx + Math.cos(a) * SW * 0.95, y: selY + Math.sin(a) * SH * 0.6, scale: 0, angle: 180, duration: 520, ease: 'Cubic.out', onComplete: () => sp.destroy() });
+      }
+    }
+    // Elle flotte et se balance doucement
+    this.fanWob = this.tweens.add({ targets: selC, angle: { from: -2.2, to: 2.2 }, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 360 });
     // Fiche flottante en haut à gauche, comme sur le concept
     const own = owned(it), isEq = it.id === eq, lk = !own && it.rarity !== 'pass' ? locked(it) : null, q = it.quest, x = A.x + 4;
     let y = A.y + 30;
-    const nm = add(hd(this, x, y, it.name, 40).setOrigin(0, 0.5)); if (nm.width > 230 * U) nm.setScale(230 * U / nm.width);
-    y += 36; const rc = chip(this, 0, 0, RARITY[it.rarity].label.toUpperCase(), pR, 15, 150 * U);
+    const nm = add(hd(this, x, y + 4, it.name, 50).setOrigin(0, 0.5)); if (nm.width > 250 * U) nm.setScale(250 * U / nm.width); this.tweens.add({ targets: nm, scale: { from: nm.scale * 1.25, to: nm.scale }, duration: 300, ease: 'Back.out' });
+    y += 42; const rc = chip(this, 0, 0, RARITY[it.rarity].label.toUpperCase(), pR, 17, 150 * U);
     rc.g.setPosition(x + rc.w / 2, y); rc.t.setPosition(x + rc.w / 2, y - 1); add(rc.g); add(rc.t);
-    y += 22; const ds = add(text(this, x, y, it.desc, 14, '#ffffff', { align: 'left', wordWrap: { width: 210 * U }, lineSpacing: 2 }).setOrigin(0, 0));
-    y += ds.height + 30; const bw = 150 * U, bx = x + bw / 2;
+    y += 22; const ds = add(text(this, x, y + 4, it.desc, 15, '#ffffff', { align: 'left', wordWrap: { width: 210 * U }, lineSpacing: 2 }).setOrigin(0, 0));
+    y += ds.height + 38; const bw = 170 * U, bx = x + bw / 2;
     if (isEq) { const c = chip(this, bx, y, '✓ ÉQUIPÉ', PAL.green, 17, bw); add(c.g); add(c.t); }
     else if (own) { const b = add(gbtn(this, bx, y, bw, 46, 'ÉQUIPER', PAL.green, () => { equip(it); sfx.play('power'); this.toast(it.name + ' équipé !'); this.render(); }, 19).c); this.tweens.add({ targets: b, scale: 1.06, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); }
     else if (it.rarity === 'pass') add(gbtn(this, bx, y, bw, 46, 'BZZ PASS', PAL.red, () => this.openPass(), 19).c);
@@ -531,23 +546,26 @@ export class ShopScene extends Phaser.Scene {
   }
   /** Carte d'objet façon concept : cadre à la couleur de rareté, bandeau en haut, grand sprite, dessinée autour de (0,0). */
   private card(c: Phaser.GameObjects.Container, it: Item, w: number, h: number, sel: boolean, isEq: boolean) {
-    const own = owned(it), p = rp(it.rarity), g = this.add.graphics(), r = 18, bh = sel ? 28 : 24;
-    if (sel) { const sg = glowAt(this, 0, 0, w * 2, h * 1.6, 0xffe27a, 0.9); c.add(sg); this.tweens.add({ targets: sg, alpha: 0.55, duration: 700, yoyo: true, repeat: -1 }); g.fillStyle(OUT).fillRoundedRect(-w / 2 - 12, -h / 2 - 12, w + 24, h + 24, r + 10).fillStyle(0xffe27a).fillRoundedRect(-w / 2 - 9, -h / 2 - 9, w + 18, h + 18, r + 8).fillStyle(0xfff3b0).fillRoundedRect(-w / 2 - 6, -h / 2 - 7, w + 12, 5, 3); }
+    const own = owned(it), p = rp(it.rarity), g = this.add.graphics(), r = 22, bh = 34;
+    if (sel) { const sg = glowAt(this, 0, 0, w * 2, h * 1.6, 0xffe27a, 0.9); c.add(sg); this.tweens.add({ targets: sg, alpha: 0.55, duration: 700, yoyo: true, repeat: -1 }); g.fillStyle(OUT).fillRoundedRect(-w / 2 - 15, -h / 2 - 15, w + 30, h + 30, r + 12).fillStyle(0xd98a1c).fillRoundedRect(-w / 2 - 12, -h / 2 - 12, w + 24, h + 24, r + 10).fillStyle(0xffe27a).fillRoundedRect(-w / 2 - 12, -h / 2 - 12, w + 24, h + 19, r + 10).fillStyle(0xfff3b0).fillRoundedRect(-w / 2 - 6, -h / 2 - 7, w + 12, 5, 3); }
     g.fillStyle(0x000000, 0.35).fillRoundedRect(-w / 2 - 3, -h / 2 + 3, w + 6, h + 6, r + 3);
     g.fillStyle(OUT).fillRoundedRect(-w / 2 - 3, -h / 2 - 3, w + 6, h + 6, r + 3);
-    g.fillStyle(p[0]).fillRoundedRect(-w / 2, -h / 2, w, h, r);
-    g.fillStyle(mix(p[1], 0x2a2466, 0.55)).fillRoundedRect(-w / 2 + 5, -h / 2 + 5, w - 10, h - 10, r - 4);
+    g.fillStyle(p[1]).fillRoundedRect(-w / 2, -h / 2, w, h, r).fillStyle(p[0]).fillRoundedRect(-w / 2, -h / 2, w, h - 5, r).fillStyle(p[2], 0.7).fillRoundedRect(-w / 2 + 12, -h / 2 + 2, w - 24, 3, 1.5);
+    g.fillStyle(mix(p[1], 0x2a2466, 0.45)).fillRoundedRect(-w / 2 + 7, -h / 2 + 7, w - 14, h - 16, r - 6);
     c.add(g);
     c.add(glowAt(this, 0, -h * 0.04, w * 1.25, h * 0.95, p[0], own ? 1 : 0.75)); c.add(glowAt(this, 0, -h * 0.04, w * 0.7, h * 0.5, p[2], 0.5));
     const tg = this.add.graphics(); c.add(tg);
-    tg.fillStyle(p[1]).fillRoundedRect(-w / 2 + 5, -h / 2 + 5, w - 10, bh, { tl: r - 4, tr: r - 4, bl: 0, br: 0 }).fillStyle(OUT).fillRect(-w / 2 + 5, -h / 2 + 5 + bh, w - 10, 3);
-    const lab = hd(this, 0, -h / 2 + 5 + bh / 2, RARITY[it.rarity].label.toUpperCase(), sel ? 15 : 12); if (lab.width > w - 20) lab.setScale((w - 20) / lab.width); c.add(lab);
-    const pv = preview(this, it, 0, -2, Math.min(1.4, w / 104));
+    tg.fillStyle(p[1]).fillRoundedRect(-w / 2 + 7, -h / 2 + 7, w - 14, bh, { tl: r - 6, tr: r - 6, bl: 0, br: 0 }).fillStyle(0xffffff, 0.18).fillRect(-w / 2 + 7, -h / 2 + 9, w - 14, 4).fillStyle(OUT).fillRect(-w / 2 + 7, -h / 2 + 7 + bh, w - 14, 3);
+    const lab = hd(this, 0, -h / 2 + 6 + bh / 2, RARITY[it.rarity].label.toUpperCase(), 19); if (lab.width > w - 20) lab.setScale((w - 20) / lab.width); c.add(lab);
+    const pv = preview(this, it, 0, -2, w / 145);
     for (const o of pv) { c.add(o); if (!own && it.kind === 'skin') (o as Phaser.GameObjects.Image).setTint?.(0xb8b2e0); }
-    if (it.kind === 'skin' && pv[0]) mosquitoHover(this, pv[0] as Phaser.GameObjects.Image, it.id, sel ? 5 : 2);
-    const nm = hd(this, 0, h / 2 - 20, it.name, sel ? 22 : 16); if (nm.width > w - 16) nm.setScale((w - 16) / nm.width); c.add(nm);
-    if (!own) { const lg = this.add.graphics(); lg.fillStyle(OUT).fillCircle(w / 2 - 18, -h / 2 + bh + 22, 14).fillStyle(0x3a3478).fillCircle(w / 2 - 18, -h / 2 + bh + 22, 11.5); c.add(lg); c.add(fit(this.add.image(w / 2 - 18, -h / 2 + bh + 22, 'lock'), 17)); }
-    if (isEq) { const k = chip(this, -w / 2 + 24, -h / 2 + bh + 22, '✓', PAL.green, 14); c.add([k.g, k.t]); }
+    if (it.kind === 'skin' && pv[0]) {
+      const im = pv[0] as Phaser.GameObjects.Image; mosquitoHover(this, im, it.id, sel ? 6 : 2);
+      if (sel) { let fr = 0; this.time.addEvent({ delay: 60, loop: true, callback: () => { if (im.active) im.setTexture(mosKey(++fr % 2 ? 'b' : 'a', 2, it.id)); } }); }
+    }
+    const nm = hd(this, 0, h / 2 - 28, it.name, 30); if (nm.width > w - 16) nm.setScale((w - 16) / nm.width); c.add(nm);
+    if (!own) { const lg = this.add.graphics(); lg.fillStyle(OUT).fillCircle(w / 2 - 24, -h / 2 + bh + 28, 18).fillStyle(0x3a3478).fillCircle(w / 2 - 24, -h / 2 + bh + 28, 15); c.add(lg); c.add(fit(this.add.image(w / 2 - 24, -h / 2 + bh + 28, 'lock'), 22)); }
+    if (isEq) { const k = chip(this, -w / 2 + 30, -h / 2 + bh + 28, '✓', PAL.green, 20); c.add([k.g, k.t]); }
     if (it.rarity === 'epique' || it.rarity === 'legendaire' || it.rarity === 'pass') { // reflet holographique
       const hg = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD); c.add(hg);
       const HUE = [0xff5fa2, 0xffe27a, 0x7dffa8, 0x1fc8ff, 0xa66bff], pr = { b: -w };
