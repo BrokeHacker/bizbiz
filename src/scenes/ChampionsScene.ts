@@ -26,6 +26,46 @@ const RP: Record<Rarity, Pal> = {
   pass: [0xff5d73, 0xae2138, 0xff9fab],
 };
 
+/** Textures douces générées une fois (lueur ronde, rayons, faisceau), teintées ensuite. */
+function softTex(scene: Phaser.Scene) {
+  const T = scene.textures;
+  if (!T.exists('ch_glow')) {
+    const c = T.createCanvas('ch_glow', 256, 256)!, x = c.getContext();
+    const g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
+    g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(0.35, 'rgba(255,255,255,0.35)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 256, 256); c.refresh();
+  }
+  if (!T.exists('ch_rays')) {
+    const c = T.createCanvas('ch_rays', 512, 512)!, x = c.getContext();
+    const g = x.createRadialGradient(256, 256, 20, 256, 256, 256);
+    g.addColorStop(0, 'rgba(255,255,255,0.55)'); g.addColorStop(0.5, 'rgba(255,255,255,0.18)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g;
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2, w = Math.PI / 22;
+      x.beginPath(); x.moveTo(256, 256); x.arc(256, 256, 256, a - w, a + w); x.closePath(); x.fill();
+    }
+    c.refresh();
+  }
+  if (!T.exists('ch_beam')) {
+    const c = T.createCanvas('ch_beam', 128, 256)!, x = c.getContext();
+    const g = x.createLinearGradient(0, 256, 0, 0);
+    g.addColorStop(0, 'rgba(255,255,255,0.75)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.beginPath(); x.moveTo(8, 256); x.lineTo(120, 256); x.lineTo(100, 0); x.lineTo(28, 0); x.closePath(); x.fill();
+    const h = x.createLinearGradient(0, 0, 128, 0);
+    h.addColorStop(0, 'rgba(0,0,0,1)'); h.addColorStop(0.5, 'rgba(0,0,0,0)'); h.addColorStop(1, 'rgba(0,0,0,1)');
+    x.globalCompositeOperation = 'destination-out'; x.fillStyle = h; x.fillRect(0, 0, 128, 256); c.refresh();
+  }
+}
+
+/** Petite icône dessinée pour chaque compétence (pas d'émoji). */
+function statIcon(g: Phaser.GameObjects.Graphics, s: StatId, x: number, y: number, c: number) {
+  g.fillStyle(OUT).fillCircle(x, y, 12).fillStyle(Phaser.Display.Color.IntegerToColor(c).darken(30).color).fillCircle(x, y + 1, 10).fillStyle(c).fillCircle(x, y - 0.5, 9.5);
+  g.fillStyle(0xffffff);
+  if (s === 'spd') { for (const dx of [-4, 2]) g.fillTriangle(x + dx - 2, y - 5, x + dx + 4, y, x + dx - 2, y + 5); }
+  else if (s === 'pow') { g.fillRect(x - 1, y - 7, 2.5, 10); g.fillTriangle(x - 3, y + 2, x + 4, y + 2, x + 0.5, y + 8); }
+  else { g.fillPoints([{ x: x - 6, y: y - 6 }, { x: x + 6, y: y - 6 }, { x: x + 6, y: y }, { x: x, y: y + 7 }, { x: x - 6, y: y }], true); g.fillStyle(c).fillRect(x - 1, y - 4, 2, 7); }
+}
+
 /**
  * Écran Champions « vitrine » : le champion en grand sur son socle lumineux, sa fiche à droite,
  * toute la collection en carrousel au pouce en bas.
@@ -34,11 +74,12 @@ export class ChampionsScene extends Phaser.Scene {
   landscapeReady = true;
   private sel = '';
   private static scroll = -1;
+  private enter = true;
   private root?: Phaser.GameObjects.Container;
   private k = 1; private ox = 0; private oy = 0;
   constructor() { super('Champions'); }
 
-  init(d: { id?: string }) { this.sel = d?.id || this.sel || equipped('skin'); this.root = undefined; }
+  init(d: { id?: string }) { this.enter = !d?.id; this.sel = d?.id || this.sel || equipped('skin'); this.root = undefined; }
 
   create() {
     this.events.off('shopClosed');
@@ -49,7 +90,10 @@ export class ChampionsScene extends Phaser.Scene {
     keys(this, undefined, back);
     const id = this.sel, rar = item(id, 'skin')?.rarity ?? 'base';
 
-    backdrop(this, v, 0x5b3fd1);
+    softTex(this);
+    // Fond teinté par la rareté (mêlé au violet maison)
+    const mix = Phaser.Display.Color.Interpolate.ColorWithColor(Phaser.Display.Color.ValueToColor(0x5b3fd1), Phaser.Display.Color.ValueToColor(RP[rar][1]), 100, 28);
+    backdrop(this, v, Phaser.Display.Color.GetColor(mix.r, mix.g, mix.b));
     // Repère de la maquette, centré et mis à l'échelle de l'écran
     this.k = Math.min(v.VW / DW, v.VH / DH);
     this.ox = v.x0 + (v.VW - DW * this.k) / 2; this.oy = v.y0 + (v.VH - DH * this.k) / 2;
@@ -76,45 +120,60 @@ export class ChampionsScene extends Phaser.Scene {
 
   /** Halo, rayons, socle et champion. */
   private stage(id: string, rar: Rarity) {
-    const have = hasChamp(id), p = RP[rar], cx = 250, cy = 186, base = 258;
-    // Lueur de rareté
-    const glow = this.add.graphics();
-    for (let r = 170; r > 20; r -= 10) glow.fillStyle(p[0], 0.035).fillEllipse(270, 192, r * 2.1, r * 1.6);
-    // Rayons qui tournent lentement
-    const rays = this.add.graphics();
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * Math.PI * 2, b = a + Math.PI / 36;
-      rays.fillStyle(p[2], 0.12).fillTriangle(0, 0, Math.cos(a) * 240, Math.sin(a) * 240, Math.cos(b) * 240, Math.sin(b) * 240);
+    const have = hasChamp(id), p = RP[rar], cx = 250, cy = 180, base = 260;
+    const ADD = Phaser.BlendModes.ADD;
+    // Lueur et rayons doux (dégradés), qui respirent et tournent
+    const glow = this.add.image(cx, cy + 10, 'ch_glow').setTint(p[0]).setDisplaySize(520, 400).setAlpha(0.55).setBlendMode(ADD);
+    const rays = this.add.image(cx, cy + 6, 'ch_rays').setTint(p[2]).setDisplaySize(560, 560).setAlpha(0.45).setBlendMode(ADD);
+    this.tweens.add({ targets: rays, angle: 360, duration: 60000, repeat: -1 });
+    this.tweens.add({ targets: glow, alpha: 0.38, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    const fade = this.add.graphics(); // les rayons s'éteignent derrière le socle
+    fade.fillGradientStyle(0x14112a, 0x14112a, 0x14112a, 0x14112a, 0, 0, 0.55, 0.55).fillRect(-120, 262, 700, 70);
+    // Socle : cylindre en relief, anneau lumineux, faisceau
+    const s = this.add.graphics(), sw = 250, sh = 52, top = base - 10;
+    s.fillStyle(0x000000, 0.35).fillEllipse(cx, base + 22, sw + 40, 30);
+    s.fillStyle(OUT).fillEllipse(cx, base + 10, sw + 8, sh + 8).fillRect(cx - sw / 2 - 4, top, sw + 8, 20);
+    s.fillStyle(OUT).fillEllipse(cx, top, sw + 8, sh + 8);
+    s.fillStyle(p[1]).fillEllipse(cx, base + 10, sw, sh).fillRect(cx - sw / 2, top, sw, 20);
+    s.fillStyle(0x000000, 0.18).fillRect(cx + sw * 0.18, top, sw * 0.32, 20).fillEllipse(cx + sw * 0.32, base + 10, sw * 0.36, sh * 0.6);
+    s.fillStyle(0xffffff, 0.16).fillRect(cx - sw * 0.42, top + 2, sw * 0.14, 18);
+    s.fillStyle(p[0]).fillEllipse(cx, top, sw, sh);
+    s.fillStyle(p[2], 0.85).fillEllipse(cx, top - 2, sw - 18, sh - 14);
+    s.fillStyle(p[0]).fillEllipse(cx, top + 1, sw - 34, sh - 22);
+    s.fillStyle(p[1], 0.7).fillEllipse(cx, top + 2, sw - 90, sh - 30);
+    for (let i = 0; i < 14; i++) { // liseré pixel sur la tranche
+      const a = Math.PI * (0.06 + 0.88 * i / 13);
+      s.fillStyle(p[2]).fillRect(cx - Math.cos(a) * (sw / 2 - 10) - 2, top + 14 + Math.sin(a) * (sh / 2 - 6), 4, 4);
     }
-    rays.setPosition(cx, cy + 4);
-    this.tweens.add({ targets: rays, angle: 360, duration: 40000, repeat: -1 });
-    const fade = this.add.graphics(); // estompe les rayons vers le bas
-    fade.fillGradientStyle(0x2a1b78, 0x2a1b78, 0x2a1b78, 0x2a1b78, 0, 0, 0.9, 0.9).fillRect(-100, 250, 660, 80);
-    // Socle : disque en relief couleur de rareté
-    const s = this.add.graphics(), sw = 260, sh = 44;
-    s.fillStyle(0x000000, 0.3).fillEllipse(cx, base + 14, sw + 24, sh + 6);
-    s.fillStyle(OUT).fillEllipse(cx, base + 4, sw + 6, sh + 14);
-    s.fillStyle(p[1]).fillEllipse(cx, base + 6, sw, sh + 4);
-    s.fillStyle(p[0]).fillEllipse(cx, base - 2, sw, sh - 8);
-    s.fillStyle(p[2], 0.6).fillEllipse(cx - 20, base - 8, sw * 0.6, 10);
-    for (let i = 0; i < 12; i++) { // petits rivets pixel sur la tranche
-      const a = Math.PI * (0.08 + 0.84 * i / 11);
-      s.fillStyle(p[2], 0.9).fillRect(cx - Math.cos(a) * sw * 0.46 - 2, base + 6 + Math.sin(a) * (sh * 0.38), 4, 4);
-    }
-    const sh2 = this.add.ellipse(cx, base - 2, 130, 16, 0x14112a, 0.35);
+    const beam = this.add.image(cx, top - 2, 'ch_beam').setOrigin(0.5, 1).setTint(p[2]).setDisplaySize(190, 190).setAlpha(0.32).setBlendMode(ADD);
+    this.tweens.add({ targets: beam, alpha: 0.18, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    const sh2 = this.add.ellipse(cx, top + 2, 120, 16, 0x14112a, 0.4);
+    // Particules qui montent du socle
+    this.time.addEvent({
+      delay: 260, loop: true, callback: () => {
+        if (!this.root) return;
+        const d = this.add.rectangle(cx + Phaser.Math.Between(-70, 70), top - 4, 4, 4, p[2], 0.9).setBlendMode(ADD);
+        this.root.addAt(d, this.root.getIndex(beam) + 1);
+        this.tweens.add({ targets: d, y: top - Phaser.Math.Between(80, 150), alpha: 0, duration: Phaser.Math.Between(1400, 2200), onComplete: () => d.destroy() });
+      },
+    });
     // Champion
-    const im = fit(this.add.image(cx, cy - 6, mosKey('a', 2, id)), 228);
-    if (have) liveAntennae(this, im); else im.setTint(0x000000).setAlpha(0.78);
-    this.tweens.add({ targets: im, y: cy - 16, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    this.tweens.add({ targets: sh2, scaleX: 0.8, alpha: 0.2, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    const im = fit(this.add.image(cx, cy - 4, mosKey('a', 2, id)), 236);
+    const sc = im.scale;
+    if (have) liveAntennae(this, im); else im.setTint(0x0e0b22).setAlpha(0.9);
+    this.tweens.add({ targets: im, y: cy - 14, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    this.tweens.add({ targets: sh2, scaleX: 0.78, alpha: 0.24, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     let f = 0; this.time.addEvent({ delay: 70, loop: true, callback: () => { f++; im.setTexture(mosKey(f % 2 ? 'b' : 'a', 2, id)); } });
+    // Arrivée : depuis le menu il tombe sur le socle ; en changeant de champion il « pop »
+    if (this.enter) { im.y = cy - 140; im.setAlpha(0); this.tweens.add({ targets: im, y: cy - 4, alpha: have ? 1 : 0.9, duration: 520, ease: 'Back.out' }); }
+    else { im.setScale(sc * 0.6); this.tweens.add({ targets: im, scale: sc, duration: 260, ease: 'Back.out' }); }
     // Petite touche BzzBzz : des « z » s'élèvent du socle
     this.time.addEvent({
-      delay: 1100, loop: true, callback: () => {
+      delay: 1300, loop: true, callback: () => {
         if (!this.root) return;
-        const z = text(this, cx + Phaser.Math.Between(-100, 100), base - 6, 'z', Phaser.Math.Between(13, 20), '#ffffff', { fontFamily: FONT }).setAlpha(0.7);
+        const z = text(this, cx + Phaser.Math.Between(-90, 90), top, 'z', Phaser.Math.Between(13, 19), '#ffffff', { fontFamily: FONT }).setAlpha(0.75);
         this.root.addAt(z, this.root.getIndex(im));
-        this.tweens.add({ targets: z, y: base - 70, x: z.x + Phaser.Math.Between(-16, 16), alpha: 0, duration: 2200, onComplete: () => z.destroy() });
+        this.tweens.add({ targets: z, y: top - 70, x: z.x + Phaser.Math.Between(-16, 16), alpha: 0, duration: 2200, onComplete: () => z.destroy() });
       },
     });
     // Toucher le champion : il se trémousse
@@ -170,18 +229,26 @@ export class ChampionsScene extends Phaser.Scene {
     g.fillStyle(0x2a2270).fillRoundedRect(x, y, w, ph + 5, 18);
     g.fillStyle(0x7d70ee).fillRoundedRect(x, y, w, ph, 18);
     g.fillStyle(0x3d3399).fillRoundedRect(x + 4, y + 4, w - 8, ph - 8, 14);
-    const bw = 140;
+    const bw = 108;
     (['spd', 'pow', 'res'] as StatId[]).forEach((s, i) => {
       const yy = y + 24 + i * 28, cur = stat(id, s), nxt = nc ? stat(id, s, lvl + 1) : cur;
-      hd(this, x + 16, yy, STAT_NAME[s], 14).setOrigin(0, 0.5);
-      const bx = x + 102;
-      g.fillStyle(OUT).fillRoundedRect(bx - 2.5, yy - 8.5, bw + 5, 16, 8);
-      g.fillStyle(0x1a1550).fillRoundedRect(bx, yy - 6, bw, 11, 5.5);
-      const fw = Math.max(11, bw * statFrac(cur));
-      g.fillStyle(STAT_COL[s]).fillRoundedRect(bx, yy - 6, fw, 11, 5.5);
-      g.fillStyle(0xffffff, 0.4).fillRoundedRect(bx + 3, yy - 5, fw - 6, 3.5, 2);
+      statIcon(g, s, x + 22, yy, STAT_COL[s]);
+      hd(this, x + 40, yy, STAT_NAME[s], 13).setOrigin(0, 0.5);
+      const bx = x + 122;
+      g.fillStyle(OUT).fillRoundedRect(bx - 2.5, yy - 8.5, bw + 5, 17, 8.5);
+      g.fillStyle(0x1a1550).fillRoundedRect(bx, yy - 6, bw, 12, 6);
+      const fw = Math.max(12, bw * statFrac(cur)), nw = Math.max(fw, bw * statFrac(nxt));
+      if (have && nc && nw > fw + 1) { // aperçu du gain : segment clair qui clignote
+        const gp = this.add.graphics(); gp.fillStyle(0xffffff, 0.9).fillRoundedRect(bx, yy - 6, nw, 12, 6);
+        this.tweens.add({ targets: gp, alpha: 0.25, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      }
+      const fg = this.add.graphics();
+      fg.fillStyle(STAT_COL[s]).fillRoundedRect(bx, yy - 6, fw, 12, 6);
+      fg.fillStyle(0xffffff, 0.45).fillRoundedRect(bx + 3, yy - 5, fw - 6, 3.5, 2);
+      for (let t = 1; t < 6; t++) fg.fillStyle(OUT, 0.35).fillRect(bx + (bw * t) / 6, yy - 6, 1.5, 12);
       hd(this, bx + bw + 8, yy, String(cur), 14).setOrigin(0, 0.5);
-      if (nc && have) hd(this, x + w - 10, yy, `+${nxt - cur}`, 12, '#7dffa8').setOrigin(1, 0.5);
+      if (nc && have) hd(this, x + w - 8, yy, `+${nxt - cur}`, 11, '#7dffa8').setOrigin(1, 0.5);
+      if (this.enter) { fg.setScale(0, 1); fg.x = bx; fg.setPosition(bx * (1 - 0) , 0); fg.scaleX = 0; this.tweens.add({ targets: fg, scaleX: 1, x: 0, duration: 600, delay: 200 + i * 90, ease: 'Cubic.out' }); }
     });
     const by = y + ph + 20;
 
@@ -230,9 +297,7 @@ export class ChampionsScene extends Phaser.Scene {
       sfx.play('fanfare'); this.scene.restart({ id });
     }, 17);
     gbtn(this, x + w - 5 - hw / 2, ry, hw, 44, 'BZZLOOD', PAL.purple, () => openShop(this, 'champs'), 17);
-    const why = nc ? canUpgrade(id) : null;
-    const note = why === 'frags' && nc ? `Il manque ${nc.frags - frags(id)} Bzzlood` : why === 'bzz' && nc ? `Il manque ${bz(nc.bzz - save.gems)} Bzz` : lvl >= ONLINE_CAP ? `En ligne : niveau ${ONLINE_CAP} max` : '';
-    if (note) text(this, x + w / 2, y - 12, note, 11, '#ffc2ca');
+    void ONLINE_CAP;
   }
 
   /** Ajoute l'icône Bzz à gauche du libellé d'un bouton. */
@@ -256,13 +321,18 @@ export class ChampionsScene extends Phaser.Scene {
       const cx = i * (S + gap), cy = on ? -8 : 0, g = this.add.graphics();
       if (on) g.fillStyle(0xffe27a).fillRoundedRect(cx - 6, cy - 6, S + 12, S + 18, 18);
       g.fillStyle(OUT).fillRoundedRect(cx - 3, cy - 3, S + 6, S + (on ? 13 : 10), 16);
-      g.fillStyle(have ? p[1] : 0x1e1a46).fillRoundedRect(cx, cy, S, S + (on ? 7 : 4), 14);
-      g.fillStyle(have ? p[0] : 0x4f4a85).fillRoundedRect(cx, cy, S, S, 14);
-      g.fillStyle(have ? 0x4a3fb0 : 0x2e2a5e).fillRoundedRect(cx + 4, cy + 4, S - 8, S - 8, 10);
-      if (have) g.fillStyle(0xffffff, 0.12).fillEllipse(cx + S / 2, cy + S * 0.4, S * 0.7, S * 0.45);
-      const im = fit(this.add.image(cx + S / 2, cy + S / 2, mosKey('a', 2, cid)), on ? 52 : 46);
-      if (!have) im.setTint(0x000000).setAlpha(0.7);
+      g.fillStyle(have ? p[1] : 0x2a2560).fillRoundedRect(cx, cy, S, S + (on ? 7 : 4), 14);
+      g.fillStyle(have ? p[0] : 0x5a548f).fillRoundedRect(cx, cy, S, S, 14);
+      g.fillStyle(have ? 0x4a3fb0 : 0x3a3478).fillRoundedRect(cx + 4, cy + 4, S - 8, S - 8, 10);
+      if (have) g.fillStyle(0xffffff, 0.14).fillEllipse(cx + S / 2, cy + S * 0.38, S * 0.7, S * 0.45);
+      else g.fillStyle(p[0]).fillRoundedRect(cx + 10, cy + S - 9, S - 20, 4, 2); // filet de rareté
+      if (on) g.fillStyle(0xffe27a).fillTriangle(cx + S / 2 - 7, cy + S + 14, cx + S / 2 + 7, cy + S + 14, cx + S / 2, cy + S + 8);
+      const im = fit(this.add.image(cx + S / 2, cy + S / 2 - (have ? 0 : 2), mosKey('a', 2, cid)), on ? 52 : 46);
+      if (!have) im.setTint(0x1c1840).setAlpha(0.85);
       c.add([g, im]);
+      if (this.enter) {
+        for (const o of [g, im]) { const oy = o.y; o.y = oy + 40; o.setAlpha(0); this.tweens.add({ targets: o, y: oy, alpha: o === im && !have ? 0.85 : 1, duration: 360, delay: 120 + i * 28, ease: 'Back.out' }); }
+      }
       if (have) {
         const eq = cid === equipped('skin'), up = !canUpgrade(cid), bg = this.add.graphics(), tx = cx + S + 2, ty = cy + 2;
         const lab = eq ? '✓' : up ? '↑' : String(level(cid)), fill = eq ? 0x5fd63b : up ? 0xff3b55 : 0x8c60ff;
