@@ -124,8 +124,11 @@ export class EndScene extends Phaser.Scene {
       });
     }
     if (d.gemsWon) {
-      const gw = text(this, W / 2 + 14 - (d.lifeLost ? 120 : 0), 548, `+${d.gemsWon} Bzz`, 22, T.gold, { fontFamily: NUM }); this.add.image(gw.x - gw.width / 2 - 6 - 14, 548, 'globule');
-      this.tweens.add({ targets: gw, scale: 1.12, duration: 380, yoyo: true, repeat: 2, delay: 900 });
+      const gw = text(this, W / 2 + 14 - (d.lifeLost ? 120 : 0), 548, `+${d.gemsWon} Bzz`, 26, T.gold, { fontFamily: NUM }); this.add.image(gw.x - gw.width / 2 - 6 - 14, 548, 'globule').setScale(1.2);
+      // Compteur qui défile : le gain se « remplit » sous les yeux du joueur.
+      const n = d.gemsWon, cnt = { v: 0 }; gw.setText('+0 Bzz');
+      this.tweens.add({ targets: cnt, v: n, duration: Math.min(1400, 500 + n * 6), delay: 500, ease: 'Cubic.out', onUpdate: () => gw.setText(`+${Math.round(cnt.v)} Bzz`),
+        onComplete: () => this.tweens.add({ targets: gw, scale: 1.18, duration: 200, yoyo: true, ease: 'Back.out' }) });
     }
     if (d.lifeLost) {
       const lt = text(this, W / 2 + 16 + (d.gemsWon ? 70 : 0), 548, d.gemsWon ? `−1 vie (reste ${lives()})` : `−1 vie · il t'en reste ${lives()}`, 20, T.pink, { fontFamily: NUM }); this.add.image(lt.x - lt.width / 2 - 8 - 16, 548, 'heart');

@@ -3,13 +3,13 @@ import { loseLife } from '../lives';
 import { resolveLevel, mulberry, type LvData } from '../data/levels';
 import { World } from '../game/world';
 import { Renderer, BTN, DASH, HOME, MUTE, BOOST_BTN, DENY } from '../game/render';
-import { use, count, LIVE, GEMS_PER_STAR, CONTINUE_PRICE, type BId } from '../boosters';
+import { use, count, LIVE, GEMS_PER_STAR, CONTINUE_PRICE, BRAWL_WIN, BRAWL_CAP, today, type BId } from '../boosters';
 import { sfx } from '../audio';
 import { music } from '../music';
 import { save, persist, discover } from '../save';
 import { dist } from '../util';
 import { onResize, view } from '../view';
-import { addXP, buzzMul, addStats, checkQuests } from '../cosmetics';
+import { addXP, addBrawlXP, buzzMul, addStats, checkQuests } from '../cosmetics';
 import { hasChest, chestTier, rollLoot, applyLoot, lootLabel, type Loot } from '../loot';
 import { current, type Room } from '../net/room';
 import { snapshot, applySnap, myInput, applyInput, type Snap } from '../net/sync';
@@ -205,10 +205,17 @@ export class GameScene extends Phaser.Scene {
     const w = this.world;
     if (w.brawl) {
       const res = this.brawlResult(), me = w.mos[w.me], won = res === 'win', b = w.brawl;
-      const pass = addXP(won, won ? 3 : 1, Math.round(me.dep) * 10, true);
+      const pass = addBrawlXP(won);
       addStats(won, w.cracks, true);
+      // Bzz de victoire, plafonnés par jour.
+      let gemsWon = 0;
+      if (won) {
+        const bd = save.brawlDay && save.brawlDay.d === today() ? save.brawlDay : { d: today(), n: 0 };
+        if (bd.n < BRAWL_CAP) { bd.n++; gemsWon = BRAWL_WIN; save.gems += gemsWon; }
+        save.brawlDay = bd; persist();
+      }
       this.time.delayedCall(450, () => this.scene.start('End', {
-        ...this.lv, passXP: pass.xp, passUp: pass.up, unlockedNow: checkQuests().map(i => i.name), result: res, score: Math.round(me.dep), record: false, stars: [], t: w.t,
+        ...this.lv, passXP: pass.xp, passUp: pass.up, unlockedNow: checkQuests().map(i => i.name), gemsWon, result: res, score: Math.round(me.dep), record: false, stars: [], t: w.t,
         cracks: w.cracks, bites: w.bites, livesLost: w.livesLost, infected: 0, mutations: 0, strain: '', bs: b.score.map(Math.floor), team: me.team, boost: undefined,
       }));
       return;

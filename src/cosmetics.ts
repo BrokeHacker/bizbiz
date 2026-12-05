@@ -186,12 +186,12 @@ export type Reward = { gems: number } | { boost: BId; n: number } | { item: stri
 const g = (gems: number): Reward => ({ gems }), b = (boost: BId, n = 1): Reward => ({ boost, n }), c = (kind: Kind, item: string): Reward => ({ kind, item });
 /** [gratuit, premium] pour chaque palier (1 → 30). */
 export const TIERS: [Reward | null, Reward][] = [
-  [g(3), g(10)], [null, b('trompe', 2)], [b('berceuse'), g(10)], [null, b('panne', 2)], [g(5), c('trail', 'flocons')],
-  [null, g(15)], [b('vie'), b('turbo', 2)], [null, g(15)], [g(5), b('panse', 2)], [b('trompe'), c('crack', 'cadeaux')],
-  [null, g(20)], [g(5), b('berceuse', 2)], [null, g(20)], [b('panne'), b('vie', 2)], [g(8), c('skin', 'noel')],
-  [null, g(25)], [b('turbo'), b('trompe', 3)], [null, g(25)], [g(8), b('panne', 3)], [b('berceuse'), c('win', 'boule')],
-  [null, g(30)], [g(10), b('vie', 3)], [null, g(30)], [b('panse'), b('berceuse', 3)], [g(10), c('chest', 'cadeau')],
-  [null, b('turbo', 3)], [b('vie'), g(40)], [null, b('panse', 3)], [g(15), g(50)], [g(20), c('skin', 'renne')],
+  [g(15), g(30)], [null, b('trompe', 2)], [b('berceuse'), g(30)], [null, b('panne', 2)], [g(25), c('trail', 'flocons')],
+  [null, g(50)], [b('vie'), b('turbo', 2)], [null, g(50)], [g(25), b('panse', 2)], [b('trompe'), c('crack', 'cadeaux')],
+  [null, g(60)], [g(25), b('berceuse', 2)], [null, g(60)], [b('panne'), b('vie', 2)], [g(40), c('skin', 'noel')],
+  [null, g(80)], [b('turbo'), b('trompe', 3)], [null, g(80)], [g(40), b('panne', 3)], [b('berceuse'), c('win', 'boule')],
+  [null, g(100)], [g(50), b('vie', 3)], [null, g(100)], [b('panse'), b('berceuse', 3)], [g(50), c('chest', 'cadeau')],
+  [null, b('turbo', 3)], [b('vie'), g(150)], [null, b('panse', 3)], [g(75), g(200)], [g(100), c('skin', 'renne')],
 ];
 export const passState = () => {
   const p = save.pass && save.pass.season === SEASON.id ? save.pass : { season: SEASON.id, xp: 0, premium: false, got: {} as Record<string, boolean> };
@@ -203,6 +203,11 @@ export const passTier = () => Math.min(TIERS.length, Math.floor(passState().xp /
 export function addXP(won: boolean, stars: number, score = 0, freeMode = false) {
   const p = passState(), before = passTier();
   const xp = freeMode ? Math.min(30, 8 + Math.floor(score / 1500)) : won ? 20 + 10 * stars : 6;
+  return gain(p, before, xp);
+}
+/** Bzzrawl! : barème fixe, pour que le mode en ligne fasse avancer le pass autant que la campagne. */
+export function addBrawlXP(won: boolean) { const p = passState(); return gain(p, passTier(), won ? 35 : 15); }
+function gain(p: ReturnType<typeof passState>, before: number, xp: number) {
   p.xp += xp; persist();
   return { xp, up: passTier() > before };
 }

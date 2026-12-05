@@ -8,7 +8,7 @@ import { save, persist } from './save';
 
 export const MAX_LIVES = 5;
 export const REGEN_MS = 20 * 60 * 1000;
-export const REFILL_PRICE = 12;
+export const REFILL_PRICE = 120;
 
 /** Applique la recharge du temps écoulé. */
 export function tick() {

@@ -29,12 +29,12 @@ export const hasChest = (L: Level) => !!L.ch && !save.chests?.[L.id];
 /** Tirage du contenu. */
 export function rollLoot(t: Tier): Loot[] {
   const out: Loot[] = [];
-  const G: Record<Tier, [number, number]> = { bois: [4, 8], argent: [10, 18], or: [25, 40], magique: [60, 100] };
+  const G: Record<Tier, [number, number]> = { bois: [20, 40], argent: [60, 100], or: [150, 250], magique: [400, 600] };
   out.push({ k: 'gems', n: ri(...G[t]) });
   const boosts = BOOSTERS.filter(b => isUnlocked(b.id));
   const nb = { bois: Math.random() < 0.5 ? 1 : 0, argent: ri(1, 2), or: 2, magique: 3 }[t];
   for (let i = 0; i < nb; i++) {
-    if (!boosts.length) { (out[0] as { n: number }).n += 4; continue; }
+    if (!boosts.length) { (out[0] as { n: number }).n += 20; continue; }
     const b = boosts[ri(0, boosts.length - 1)], prev = out.find(o => o.k === 'boost' && o.id === b.id) as { n: number } | undefined;
     if (prev) prev.n++; else out.push({ k: 'boost', id: b.id, n: 1 });
   }

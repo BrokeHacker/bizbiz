@@ -20,6 +20,10 @@ export interface SaveData {
   received: Strain | null;
   /** Monnaie premium (Bzz) et stock de bonus. */
   gems: number;
+  /** Version de l'économie : 2 = échelle ×10 (déc. 2026). */
+  eco?: number;
+  /** Bzzrawl! : victoires récompensées aujourd'hui (plafond quotidien). */
+  brawlDay?: { d: number; n: number };
   /** Mode test : tous les niveaux ouverts (5 tapes sur « CAMPAGNE »). */
   all?: boolean;
   inv: Record<string, number>;
@@ -46,7 +50,13 @@ export interface SaveData {
 const KEY = 'bizzbizz_save_v1';
 
 function base(): SaveData {
-  return { best: 0, stars: {}, done: {}, sbits: {}, muted: false, dex: {}, daily: { n: 0, best: 0, stars: 0, inf: 0 }, epiBest: 0, pseudo: '', received: null, gems: 20, inv: {}, gift: {}, bought: {}, wheel: 0, lives: 5, livesAt: Date.now() };
+  return { best: 0, stars: {}, done: {}, sbits: {}, muted: false, dex: {}, daily: { n: 0, best: 0, stars: 0, inf: 0 }, epiBest: 0, pseudo: '', received: null, gems: 200, eco: 2, inv: {}, gift: {}, bought: {}, wheel: 0, lives: 5, livesAt: Date.now() };
+}
+
+/** Passage à l'économie ×10 : les soldes et prix d'avant sont multipliés par 10, une seule fois. */
+function migrate(d: SaveData): SaveData {
+  if ((d.eco || 1) < 2) { d.gems = Math.round((d.gems || 0) * 10); d.eco = 2; }
+  return d;
 }
 
 function load(): SaveData {
@@ -54,14 +64,14 @@ function load(): SaveData {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      const d = { ...b, ...JSON.parse(raw) } as SaveData;
+      const d = { ...b, ...JSON.parse(raw), eco: JSON.parse(raw).eco } as SaveData;
       // Ancienne sauvegarde : la 1re étoile valait « mission réussie ». On la convertit en niveau terminé.
       if (!JSON.parse(raw).done) {
         d.done = {};
         for (const [id, n] of Object.entries(d.stars)) if (n > 0 && id !== 'epi') { d.done[id] = true; d.stars[id] = n - 1; }
         if (d.stars.epi) d.stars.epi = Math.max(0, d.stars.epi - 1);
       }
-      return d;
+      return migrate(d);
     }
   } catch { /* stockage indisponible : on joue sans sauvegarde */ }
   return b;
@@ -84,7 +94,7 @@ export function persist(quiet = false) {
 
 /** Remplace toute la sauvegarde (ex. : on récupère celle du cloud). Garde les réglages de l'appareil. */
 export function replaceSave(raw: string, keep: Partial<SaveData> = {}) {
-  const d = { ...base(), ...JSON.parse(raw), ...keep } as SaveData;
+  const d = migrate({ ...base(), ...JSON.parse(raw), eco: JSON.parse(raw).eco, ...keep } as SaveData);
   for (const k of Object.keys(save)) delete (save as unknown as Record<string, unknown>)[k];
   Object.assign(save, d);
   persist(true);
