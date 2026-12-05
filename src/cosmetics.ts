@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import { bz } from './ui';
 import { PX } from './config';
 import { save, persist } from './save';
+import { CHAMP_ART } from './pixel/champArt';
 import { mosqBase, mosqHD, MOSQ_UP_HD, MOSQ_DOWN_HD, BLOOD, paintRows, stripAntennae, type Pal } from './pixel/sprites';
 import { skinRows, skinPal } from './pixel/skinArt';
 import { give, type BId, today } from './boosters';
@@ -152,10 +153,12 @@ export const mosKey = (up: 'a' | 'b', bl: number, skin = equipped('skin'), bare 
 export function makeSkinTextures(scene: Phaser.Scene) {
   for (const [id, sk] of Object.entries(SKINS)) {
     if (id === 'classique') continue;
+    const ca = CHAMP_ART[id];
     for (const [up, rows0] of [['a', MOSQ_UP_HD], ['b', MOSQ_DOWN_HD]] as const) {
-      const rows = skinRows(id, rows0, up === 'a'), bare = stripAntennae(rows);
+      const rows = ca ? ca[up] : skinRows(id, rows0, up === 'a'), bare = stripAntennae(rows);
       BLOOD.forEach((r, bl) => {
-        const k = `mosq_${id}_${up}${bl}`, pal: Pal = skinPal(id, { ...mosqBase, ...mosqHD, R: r });
+        // Silhouette propre : à jeun, l'abdomen garde la couleur du champion (pas le brun du moustique de base).
+        const k = `mosq_${id}_${up}${bl}`, pal: Pal = skinPal(id, { ...mosqBase, ...mosqHD, R: ca && bl === 0 ? (ca.pal.b ?? r) : r });
         paintRows(scene, k, rows, pal); paintRows(scene, k + '_x', bare, pal);
       });
     }

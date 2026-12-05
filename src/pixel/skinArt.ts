@@ -11,6 +11,7 @@
  *                   E e (yeux / reflet) · p (trompe) · l (pattes, antennes) · R (sang)
  */
 import type { Pal } from './sprites';
+import { CHAMP_ART } from './champArt';
 
 export type Grid = string[][];
 type Draw = (g: Grid, up: boolean) => void;
@@ -247,6 +248,7 @@ export function skinRows(id: string, base: string[], up: boolean): string[] {
 }
 /** Palette complète d'un skin (les nuances manquantes sont déduites). */
 export function skinPal(id: string, base: Pal): Pal {
+  if (CHAMP_ART[id]) return { ...base, ...CHAMP_ART[id].pal, R: base.R };
   const p = SKIN_ART[id]?.pal || {}, out: Pal = { ...base, ...p };
   if (p.b && !p.s) out.s = mix(p.b, '#ffffff', 0.3);
   if (p.B && !p.S) out.S = mix(p.B, '#ffffff', 0.25);
