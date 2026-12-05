@@ -6,13 +6,15 @@ import { text, starfield, fadeIn, button, panel, SECONDARY } from '../ui';
 import { Painter } from '../pixel/painter';
 import { field, type Field } from '../domInput';
 import { save } from '../save';
-import { mosKey } from '../cosmetics';
+import { mosKey, equipped } from '../cosmetics';
 import { CAMPAIGN, levelOpen } from '../data/campaign';
 import { shareText, toast } from '../share';
 import { Room, current, NetError, type Mode } from '../net/room';
 import { account } from '../net/account';
 import { music } from '../music';
 import { BRAWL, TEAM_CSS, TEAM_NAME } from '../data/brawl';
+import { OUT, PAL, type Pal, hd, gbtn, card3, chip, ribbon, well, fit, softTex, shine, backdrop, backBtn3 } from '../ui3';
+import { mosquitoHover } from '../hover';
 
 /**
  * Jouer en ligne : créer une salle (co-op ou Bzzrawl!), rejoindre avec un code, salon d'attente.
@@ -36,73 +38,107 @@ export class OnlineScene extends Phaser.Scene {
     if (current && !current.closed && current.lobby.mode) this.mode = current.lobby.mode;
     centerCam(this); const rc = () => centerCam(this); this.scale.on('resize', rc);
     this.events.once('shutdown', () => this.scale.off('resize', rc));
-    fadeIn(this); starfield(this); music.play(this.mode === 'brawl' ? 'brawl' : 'coop');
+    fadeIn(this); backdrop(this, view(this), this.mode === 'brawl' ? 0x6a3fc9 : 0x4a4fd1); music.play(this.mode === 'brawl' ? 'brawl' : 'coop');
     this.busy = false; this.body = null; this.sig = '';
     const v = view(this);
     this.LX = v.x0 + v.VW * 0.29; this.RX = v.x0 + v.VW * 0.75; this.R0 = v.x0 + v.VW * 0.52; this.RW = v.x1 - 18 - this.R0; this.Y0 = v.y0; this.Y1 = v.y1;
-    button(this, v.x0 + 74, v.y0 + 34, '‹ Menu', () => { current?.leave(); this.scene.start('Menu'); }, { w: 112, h: 42, size: 17, ...SECONDARY });
-    text(this, W / 2, v.y0 + 34, this.mode === 'brawl' ? 'BZZRAWL!' : 'CAMPAGNE CO-OP', 26, T.gold);
+    backBtn3(this, v.x0 + 44, v.y0 + 36, () => { current?.leave(); this.scene.start('Menu'); });
+    text(this, v.x0 + 80, v.y0 + 36, this.mode === 'brawl' ? 'BZZRAWL!' : 'CAMPAGNE CO-OP', 28, T.gold).setOrigin(0, 0.5);
     if (account.demo) text(this, v.x1 - 16, v.y0 + 14, 'MODE DÉMO', 12, T.pink).setOrigin(1, 0.5);
     if (current && !current.closed) this.salon(current); else this.home();
   }
 
   /* ---------------- Accueil : créer ou rejoindre ---------------- */
   private home() {
-    const brawl = this.mode === 'brawl';
-    const A = brawl ? 0x9be7ff : 0x9be7ff, B = brawl ? 0xff8a9a : 0x7dffa8;
-    const g = this.add.graphics(); const P = new Painter(g), X = this.LX, RX = this.RX, Y0 = this.Y0;
+    const brawl = this.mode === 'brawl', v = view(this);
+    const A = 0x3ea2ff, B = brawl ? 0xff5166 : 0x5fd63b, AP = PAL.blue, BP = brawl ? PAL.red : PAL.green;
+    const X = this.LX, RX = this.RX, Y0 = this.Y0, ADD = Phaser.BlendModes.ADD;
+    softTex(this);
 
-    /* 1. Affiche : deux moustiques face à face (VS) ou côte à côte (co-op) */
-    const hy = Y0 + 160;
-    P.circle(X - 130, hy, 90, A, 0.08); P.circle(X - 130, hy, 60, A, 0.1);
-    P.circle(X + 130, hy, 90, B, 0.08); P.circle(X + 130, hy, 60, B, 0.1);
-    const skL = mosKey('a', 2), skR = mosKey('a', 2, brawl ? 'coccinelle' : 'abeille');
-    const mL = this.add.image(X - 130, hy, skL).setScale(3.4);
-    const mR = this.add.image(X + 130, hy, this.textures.exists(skR) ? skR : mosKey('a', 2, 'classique')).setScale(3.4).setFlipX(true);
-    let f = 0;
-    this.time.addEvent({ delay: 70, loop: true, callback: () => { f++; mL.setTexture(mosKey(f % 2 ? 'b' : 'a', 2)); const r = mosKey(f % 2 ? 'b' : 'a', 2, brawl ? 'coccinelle' : 'abeille'); if (this.textures.exists(r)) mR.setTexture(r); } });
-    this.tweens.add({ targets: mL, y: hy - 14, duration: 760, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    this.tweens.add({ targets: mR, y: hy - 14, duration: 760, delay: 380, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    /* 1. Affiche : deux moustiques sur leurs socles, face à face */
+    const H = v.y1 - Y0, hy = Y0 + Math.max(150, H * 0.33), dx = 140;
+    const rays = this.add.image(X, hy, 'ch_rays').setTint(brawl ? 0xffcc33 : 0xffffff).setDisplaySize(520, 520).setAlpha(0.22).setBlendMode(ADD);
+    this.tweens.add({ targets: rays, angle: 360, duration: 40000, repeat: -1 });
+    const side = (sx: number, col: number, p: Pal, key: string, label: string, flip: boolean, k: number) => {
+      const gl = this.add.image(sx, hy, 'ch_glow').setTint(col).setDisplaySize(300, 260).setAlpha(0.55).setBlendMode(ADD);
+      this.tweens.add({ targets: gl, alpha: 0.32, duration: 1200 + k * 200, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      const s = this.add.graphics(), sw = 150, sh = 32, top = hy + 66;
+      s.fillStyle(0x000000, 0.3).fillEllipse(sx, top + 22, sw + 30, 22);
+      s.fillStyle(OUT).fillEllipse(sx, top + 10, sw + 8, sh + 8).fillRect(sx - sw / 2 - 4, top, sw + 8, 12).fillEllipse(sx, top, sw + 8, sh + 8);
+      s.fillStyle(p[1]).fillEllipse(sx, top + 10, sw, sh).fillRect(sx - sw / 2, top, sw, 12);
+      s.fillStyle(p[0]).fillEllipse(sx, top, sw, sh).fillStyle(p[2], 0.8).fillEllipse(sx, top - 2, sw - 14, sh - 10).fillStyle(p[0]).fillEllipse(sx, top + 1, sw - 26, sh - 16);
+      const beam = this.add.image(sx, top - 2, 'ch_beam').setOrigin(0.5, 1).setTint(p[2]).setDisplaySize(120, 140).setAlpha(0.3).setBlendMode(ADD);
+      this.tweens.add({ targets: beam, alpha: 0.12, duration: 1100, yoyo: true, repeat: -1 });
+      const id = this.textures.exists(mosKey('a', 2, key)) ? key : 'classique';
+      const m = fit(this.add.image(sx, hy - 4, mosKey('a', 2, id)), 170).setFlipX(flip);
+      mosquitoHover(this, m, id, 5);
+      let f = k; this.time.addEvent({ delay: 70, loop: true, callback: () => { f++; m.setTexture(mosKey(f % 2 ? 'b' : 'a', 2, id)); } });
+      const c = chip(this, sx, top + 46, label, p, 15, 110);
+      // Arrivée : chacun glisse depuis son bord
+      for (const o of [gl, s, beam, m, c.g, c.t]) { const x0 = (o as unknown as { x: number }).x; (o as unknown as { x: number }).x = x0 + (flip ? 220 : -220); (o as unknown as { alpha: number }).alpha = 0; this.tweens.add({ targets: o, x: x0, alpha: o === gl ? 0.55 : o === beam ? 0.3 : 1, duration: 480, delay: 80 + k * 80, ease: 'Back.out' }); }
+      return m;
+    };
+    side(X - dx, A, AP, equipped('skin'), brawl ? 'BLEUS' : 'TOI', false, 0);
+    side(X + dx, B, BP, brawl ? 'coccinelle' : 'abeille', brawl ? 'ROSES' : 'TON POTE', true, 1);
     if (brawl) {
-      const vs = text(this, X, hy, 'VS', 44, T.gold, { fontFamily: FONT });
-      this.tweens.add({ targets: vs, scale: 1.12, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-      text(this, X - 130, hy + 84, 'BLEUS', 18, '#9be7ff', { fontFamily: NUM });
-      text(this, X + 130, hy + 84, 'ROSES', 18, '#ff8a9a', { fontFamily: NUM });
+      const vs = hd(this, X, hy - 6, 'VS', 52, '#ffe27a').setScale(0);
+      this.tweens.add({ targets: vs, scale: 1, duration: 420, delay: 500, ease: 'Back.out', onComplete: () => this.tweens.add({ targets: vs, scale: 1.14, angle: { from: -4, to: 4 }, duration: 480, yoyo: true, repeat: -1, ease: 'Sine.inOut' }) });
+      // Éclairs entre les deux équipes
+      const zap = this.add.graphics().setBlendMode(ADD);
+      this.time.addEvent({ delay: 1600, loop: true, callback: () => {
+        zap.clear().lineStyle(4, 0xfff3a0, 1).beginPath(); let px = X - 40, py = hy - 40 + Math.random() * 20; zap.moveTo(px, py);
+        for (let i = 0; i < 5; i++) { px += 16; py += (Math.random() - 0.5) * 26; zap.lineTo(px, py); }
+        zap.strokePath(); zap.setAlpha(1); this.tweens.add({ targets: zap, alpha: 0, duration: 260 });
+      } });
     } else {
-      const h = this.add.image(X, hy - 6, 'heart').setScale(2.2);
-      this.tweens.add({ targets: h, scale: 2.6, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-      text(this, X - 130, hy + 84, 'TOI', 18, '#9be7ff', { fontFamily: NUM });
-      text(this, X + 130, hy + 84, 'TON POTE', 18, '#7dffa8', { fontFamily: NUM });
+      const h = fit(this.add.image(X, hy - 10, 'heart'), 54);
+      const hs = h.scale; h.setScale(0);
+      this.tweens.add({ targets: h, scale: hs, duration: 420, delay: 500, ease: 'Back.out', onComplete: () => this.tweens.add({ targets: h, scale: hs * 1.2, duration: 380, yoyo: true, repeat: -1, repeatDelay: 300, ease: 'Sine.inOut' }) });
+      this.time.addEvent({ delay: 900, loop: true, callback: () => {
+        const p = fit(this.add.image(X + Phaser.Math.Between(-20, 20), hy - 20, 'heart'), 16).setAlpha(0.9);
+        this.tweens.add({ targets: p, y: hy - 90, alpha: 0, duration: 1400, onComplete: () => p.destroy() });
+      } });
     }
-    text(this, X, Y0 + 290, brawl ? '2 contre 2 · en ligne' : 'À deux · en ligne', 22, T.white);
-    text(this, X, Y0 + 322, brawl ? 'Volez-vous le sang, piquez plus vite que l’autre équipe.' : 'Les missions de la campagne, à deux moustiques.', 16, T.dim, { wordWrap: { width: 480 } });
+    hd(this, X, hy + 150, brawl ? '2 contre 2 · en ligne' : 'À deux · en ligne', 24);
+    text(this, X, hy + 180, brawl ? 'Volez-vous le sang, piquez plus vite que l’autre équipe.' : 'Les missions de la campagne, à deux moustiques.', 14, '#e4def9', { wordWrap: { width: 480 } });
 
-    /* 2. Ce qui t'attend : deux pastilles */
-    const tips: [string, string, string][] = brawl
-      ? [['drop', 'Festin', 'Ramène le sang au nid'], ['crown', 'Lit du Roi', 'Tiens le lit doré']]
-      : [['star', 'Mêmes missions', 'L’hôte choisit le niveau'], ['drop', 'Score commun', 'Vos piqûres s’additionnent']];
-    tips.forEach(([ic, t1, t2], k) => {
-      const x = X - 227 + k * 234, y = Y0 + 372;
-      panel(this, x, y, 220, 92, C.panel2);
-      this.add.image(x + 40, y + 46, ic).setScale(ic === 'crown' ? 1.6 : 1.4);
-      text(this, x + 74, y + 30, t1, 18, T.white, { align: 'left' }).setOrigin(0, 0.5);
-      text(this, x + 74, y + 62, t2, 13, T.dim, { align: 'left', wordWrap: { width: 136 } }).setOrigin(0, 0.5);
+    /* 2. Ce qui t'attend : deux cartes */
+    const tips: [string, string, string, Pal][] = brawl
+      ? [['drop', 'Festin', 'Ramène le sang au nid', PAL.red], ['crown', 'Lit du Roi', 'Tiens le lit doré', PAL.yellow]]
+      : [['star', 'Mêmes missions', 'L’hôte choisit le niveau', PAL.yellow], ['drop', 'Score commun', 'Vos piqûres s’additionnent', PAL.red]];
+    tips.forEach(([ic, t1, t2, p], k) => {
+      const x = X - 232 + k * 240, y = Math.min(hy + 212, v.y1 - 100), g = this.add.graphics();
+      card3(g, x, y, 224, 86, p, { face: 0x4a3fb0, r: 16 });
+      const gl = this.add.image(x + 42, y + 43, 'ch_glow').setTint(p[0]).setDisplaySize(110, 110).setAlpha(0.45).setBlendMode(ADD);
+      g.fillStyle(OUT).fillCircle(x + 42, y + 45, 27).fillStyle(0x221c5c).fillCircle(x + 42, y + 45, 24).fillStyle(0x2f2777).fillCircle(x + 42, y + 43, 22);
+      const im = fit(this.add.image(x + 42, y + 43, ic), 34);
+      this.tweens.add({ targets: im, angle: { from: -8, to: 8 }, duration: 1000 + k * 200, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      void gl;
+      hd(this, x + 78, y + 30, t1, 18).setOrigin(0, 0.5);
+      text(this, x + 78, y + 58, t2, 12, '#e4def9', { align: 'left', wordWrap: { width: 136 } }).setOrigin(0, 0.5);
+      for (const o of [g, im]) { const y0 = o.y; o.y = y0 + 30; o.alpha = 0; this.tweens.add({ targets: o, y: y0, alpha: 1, duration: 360, delay: 300 + k * 90, ease: 'Back.out' }); }
     });
 
-    /* 3. Action principale */
-    const cta = button(this, RX, Y0 + 190, 'CRÉER UNE SALLE', () => this.create_(this.mode), { w: Math.min(420, this.RW - 20), h: 76, size: 26, ...(brawl ? { fill: 0xff5d73, shadow: 0xa8304a, color: '#fdf6e3' } : { fill: 0x7dffa8, shadow: 0x3fae6a }) });
-    this.tweens.add({ targets: cta, scale: 1.03, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    text(this, RX, Y0 + 248, 'Tu reçois un code à partager.', 14, T.dim);
-
-    /* 4. Rejoindre */
-    P.rect(RX - 200, Y0 + 318, 50, 2, C.border); P.rect(RX + 150, Y0 + 318, 50, 2, C.border);
-    text(this, RX, Y0 + 319, 'ou rejoins un pote', 16, T.dim);
-    this.code = field(this, RX - 205, Y0 + 350, 220, 64, { placeholder: 'CODE', max: 4, onEnter: () => this.join() });
+    /* 3. Panneau d'action : créer une salle, ou rejoindre */
+    const pw = Math.min(460, this.RW), px = RX - pw / 2, ph = Math.min(H - 110, 400), py = Y0 + 70 + (H - 70 - ph) / 2, pg = this.add.graphics();
+    card3(pg, px, py, pw, ph, BP, { face: 0x3d3399, r: 22 });
+    const rb = ribbon(this, RX, py + 2, 230, 34, BP, brawl ? 'LANCE LA BAGARRE' : 'JOUE À DEUX', 16); void rb;
+    const cta = gbtn(this, RX, py + 96, pw - 50, 78, 'CRÉER UNE SALLE', brawl ? PAL.yellow : PAL.green, () => this.create_(this.mode), 28);
+    this.tweens.add({ targets: cta.c, scale: 1.04, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    const mk = this.make.graphics({}, false); mk.fillStyle(0xffffff).fillRoundedRect(RX - (pw - 50) / 2, py + 96 - 42, pw - 50, 78, 16);
+    shine(this, mk.createGeometryMask(), RX - (pw - 50) / 2, py + 54, pw - 50, 78, 2200);
+    text(this, RX, py + 160, 'Tu reçois un code à partager.', 13, '#d9d3ff');
+    const dg = this.add.graphics(); dg.fillStyle(0x8a84c8, 0.6).fillRect(RX - pw / 2 + 30, py + 212, pw / 2 - 110, 2).fillRect(RX + 80, py + 212, pw / 2 - 110, 2);
+    hd(this, RX, py + 212, 'ou rejoins un pote', 15, '#d9d3ff');
+    const fy = py + 242;
+    well(pg, RX - pw / 2 + 22, fy - 6, pw - 44, 80, 16, 0x2a2270);
+    this.code = field(this, RX - pw / 2 + 32, fy + 2, pw - 44 - 20 - 170, 64, { placeholder: 'CODE', max: 4, onEnter: () => this.join() });
     Object.assign(this.code.el.style, { textTransform: 'uppercase', letterSpacing: '8px', textAlign: 'center', fontSize: '26px' });
     this.code.el.autocapitalize = 'characters';
-    button(this, RX + 110, Y0 + 382, 'Rejoindre', () => this.join(), { w: 180, h: 64, size: 21, fill: 0x9be7ff, shadow: 0x4f8fb0 });
-    this.msg = text(this, RX, Y0 + 446, '', 16, T.rose, { wordWrap: { width: this.RW - 20 } });
-    if (!account.me) text(this, RX, Y0 + 500, 'Connecte-toi (Profil) pour que tes potes te reconnaissent.', 13, T.dim);
+    gbtn(this, RX + pw / 2 - 32 - 80, fy + 32, 160, 60, 'REJOINDRE', PAL.blue, () => this.join(), 20);
+    this.msg = text(this, RX, fy + 98, '', 14, T.rose, { wordWrap: { width: pw - 30 } });
+    if (!account.me) text(this, RX, py + ph - 20, 'Connecte-toi (Profil) pour que tes potes te reconnaissent.', 11, '#bdb6ea');
+    for (const o of [pg, cta.c]) { const x0 = o.x; o.x = x0 + 80; o.alpha = 0; this.tweens.add({ targets: o, x: x0, alpha: 1, duration: 420, delay: 150, ease: 'Back.out' }); }
   }
 
   private async create_(mode: Mode) {
