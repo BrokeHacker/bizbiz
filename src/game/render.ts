@@ -676,12 +676,12 @@ export class Renderer {
       g.fillStyle(c, a).fillRect(X - s * P, Y, (2 * s + 1) * P, P).fillRect(X, Y - s * P, P, (2 * s + 1) * P);
       if (s > 1) { g.fillRect(X - P, Y - P, 3 * P, 3 * P); g.fillStyle(0xffffff, a).fillRect(X, Y, P, P); }
     };
-    // 1 · scintillement : positions fixes autour du coffre, chacune s'allume à son tour
-    const spots = [[-46, -14], [44, -22], [-30, -44], [26, -50], [-50, 18], [50, 14]];
+    // 1 · scintillement : positions fixes au-dessus du coffre, chacune s'allume à son tour
+    const spots = [[-38, -40], [36, -44], [-18, -62], [16, -72], [-44, -58], [42, -64]];
     spots.forEach(([dx, dy], i) => { const p = (t * 0.9 + i * 0.37) % 1; if (p < 0.5) star(x + dx, y + dy, Math.sin(p * 2 * Math.PI) * 3.5, cols[i % 3]); });
     // 2 · envol : petites étoiles qui montent du coffre et s'éteignent
     for (let i = 0; i < 5; i++) {
-      const p = (t * 0.55 + i / 5) % 1, sx = x - 22 + ((i * 17) % 44) + Math.sin(t * 2 + i) * 4, sy = y - 20 - p * 70;
+      const p = (t * 0.55 + i / 5) % 1, sx = x - 22 + ((i * 17) % 44) + Math.sin(t * 2 + i) * 4, sy = y - 36 - p * 60;
       star(sx, sy, (1 - p) * 2.5 + 0.5, cols[(i + 1) % 3], Math.min(1, (1 - p) * 2));
     }
   }
