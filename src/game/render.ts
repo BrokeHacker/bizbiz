@@ -1,6 +1,6 @@
 import { CosFx } from './cosfx';
 import { mosKey, equipped } from '../cosmetics';
-import { drawChest, type Tier } from '../chestArt';
+import { drawChest, TIERS_INFO, type Tier } from '../chestArt';
 import Phaser from 'phaser';
 import { dzColor, dzName, dzCss } from '../data/diseases';
 import { W, H, C, T } from '../config';
@@ -167,6 +167,7 @@ export class Renderer {
     this.drawBaby();
     const ch = w.chest, chSkin = equipped('chest');
     if (ch) drawChest(this.gPeople.g, ch.x, ch.y, 1.6, chSkin, ch.tier as Tier, ch.open, w.t);
+    if (ch && ch.open <= 0) this.drawChestStars(ch.x, ch.y, ch.tier as Tier, w.t);
     for (const p of w.people) if (!p.out) this.drawPerson(p);
 
     const lit = w.light > 0 ? Math.min(1, w.light / 0.4) * (w.light > 2.9 ? (Math.random() < 0.5 ? 0.6 : 1) : 1) : 0;
@@ -664,6 +665,25 @@ export class Renderer {
       const lx = ax - Math.cos(ang) * 70, ly = ay - Math.sin(ang) * 70 + (Math.abs(Math.sin(ang)) > 0.7 ? 0 : -2);
       this.hudTxt.get(open ? 'PORTE' : 'FERMÉE', clamp(lx, 50, v.VW - 50), clamp(ly, top + 10, bot), 15, open ? '#7dffa8' : '#ffb36e');
     });
+  }
+
+  /** Étoiles autour du coffre fermé : six qui scintillent sur place, d'autres qui s'envolent. Au-dessus de la nuit. */
+  private drawChestStars(x: number, y: number, tier: Tier, t: number) {
+    const g = this.gOver.g, P = 3, acc = tier === 'bois' ? 0xc9f0ff : TIERS_INFO[tier].acc, cols = [0xfff3b0, 0xffd166, acc];
+    const star = (sx: number, sy: number, size: number, c: number, a = 1) => {
+      const s = Math.min(4, Math.round(size)); if (s <= 0) return;
+      const X = Math.round(sx / P) * P, Y = Math.round(sy / P) * P;
+      g.fillStyle(c, a).fillRect(X - s * P, Y, (2 * s + 1) * P, P).fillRect(X, Y - s * P, P, (2 * s + 1) * P);
+      if (s > 1) { g.fillRect(X - P, Y - P, 3 * P, 3 * P); g.fillStyle(0xffffff, a).fillRect(X, Y, P, P); }
+    };
+    // 1 · scintillement : positions fixes autour du coffre, chacune s'allume à son tour
+    const spots = [[-46, -14], [44, -22], [-30, -44], [26, -50], [-50, 18], [50, 14]];
+    spots.forEach(([dx, dy], i) => { const p = (t * 0.9 + i * 0.37) % 1; if (p < 0.5) star(x + dx, y + dy, Math.sin(p * 2 * Math.PI) * 3.5, cols[i % 3]); });
+    // 2 · envol : petites étoiles qui montent du coffre et s'éteignent
+    for (let i = 0; i < 5; i++) {
+      const p = (t * 0.55 + i / 5) % 1, sx = x - 22 + ((i * 17) % 44) + Math.sin(t * 2 + i) * 4, sy = y - 20 - p * 70;
+      star(sx, sy, (1 - p) * 2.5 + 0.5, cols[(i + 1) % 3], Math.min(1, (1 - p) * 2));
+    }
   }
 
   /** Flèche dorée vers le coffre quand il est hors de l'écran. */
