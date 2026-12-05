@@ -11,6 +11,7 @@ import { sfx } from '../audio';
 import { ImgPool, TxtPool } from './pools';
 import { INDOOR, bakeBackground, bakeMap, MAP_PAD } from './backgrounds';
 import { GAP } from './rooms';
+import { LIGHTMAPS } from '../data/lightmaps';
 import { view, type View } from '../view';
 import type { World, Person } from './world';
 import { LIVE, isUnlocked, count, type BId } from '../boosters';
@@ -47,6 +48,8 @@ export class Renderer {
   private floorImg: ImgPool; private overImg: ImgPool; private mosImg: ImgPool; private throwImg: ImgPool; private hudImg: ImgPool;
   private overTxt: TxtPool; private fxTxt: TxtPool; private hudTxt: TxtPool;
   private bg: Phaser.GameObjects.RenderTexture | null = null;
+  /** Éclairage calculé (pixelcore) : par pièce, un calque qui assombrit (ombres, nuit) et un qui ajoute la lumière des lampes. */
+  private lit: { m: Phaser.GameObjects.Image; a: Phaser.GameObjects.Image }[] | null = null;
   private addW!: (o: Phaser.GameObjects.GameObject) => void;
   private v!: View;
   /** Plan à plusieurs pièces : la caméra suit le moustique (tactile) ou montre tout (souris). */
@@ -78,6 +81,27 @@ export class Renderer {
     this.gHud = new Painter(gfx(20, addH));
     this.hudImg = new ImgPool(scene, 21, addH);
     this.hudTxt = new TxtPool(scene, 22, addH);
+    this.loadLights();
+  }
+
+  /** Charge les cartes de lumière du niveau, s'il en a (sinon : le voile de nuit uniforme). */
+  private loadLights() {
+    const L = this.w.L, n = LIGHTMAPS[L.id], sc = this.scene;
+    if (!n || L.day || /[?&]nolight=1/.test(location.search)) return;
+    const keys = Array.from({ length: n }, (_, i) => `light_${L.id}_${i}`);
+    const make = () => {
+      if (!sc.sys.isActive() || this.lit) return;
+      const rooms = this.w.plan ? this.w.plan.rooms : [{ x0: 0, y0: 0 }];
+      this.lit = keys.map((k, i) => {
+        const m = sc.add.image(rooms[i].x0, rooms[i].y0, k + '_m').setOrigin(0).setDepth(3).setBlendMode(Phaser.BlendModes.MULTIPLY);
+        const a = sc.add.image(rooms[i].x0, rooms[i].y0, k + '_a').setOrigin(0).setDepth(3.05).setBlendMode(Phaser.BlendModes.ADD);
+        this.addW(m); this.addW(a); return { m, a };
+      });
+    };
+    const missing = keys.filter(k => !sc.textures.exists(k + '_m'));
+    if (!missing.length) { make(); return; }
+    for (const k of missing) { const f = k.slice(6); sc.load.image(k + '_m', `light/${f}_m.png`); sc.load.image(k + '_a', `light/${f}_a.png`); }
+    sc.load.once('complete', make); sc.load.start();
   }
 
   destroy() { this.scene.cameras.remove(this.hudCam); }
@@ -137,19 +161,30 @@ export class Renderer {
     for (const p of w.people) if (!p.out) this.drawPerson(p);
 
     const lit = w.light > 0 ? Math.min(1, w.light / 0.4) * (w.light > 2.9 ? (Math.random() < 0.5 ? 0.6 : 1) : 1) : 0;
-    const dark = Math.min(0.85, (w.L.day ? 0.08 : 0.5) + (w.boost.panne > 0 ? 0.25 : 0));
+    const panne = w.boost.panne > 0, dark = Math.min(0.85, (w.L.day ? 0.08 : 0.5) + (panne ? 0.25 : 0));
     if (w.plan) {
       // Obscurité pièce par pièce : seule la pièce où quelqu'un a craqué s'allume.
       const pl = w.plan, P = MAP_PAD;
       this.gDark.fillStyle(C.night, dark).fillRect(-P, -P, pl.MW + 2 * P, GAP / 2 + P);
       pl.rooms.forEach((r, i) => {
-        const on = i === w.lightRoom ? lit : 0;
-        this.gDark.fillStyle(C.night, dark * (1 - on)).fillRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
+        const on = i === w.lightRoom ? lit : 0, lm = this.lit?.[i];
+        if (lm) { lm.m.setAlpha(1 - on); lm.a.setAlpha(1 - on); if (panne) this.gDark.fillStyle(C.night, 0.25 * (1 - on)).fillRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0); }
+        else this.gDark.fillStyle(C.night, dark * (1 - on)).fillRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
         if (on > 0) this.gDark.fillStyle(0xffe696, 0.12 * on).fillRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
       });
       this.drawDoors();
     } else {
-      this.gDark.fillStyle(C.night, dark * (1 - lit)).fillRect(v.x0 - 40, v.y0 - 40, v.VW + 80, v.VH + 80);
+      const lm = this.lit?.[0], X0 = v.x0 - 40, Y0 = v.y0 - 40, X1 = v.x1 + 40, Y1 = v.y1 + 40;
+      if (lm) {
+        // La pièce prend sa carte de lumière ; ce qui dépasse (grand écran) garde le voile uniforme.
+        lm.m.setAlpha(1 - lit); lm.a.setAlpha(1 - lit);
+        const g = this.gDark.fillStyle(C.night, dark * (1 - lit));
+        if (Y0 < 0) g.fillRect(X0, Y0, X1 - X0, -Y0);
+        if (Y1 > H) g.fillRect(X0, H, X1 - X0, Y1 - H);
+        if (X0 < 0) g.fillRect(X0, 0, -X0, H);
+        if (X1 > W) g.fillRect(W, 0, X1 - W, H);
+        if (panne) this.gDark.fillStyle(C.night, 0.25 * (1 - lit)).fillRect(X0, Y0, X1 - X0, Y1 - Y0);
+      } else this.gDark.fillStyle(C.night, dark * (1 - lit)).fillRect(X0, Y0, X1 - X0, Y1 - Y0);
       if (lit > 0) this.gDark.fillStyle(0xffe696, 0.12 * lit).fillRect(v.x0 - 40, v.y0 - 40, v.VW + 80, v.VH + 80);
     }
 
