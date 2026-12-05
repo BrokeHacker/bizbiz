@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
-import { W, C, T } from '../config';
+import { W, C, T, NUM } from '../config';
 import { LEVELS, INFINITE, unlocked, makeEpidemic, dailyNum, prepare, type Level, type LvData } from '../data/levels';
-import { starsTotal } from '../data/campaign';
+import { starsTotal, CAMPAIGN, CHAPTERS, isDone, levelOpen } from '../data/campaign';
 import { DEX, dzFromId, dzName, dzCss } from '../data/diseases';
 import { readIncoming } from '../share';
 import { responsiveMenu, view } from '../view';
@@ -12,7 +12,7 @@ import { text, starfield, fadeIn, logo, button, panel, SECONDARY } from '../ui';
 import { music } from '../music';
 import { wallet, openShop, hearts } from './ShopScene';
 import { wheelReady, today } from '../boosters';
-import { mosKey, claimable, TIERS } from '../cosmetics';
+import { mosKey, claimable, TIERS, passTier, passState, XP_PER_TIER } from '../cosmetics';
 import { avatarOf, account } from '../net/account';
 
 /** Jour où la roue s'est déjà ouverte toute seule (évite de la rouvrir à chaque retour au menu). */
@@ -26,31 +26,7 @@ export class MenuScene extends Phaser.Scene {
     sfx.buzz(0);
     responsiveMenu(this); fadeIn(this); starfield(this); music.play();
 
-    const mos = this.add.image(W / 2, 120, mosKey('a', 2)).setScale(4);
-    this.tweens.add({ targets: mos, y: 104, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    let f = 0;
-    this.time.addEvent({ delay: 70, loop: true, callback: () => { f++; mos.setTexture(mosKey(f % 2 ? 'b' : 'a', 2)); mos.x = W / 2 + Math.sin(f * 0.3) * 18; } });
-
-    logo(this, W / 2, 208);
-    text(this, W / 2, 266, 'Tu es un moustique. Ils veulent dormir.', 19, T.dim);
-
-    // Trois façons de jouer : seul, à deux, ou en équipes.
-    const Y0 = 330, DY = 140;
-    const total = starsTotal(save.stars);
-    this.card(Y0, { ...INFINITE, icon: 'star' }, { id: '__campaign' }, 'Campagne solo', '50 missions · 5 chapitres · 15 lieux', true, -1, '', ['Étoiles', `${total}/150`]);
-    this.card(Y0 + DY, { ...INFINITE, icon: 'drop' }, { id: '__coop' }, 'Campagne co-op', 'À deux en ligne, mêmes missions.', true, -1, 'green');
-    this.card(Y0 + 2 * DY, { ...INFINITE, icon: 'crown' }, { id: '__brawl' }, 'Bzzrawl!', 'En ligne · Bleus contre Roses.', true, -1, 'pink', ['', 'NOUVEAU'], true);
-
-    // Boutique et roue du jour
-    button(this, W / 2 - 128, 760, 'Boutique', () => openShop(this, 'gems'), { w: 230, h: 54, size: 19, ...SECONDARY, icon: 'globule', iconScale: 0.9 });
-    const ready = wheelReady();
-    const wb = button(this, W / 2 + 128, 760, ready ? 'Roue du jour !' : 'Roue du jour', () => { this.scene.launch('Wheel', { from: 'Menu' }); this.scene.pause(); }, ready ? { w: 230, h: 54, size: 19, fill: 0xff5d73, shadow: 0xa8304a, color: '#fdf6e3' } : { w: 230, h: 54, size: 19, ...SECONDARY });
-    if (ready) this.tweens.add({ targets: wb, scale: 1.06, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    // Style (cosmétiques) et Bzz Pass
-    button(this, W / 2 - 128, 830, 'Style', () => openShop(this, 'style'), { w: 230, h: 54, size: 19, ...SECONDARY });
-    const toClaim = TIERS.some((_, i) => claimable(i, false) || claimable(i, true));
-    const pb = button(this, W / 2 + 128, 830, toClaim ? 'Bzz Pass !' : 'Bzz Pass', () => { this.scene.launch('Pass', { from: 'Menu' }); this.scene.pause(); }, { w: 230, h: 54, size: 19, fill: 0xffd166, shadow: 0xb08a2a });
-    if (toClaim) this.tweens.add({ targets: pb, scale: 1.06, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    this.layout();
     this.events.on('shopClosed', () => this.scene.restart());
 
     // Maladex (en haut à gauche)
@@ -131,32 +107,132 @@ export class MenuScene extends Phaser.Scene {
     veil.add(button(this, W / 2, 686, 'Plus tard', close, { w: 180, h: 42, size: 16, ...SECONDARY }));
   }
 
-  private card(y: number, L: Level, data: LvData, title: string, sub: string, ok: boolean, stars: number, tone: '' | 'gold' | 'green' | 'pink' = '', right: [string, string] | null = null, pulse = false) {
-    const x = 40, w = W - 80, h = 84;
-    const TONES = { '': [0x0e0c20, C.panel, C.panel2], gold: [0x5a4a1a, 0x2a2412, 0x3b3216], green: [0x2f4a1f, 0x1a2a14, 0x26391c], pink: [0x5a1f35, 0x2a1220, 0x3b1a2c] };
-    const [edge, base, hov] = TONES[tone];
-    const g = this.add.graphics(); const p = new Painter(g);
-    const draw = (hover: boolean) => {
+  /**
+   * Menu « Reprendre + cartes » : la mission en cours en grand avec JOUER,
+   * les deux modes en ligne côte à côte, le Bzz Pass, puis trois raccourcis.
+   */
+  private layout() {
+    // Sur les grands écrans, l'espace en plus agrandit les cartes et aère les blocs.
+    const v = view(this), e = Math.max(0, v.y1 - v.y0 - 960);
+    const gap = 26 + e * 0.08, ly = v.y0 + 112 + e * 0.06;
+    // Logo compact, moustique qui volette à côté
+    logo(this, W / 2 - 30, ly, 6);
+    const mos = this.add.image(W / 2 + 196, ly - 6, mosKey('a', 2)).setScale(2.6);
+    this.tweens.add({ targets: mos, y: ly - 18, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    let f = 0;
+    this.time.addEvent({ delay: 70, loop: true, callback: () => { f++; mos.setTexture(mosKey(f % 2 ? 'b' : 'a', 2)); } });
+
+    const rh = 250 + e * 0.18, ry = ly + 56;
+    this.resume(30, ry, 540, rh);
+    const my = ry + rh + gap, mh = 210 + e * 0.2;
+
+    // Modes en ligne
+    const brawl = this.tile(30, my, 262, mh, 0xff5d73, 0x3b1a2c, () => this.scene.start('Online', { mode: 'brawl' }));
+    const bp = new Painter(this.add.graphics()); brawl.add(bp.g);
+    bp.rrect(16, 16, 104, 30, 10, C.pink);
+    brawl.add(text(this, 68, 31, 'NOUVEAU', 15, '#ffffff', { stroke: undefined, strokeThickness: 0 }));
+    const hy = 56 + (mh - 112) / 2;
+    const m1 = this.add.image(64, hy, mosKey('a', 2)).setScale(1.8), m2 = this.add.image(200, hy, mosKey('a', 2)).setScale(1.8).setFlipX(true).setTint(0xff9fb0);
+    const vs = text(this, 132, hy, 'VS', 34, T.rose, { fontFamily: NUM });
+    brawl.add([m1, m2, vs]);
+    this.tweens.add({ targets: vs, scale: 1.12, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    brawl.add(text(this, 20, mh - 54, 'Bzzrawl!', 28, T.white).setOrigin(0, 0.5));
+    brawl.add(text(this, 20, mh - 22, 'Bleus contre Roses', 15, '#ffc2cb').setOrigin(0, 0.5));
+
+    const coop = this.tile(308, my, 262, mh, 0x7dffa8, 0x1a2a20, () => this.scene.start('Online', { mode: 'coop' }));
+    const c1 = this.add.image(64, hy + 10, mosKey('a', 2)).setScale(1.8), c2 = this.add.image(200, hy + 10, mosKey('a', 2, 'classique')).setScale(1.8).setFlipX(true);
+    const heart = text(this, 132, hy - 18, '♥', 30, T.green);
+    coop.add([c1, c2, heart]);
+    this.tweens.add({ targets: heart, y: hy - 26, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    coop.add(text(this, 20, mh - 54, 'Co-op', 28, T.white).setOrigin(0, 0.5));
+    coop.add(text(this, 20, mh - 22, 'La campagne à deux', 15, '#bff5d2').setOrigin(0, 0.5));
+
+    // Bzz Pass : progression du palier + récompenses à prendre
+    const tier = passTier(), xp = passState().xp % XP_PER_TIER;
+    const toClaim = TIERS.reduce((a, _, i) => a + (claimable(i, false) ? 1 : 0) + (claimable(i, true) ? 1 : 0), 0);
+    const py = my + mh + gap;
+    const pass = this.tile(30, py, 540, 84, toClaim ? C.gold : C.border, C.panel, () => { this.scene.launch('Pass', { from: 'Menu' }); this.scene.pause(); });
+    pass.add(this.add.image(38, 42, 'crown').setScale(1.3));
+    pass.add(text(this, 70, 42, 'BZZ PASS', 24, T.gold).setOrigin(0, 0.5));
+    const full = tier >= TIERS.length;
+    pass.add(text(this, 220, 28, full ? 'Saison terminée' : `Palier ${tier} / ${TIERS.length}`, 15, T.dim).setOrigin(0, 0.5));
+    const pg = new Painter(this.add.graphics()); pass.add(pg.g);
+    pg.rrect(220, 46, 170, 12, 6, C.border);
+    pg.rrect(220, 46, Math.max(12, 170 * (full ? 1 : xp / XP_PER_TIER)), 12, 6, C.gold);
+    const pillTxt = toClaim ? `${toClaim} à prendre` : 'Voir ›';
+    const pill = text(this, 0, 42, pillTxt, 16, toClaim ? '#ffffff' : T.dim, toClaim ? { stroke: undefined, strokeThickness: 0 } : {});
+    const pw = pill.width + 26; pill.x = 520 - pw / 2;
+    if (toClaim) { pg.rrect(520 - pw, 26, pw, 32, 12, C.pink); this.tweens.add({ targets: pill, scale: 1.1, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); }
+    pass.add(pill);
+
+    // Raccourcis
+    const sy = py + 84 + gap, sw = 170, sh = 100 + e * 0.04;
+    const shop = this.tile(30, sy, sw, sh, C.border, C.panel, () => openShop(this, 'gems'));
+    shop.add(this.add.image(sw / 2, 40, 'globule').setScale(1.4));
+    shop.add(text(this, sw / 2, 78, 'Boutique', 18, T.white));
+    const style = this.tile(215, sy, sw, sh, C.border, C.panel, () => openShop(this, 'style'));
+    style.add(this.add.image(sw / 2, 40, mosKey('a', 2)).setScale(1.7));
+    style.add(text(this, sw / 2, 78, 'Style', 18, T.white));
+    const ready = wheelReady();
+    const wheel = this.tile(400, sy, sw, sh, ready ? C.gold : C.border, C.panel, () => { this.scene.launch('Wheel', { from: 'Menu' }); this.scene.pause(); });
+    const wg = new Painter(this.add.graphics()); wheel.add(wg.g);
+    const WC = [0xff5d73, 0xffd166, 0x9be7ff, 0x7dffa8];
+    wg.circle(sw / 2, 40, 22, C.ink);
+    for (let i = 0; i < 4; i++) wg.g.fillStyle(WC[i]).slice(sw / 2, 40, 19, i * Math.PI / 2, (i + 1) * Math.PI / 2).fillPath();
+    wg.circle(sw / 2, 40, 5, C.ink);
+    wheel.add(text(this, sw / 2, 78, 'Roue du jour', 18, T.white));
+    if (ready) {
+      wg.rrect(sw - 66, -12, 74, 26, 10, C.pink);
+      wheel.add(text(this, sw - 29, 1, 'PRÊTE', 14, '#ffffff', { stroke: undefined, strokeThickness: 0 }));
+      this.tweens.add({ targets: wheel, scale: 1.04, duration: 560, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    }
+  }
+
+  /** Grande carte « Reprendre » : la prochaine mission de la campagne, JOUER en un geste. */
+  private resume(x: number, y: number, w: number, h: number) {
+    const cur = CAMPAIGN.find(l => !isDone(l.id) && levelOpen(l, save.stars)) || null;
+    const go = () => cur ? this.scene.start('Brief', { id: cur.id }) : this.scene.start('Chapters');
+    const card = this.tile(x, y, w, h, C.gold, 0x221d40, go);
+    const ch = cur ? CHAPTERS[cur.ch! - 1] : null;
+    card.add(text(this, 26, 34, cur ? 'REPRENDRE' : 'CAMPAGNE SOLO', 16, T.gold).setOrigin(0, 0.5));
+    card.add(text(this, 26, 74, cur ? `Mission ${cur.num} · ${cur.name}` : 'Campagne terminée !', 26, T.white, { align: 'left', wordWrap: { width: 340 } }).setOrigin(0, 0.5));
+    card.add(text(this, 26, 112, ch ? `Chapitre ${ch.id} · ${ch.name}` : 'Va chercher les 3 ★ partout', 16, T.dim).setOrigin(0, 0.5));
+    const icon = this.add.image(486, 112, cur?.icon && this.textures.exists(cur.icon) ? cur.icon : 'drop').setScale(2.2).setAlpha(0.9);
+    card.add(icon);
+    this.tweens.add({ targets: icon, angle: { from: -6, to: 6 }, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    // Étoiles de la campagne
+    const total = starsTotal(save.stars);
+    card.add(this.add.image(36, h - 60, 'star').setScale(0.7));
+    card.add(text(this, 56, h - 60, `${total} / 150 étoiles`, 16, T.white).setOrigin(0, 0.5));
+    const g = new Painter(this.add.graphics()); card.add(g.g);
+    g.rrect(26, h - 38, 220, 12, 6, C.border);
+    g.rrect(26, h - 38, Math.max(12, 220 * total / 150), 12, 6, C.gold);
+    // Lien vers la carte des chapitres
+    const map = text(this, w - 22, 34, 'Carte ›', 17, T.sky).setOrigin(1, 0.5);
+    card.add(map);
+    map.setInteractive({ useHandCursor: true }).on('pointerup', (_p: unknown, _x: number, _y: number, e: Phaser.Types.Input.EventData) => { e.stopPropagation(); sfx.unlock(); sfx.play('click'); this.scene.start('Chapters'); });
+    const play = button(this, x + w - 126, y + h - 64, 'JOUER', go, { w: 200, h: 74, size: 34 });
+    this.tweens.add({ targets: play, scale: 1.05, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+  }
+
+  /** Tuile cliquable (contour + ombre) ; renvoie un container où ajouter le contenu, en coordonnées locales. */
+  private tile(x: number, y: number, w: number, h: number, edge: number, fill: number, onTap: () => void) {
+    const c = this.add.container(x, y);
+    const g = this.add.graphics(), p = new Painter(g);
+    const draw = (down: boolean) => {
       g.clear();
-      p.rrect(x - 3, y - 3, w + 6, h + 12, 15, C.ink);
-      p.rrect(x, y, w, h + 6, 12, edge);
-      p.rrect(x, y, w, h, 12, !ok ? 0x141226 : hover ? hov : base);
-      p.rrect(x + 3, y + 3, w - 6, 3, 2, 0xffffff, ok ? 0.08 : 0.03);
+      p.rrect(-3, -3, w + 6, h + 12, 18, C.ink);
+      p.rrect(0, 6, w, h, 15, edge, 0.55);
+      p.rrect(0, down ? 4 : 0, w, h, 15, edge);
+      p.rrect(3, (down ? 4 : 0) + 3, w - 6, h - 6, 13, down ? Phaser.Display.Color.IntegerToColor(fill).lighten(6).color : fill);
     };
     draw(false);
-    const tex = this.textures.get(ok ? L.icon : 'lock').getSourceImage() as HTMLCanvasElement;
-    this.add.image(x + 44, y + h / 2, ok ? L.icon : 'lock').setScale(Math.min(1.5, 44 / Math.max(tex.width, tex.height))).setAlpha(ok ? 1 : 0.7);
-    text(this, x + 86, y + 28, title, 20, ok ? T.white : '#6b6596', { align: 'left' }).setOrigin(0, 0.5);
-    text(this, x + 86, y + 58, sub, 14, ok ? T.dim : '#55507a', { align: 'left', wordWrap: { width: w - 230 } }).setOrigin(0, 0.5);
-    if (stars >= 0) for (let i = 0; i < 3; i++) this.add.image(x + w - 84 + i * 30, y + h / 2, i < stars ? 'star' : 'star_off').setScale(0.8);
-    if (right) {
-      if (right[0]) text(this, x + w - 20, y + 28, right[0], 13, T.dim).setOrigin(1, 0.5);
-      const r = text(this, x + w - 20, y + (right[0] ? 56 : h / 2), right[1], right[0] ? 20 : 18, right[0] ? T.gold : T.pink).setOrigin(1, 0.5);
-      if (pulse) this.tweens.add({ targets: r, scale: 1.12, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    }
-    if (!ok) return;
-    const zone = this.add.zone(x, y, w, h).setOrigin(0).setInteractive({ useHandCursor: true });
-    zone.on('pointerover', () => draw(true)); zone.on('pointerout', () => draw(false));
-    zone.on('pointerup', () => { sfx.unlock(); sfx.play('click'); if (data.id === '__campaign') this.scene.start('Chapters'); else if (data.id === '__coop') this.scene.start('Online', { mode: 'coop' }); else if (data.id === '__brawl') this.scene.start('Online', { mode: 'brawl' }); else this.scene.start('Brief', prepare(data)); });
+    c.add(g);
+    const z = this.add.zone(0, 0, w, h).setOrigin(0).setInteractive({ useHandCursor: true });
+    c.add(z);
+    z.on('pointerdown', () => draw(true));
+    z.on('pointerout', () => draw(false));
+    z.on('pointerup', () => { draw(false); sfx.unlock(); sfx.play('click'); onTap(); });
+    return c;
   }
 }
