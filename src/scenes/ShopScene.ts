@@ -491,7 +491,7 @@ export class ShopScene extends Phaser.Scene {
     add(text(this, A.x + A.w - 4, A.y + 48, 'Glisse pour battre les cartes', 12, '#d9d3ff').setOrigin(1, 0.5));
     add(text(this, A.x + A.w - 4, A.y + 66, owned(it) && it.id !== eq ? 'Touche la carte : équiper' : 'Touche la carte : voir en grand', 12, '#ffe27a').setOrigin(1, 0.5));
     // La main de cartes : la choisie prend toute la hauteur, les autres débordent en bas comme une main
-    const SH = Math.min(bot - A.y - 68, A.w * 0.42), SW = SH * 0.72, NS = 0.7, SP = SW * 0.5, selY = bot - 12 - SH / 2;
+    const vv = view(this), V = Math.min(vv.VH / 390, vv.VW / 844), sb = vv.y1, SH = 220 * V, SW = 160 * V, NS = 130 / 160, SP = 86 * V, selY = sb - (390 - 240) * V; // repère exact du concept S4
     // Vignette : les bords s'assombrissent, le centre est éclairé
     const beam = add(this.add.graphics().setBlendMode(Phaser.BlendModes.ADD));
     beam.fillStyle(pR[2], 0.12).fillPoints([{ x: fcx - SW * 0.25, y: A.y + 20 }, { x: fcx + SW * 0.25, y: A.y + 20 }, { x: fcx + SW * 1.1, y: bot }, { x: fcx - SW * 1.1, y: bot }], true);
@@ -507,8 +507,8 @@ export class ShopScene extends Phaser.Scene {
       for (const { c, j } of cards) {
         let o = j - pos; if (loop) o = this.wrapO(o, n);
         const ao = Math.abs(o), vis = ao < 5.2; c.setVisible(vis); if (!vis) continue;
-        const w = Math.max(0, 1 - ao), ot = o * t, side = Math.sign(o) * Math.min(1, ao) * SW * 0.2 * t;
-        const yN = bot - nh * 0.36 + Math.pow(Math.abs(ot), 1.5) * 16 * U;
+        const w = Math.max(0, 1 - ao), ot = o * t, side = 0;
+        const yN = sb - (390 - 300) * V + Math.pow(Math.abs(ot), 1.6) * 10 * V;
         c.setPosition(fcx + ot * SP + side, yN + (selY - yN) * w);
         c.setAngle(ot * 9 * (1 - w)).setScale(NS + (1 - NS) * w);
         c.setDepth(100 - ao * 10);
@@ -546,7 +546,7 @@ export class ShopScene extends Phaser.Scene {
   }
   /** Carte d'objet façon concept : cadre à la couleur de rareté, bandeau en haut, grand sprite, dessinée autour de (0,0). */
   private card(c: Phaser.GameObjects.Container, it: Item, w: number, h: number, sel: boolean, isEq: boolean) {
-    const own = owned(it), p = rp(it.rarity), g = this.add.graphics(), r = 22, bh = 34;
+    const own = owned(it), p = rp(it.rarity), g = this.add.graphics(), r = Math.round(w * 0.1), bh = Math.round(h * 0.12);
     if (sel) { const sg = glowAt(this, 0, 0, w * 2, h * 1.6, 0xffe27a, 0.9); c.add(sg); this.tweens.add({ targets: sg, alpha: 0.55, duration: 700, yoyo: true, repeat: -1 }); g.fillStyle(OUT).fillRoundedRect(-w / 2 - 15, -h / 2 - 15, w + 30, h + 30, r + 12).fillStyle(0xd98a1c).fillRoundedRect(-w / 2 - 12, -h / 2 - 12, w + 24, h + 24, r + 10).fillStyle(0xffe27a).fillRoundedRect(-w / 2 - 12, -h / 2 - 12, w + 24, h + 19, r + 10).fillStyle(0xfff3b0).fillRoundedRect(-w / 2 - 6, -h / 2 - 7, w + 12, 5, 3); }
     g.fillStyle(0x000000, 0.35).fillRoundedRect(-w / 2 - 3, -h / 2 + 3, w + 6, h + 6, r + 3);
     g.fillStyle(OUT).fillRoundedRect(-w / 2 - 3, -h / 2 - 3, w + 6, h + 6, r + 3);
@@ -556,14 +556,14 @@ export class ShopScene extends Phaser.Scene {
     c.add(glowAt(this, 0, -h * 0.04, w * 1.25, h * 0.95, p[0], own ? 1 : 0.75)); c.add(glowAt(this, 0, -h * 0.04, w * 0.7, h * 0.5, p[2], 0.5));
     const tg = this.add.graphics(); c.add(tg);
     tg.fillStyle(p[1]).fillRoundedRect(-w / 2 + 7, -h / 2 + 7, w - 14, bh, { tl: r - 6, tr: r - 6, bl: 0, br: 0 }).fillStyle(0xffffff, 0.18).fillRect(-w / 2 + 7, -h / 2 + 9, w - 14, 4).fillStyle(OUT).fillRect(-w / 2 + 7, -h / 2 + 7 + bh, w - 14, 3);
-    const lab = hd(this, 0, -h / 2 + 6 + bh / 2, RARITY[it.rarity].label.toUpperCase(), 19); if (lab.width > w - 20) lab.setScale((w - 20) / lab.width); c.add(lab);
+    const lab = hd(this, 0, -h / 2 + 6 + bh / 2, RARITY[it.rarity].label.toUpperCase(), Math.round(w * 0.085)); if (lab.width > w - 20) lab.setScale((w - 20) / lab.width); c.add(lab);
     const pv = preview(this, it, 0, -2, w / 145);
     for (const o of pv) { c.add(o); if (!own && it.kind === 'skin') (o as Phaser.GameObjects.Image).setTint?.(0xb8b2e0); }
     if (it.kind === 'skin' && pv[0]) {
       const im = pv[0] as Phaser.GameObjects.Image; mosquitoHover(this, im, it.id, sel ? 6 : 2);
       if (sel) { let fr = 0; this.time.addEvent({ delay: 60, loop: true, callback: () => { if (im.active) im.setTexture(mosKey(++fr % 2 ? 'b' : 'a', 2, it.id)); } }); }
     }
-    const nm = hd(this, 0, h / 2 - 28, it.name, 30); if (nm.width > w - 16) nm.setScale((w - 16) / nm.width); c.add(nm);
+    const nm = hd(this, 0, h / 2 - h * 0.09, it.name, Math.round(w * 0.12)); if (nm.width > w - 16) nm.setScale((w - 16) / nm.width); c.add(nm);
     if (!own) { const lg = this.add.graphics(); lg.fillStyle(OUT).fillCircle(w / 2 - 24, -h / 2 + bh + 28, 18).fillStyle(0x3a3478).fillCircle(w / 2 - 24, -h / 2 + bh + 28, 15); c.add(lg); c.add(fit(this.add.image(w / 2 - 24, -h / 2 + bh + 28, 'lock'), 22)); }
     if (isEq) { const k = chip(this, -w / 2 + 30, -h / 2 + bh + 28, '✓', PAL.green, 20); c.add([k.g, k.t]); }
     if (it.rarity === 'epique' || it.rarity === 'legendaire' || it.rarity === 'pass') { // reflet holographique
