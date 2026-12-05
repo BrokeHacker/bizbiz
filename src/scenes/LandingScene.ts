@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { W, T } from '../config';
+import { T } from '../config';
 import { view, responsiveMenu } from '../view';
 import { sfx } from '../audio';
 import { music } from '../music';
@@ -13,23 +13,25 @@ import { authChosen } from '../net/account';
  */
 export class LandingScene extends Phaser.Scene {
   private leaving = false;
+  landscapeReady = true;
   constructor() { super('Landing'); }
 
   create() {
     this.leaving = false;
     responsiveMenu(this); fadeIn(this); starfield(this);
-    const v = view(this);
+    // Paysage : héros à gauche, titre et bouton à droite, ville endormie en bas.
+    const v = view(this), LX = v.x0 + v.VW * 0.3, RX = v.x0 + v.VW * 0.72, Y0 = v.y0;
     const g = this.add.graphics(); const p = new Painter(g);
 
     // Lune et halo
-    const mx = 420, my = 230;
-    p.circle(mx, my, 150, 0xffd166, 0.05); p.circle(mx, my, 120, 0xffd166, 0.08);
-    p.circle(mx, my, 92, 0xfff1c1); p.circle(mx - 22, my - 18, 16, 0xf3dc9a); p.circle(mx + 30, my + 24, 11, 0xf3dc9a); p.circle(mx + 12, my - 40, 7, 0xf3dc9a);
+    const mx = v.x0 + v.VW * 0.83, my = Y0 + 70;
+    p.circle(mx, my, 84, 0xffd166, 0.05); p.circle(mx, my, 66, 0xffd166, 0.08);
+    p.circle(mx, my, 48, 0xfff1c1); p.circle(mx - 22, my - 18, 16, 0xf3dc9a); p.circle(mx + 30, my + 24, 11, 0xf3dc9a); p.circle(mx + 12, my - 40, 7, 0xf3dc9a);
 
     // La ville endormie (silhouettes et quelques fenêtres encore allumées)
-    const base = 960;
+    const base = v.y1;
     const blds: [number, number, number][] = [];
-    for (let x = v.x0 - 60, i = 0; x < v.x1; i++) { const w = 80 + (i * 37) % 60, h = 180 + (i * 53) % 130; blds.push([x, h, w]); x += w - 4; }
+    for (let x = v.x0 - 60, i = 0; x < v.x1; i++) { const w = 80 + (i * 37) % 60, h = 110 + (i * 53) % 110; blds.push([x, h, w]); x += w - 4; }
     blds.forEach(([x, h, w], i) => {
       p.rect(x, base - h, w, h + (v.y1 - base) + 4, i % 2 ? 0x161433 : 0x12102a);
       for (let wy = base - h + 24; wy < base - 20; wy += 36) for (let wx = x + 16; wx < x + w - 20; wx += 30) {
@@ -41,18 +43,18 @@ export class LandingScene extends Phaser.Scene {
 
     // Zzz qui montent des fenêtres
     for (let i = 0; i < 4; i++) {
-      const z = text(this, 80 + i * 140, 820, 'z', 22 + (i % 2) * 8, T.dim).setAlpha(0);
-      this.tweens.add({ targets: z, y: 700, alpha: { from: 0.8, to: 0 }, duration: 2600, delay: i * 650, repeat: -1 });
+      const z = text(this, v.x0 + 80 + i * v.VW / 4.5, v.y1 - 90, 'z', 22 + (i % 2) * 8, T.dim).setAlpha(0);
+      this.tweens.add({ targets: z, y: v.y1 - 200, alpha: { from: 0.8, to: 0 }, duration: 2600, delay: i * 650, repeat: -1 });
     }
 
     // Le héros, avec traînée de vol
-    const hero = this.add.image(W / 2 - 10, 430, 'hero_a').setScale(2);
+    const hero = this.add.image(LX, Y0 + 250, 'hero_a').setScale(1.6);
     const trail = this.add.graphics().setDepth(-0);
     const pts: { x: number; y: number }[] = [];
     let f = 0;
     this.time.addEvent({ delay: 60, loop: true, callback: () => {
       f++; hero.setTexture(f % 2 ? 'hero_b' : 'hero_a');
-      hero.x = W / 2 - 10 + Math.sin(f * 0.07) * 26; hero.y = 430 + Math.sin(f * 0.13) * 14;
+      hero.x = LX + Math.sin(f * 0.07) * 26; hero.y = Y0 + 250 + Math.sin(f * 0.13) * 14;
       hero.angle = Math.sin(f * 0.07) * 4;
       if (sfx.ctx && !this.leaving) sfx.buzz(0.045 + 0.025 * Math.sin(f * 0.13), 520 + Math.sin(f * 0.07) * 70);
       pts.push({ x: hero.x + 170, y: hero.y + 40 }); if (pts.length > 18) pts.shift();
@@ -62,10 +64,10 @@ export class LandingScene extends Phaser.Scene {
     hero.setDepth(2);
 
     // Titre et bouton
-    logo(this, W / 2, 640, 11);
-    text(this, W / 2, 712, 'Tu es un moustique. Ils veulent dormir.', 21, T.dim);
+    logo(this, RX, Y0 + 196, 9);
+    text(this, RX, Y0 + 262, 'Tu es un moustique. Ils veulent dormir.', 19, T.dim, { wordWrap: { width: v.VW * 0.4 } });
     // Son : actif dès le premier contact n'importe où sur l'écran
-    const hint = text(this, W / 2, 880, 'Touche l\'écran pour le son', 17, T.gold);
+    const hint = text(this, RX, Y0 + 420, 'Touche l\'écran pour le son', 17, T.gold);
     this.tweens.add({ targets: hint, alpha: 0.3, duration: 600, yoyo: true, repeat: -1 });
     const mute = this.add.image(v.x1 - 36, v.y0 + 36, sfx.muted ? 'speaker_off' : 'speaker').setScale(1.4).setDepth(5).setInteractive({ useHandCursor: true });
     const sound = () => { sfx.unlock(); music.play(); hint.destroy(); };
@@ -81,7 +83,7 @@ export class LandingScene extends Phaser.Scene {
       this.cameras.main.fadeOut(220, 11, 13, 26);
       this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(authChosen() ? 'Menu' : 'Auth'));
     };
-    const btn = button(this, W / 2, 810, 'ENTRER', go, { w: 280, h: 70, size: 30 });
+    const btn = button(this, RX, Y0 + 336, 'ENTRER', go, { w: 280, h: 70, size: 30 });
     this.tweens.add({ targets: btn, scale: 1.06, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     this.input.keyboard?.once('keydown-ENTER', go);
     this.input.keyboard?.once('keydown-SPACE', go);

@@ -18,12 +18,14 @@ const PROVIDER = { email: 'email', google: 'Google', apple: 'Apple' } as const;
 
 /** Onglet Profil : avatar, pseudo, compte, statistiques, amis et classements. */
 export class ProfileScene extends Phaser.Scene {
+  landscapeReady = true;
   private tab: Tab = 'stats';
   private body!: Phaser.GameObjects.Container;
   private fields: Field[] = [];
   private scope: 'friends' | 'world' = 'friends';
   private kind: BoardKind = 'stars';
   private gen = 0;
+  private X = 0; private RW = 600; private Y1 = 960;
   constructor() { super('Profile'); }
 
   init(d: { tab?: Tab }) { this.tab = d.tab || this.tab; }
@@ -34,50 +36,52 @@ export class ProfileScene extends Phaser.Scene {
     centerCam(this); this.scale.on('resize', this.recenter, this);
     this.events.once('shutdown', () => this.scale.off('resize', this.recenter, this));
     fadeIn(this); starfield(this);
-    const v = view(this);
+    // Paysage : colonne de gauche = identité + onglets, à droite = contenu de l'onglet.
+    const v = view(this), L = v.x0 + 18, R = v.x1 - 18, Y0 = v.y0, lw = 290, cx = L + lw / 2;
+    this.X = L + lw + 24; this.RW = R - this.X; this.Y1 = v.y1;
 
-    const back = text(this, v.x0 + 24, v.y0 + 34, '‹ Menu', 20, T.dim).setOrigin(0, 0.5).setInteractive({ useHandCursor: true });
-    back.on('pointerup', () => { sfx.unlock(); sfx.play('click'); this.scene.start('Menu'); });
-    text(this, W / 2, v.y0 + 34, 'PROFIL', 26, T.gold);
-    if (account.demo) text(this, v.x1 - 16, v.y0 + 34, 'MODE DÉMO', 12, T.pink).setOrigin(1, 0.5);
+    button(this, L + 56, Y0 + 34, '‹ Menu', () => this.scene.start('Menu'), { w: 112, h: 42, size: 17, ...SECONDARY });
+    text(this, L + 190, Y0 + 34, 'PROFIL', 26, T.gold);
+    if (account.demo) text(this, R, Y0 + 14, 'MODE DÉMO', 12, T.pink).setOrigin(1, 0.5);
+    panel(this, L, Y0 + 66, lw, v.VH - 84, C.panel);
 
     // Avatar (touche pour changer)
-    const ay = 150, g = this.add.graphics(), p = new Painter(g);
-    p.circle(W / 2, ay, 66, C.ink); p.circle(W / 2, ay, 60, C.gold); p.circle(W / 2, ay, 54, C.panel2);
-    const av = this.add.image(W / 2, ay, mosKey('a', 2, avatarOf())).setScale(2.6); liveAntennae(this, av);
+    const ay = Y0 + 150, g = this.add.graphics(), p = new Painter(g);
+    p.circle(cx, ay, 62, C.ink); p.circle(cx, ay, 56, C.gold); p.circle(cx, ay, 50, C.panel2);
+    const av = this.add.image(cx, ay, mosKey('a', 2, avatarOf())).setScale(2.4); liveAntennae(this, av);
     let f = 0; this.time.addEvent({ delay: 90, loop: true, callback: () => av.setTexture(mosKey(++f % 2 ? 'b' : 'a', 2, avatarOf())) });
-    const pen = this.add.graphics(); const pp = new Painter(pen); pp.circle(W / 2 + 46, ay + 44, 18, C.ink); pp.circle(W / 2 + 46, ay + 44, 15, C.gold);
-    text(this, W / 2 + 46, ay + 44, '✎', 16, '#1a1530', { stroke: undefined, strokeThickness: 0 });
-    this.add.zone(W / 2, ay, 140, 140).setInteractive({ useHandCursor: true }).on('pointerup', () => { sfx.play('click'); this.pickAvatar(); });
+    const pen = this.add.graphics(); const pp = new Painter(pen); pp.circle(cx + 44, ay + 42, 18, C.ink); pp.circle(cx + 44, ay + 42, 15, C.gold);
+    text(this, cx + 44, ay + 42, '✎', 16, '#1a1530', { stroke: undefined, strokeThickness: 0 });
+    this.add.zone(cx, ay, 130, 130).setInteractive({ useHandCursor: true }).on('pointerup', () => { sfx.play('click'); this.pickAvatar(); });
 
     // Pseudo (touche pour modifier) et compte
-    const ps = text(this, W / 2, 240, pseudoOf() + '  ✎', 26, T.white).setInteractive({ useHandCursor: true });
+    const ps = text(this, cx, Y0 + 236, pseudoOf() + '  ✎', 24, T.white).setInteractive({ useHandCursor: true });
     ps.on('pointerup', () => { sfx.play('click'); this.editPseudo(); });
     const me = account.me;
-    if (me) text(this, W / 2, 276, `Connecté avec ${PROVIDER[me.provider]}${me.provider === 'email' || !me.email.includes('privaterelay') ? ' · ' + me.email : ''}`, 14, T.green);
+    if (me) text(this, cx, Y0 + 270, `Connecté avec ${PROVIDER[me.provider]}${me.provider === 'email' || !me.email.includes('privaterelay') ? ' · ' + me.email : ''}`, 13, T.green, { wordWrap: { width: lw - 24 } });
     else {
-      text(this, W / 2, 274, 'Invité · progression sur ce téléphone uniquement', 14, T.rose);
-      button(this, W / 2, 312, 'Créer un compte / Se connecter', () => this.scene.start('Auth', { next: 'Profile' }), { w: 360, h: 46, size: 17, fill: 0x9be7ff, shadow: 0x4f8fb0 });
+      text(this, cx, Y0 + 268, 'Invité · progression sur ce téléphone uniquement', 13, T.rose, { wordWrap: { width: lw - 24 } });
+      button(this, cx, Y0 + 312, 'Créer un compte', () => this.scene.start('Auth', { next: 'Profile' }), { w: lw - 40, h: 44, size: 17, fill: 0x9be7ff, shadow: 0x4f8fb0 });
     }
 
-    // Onglets
-    const ty = me ? 330 : 370;
+    // Onglets (verticaux)
+    const ty = me ? Y0 + 318 : Y0 + 372;
     const tabs: [Tab, string][] = [['stats', 'Stats'], ['amis', 'Amis'], ['top', 'Classement']];
     tabs.forEach(([id, label], i) => {
-      const x = W / 2 + (i - 1) * 178, on = id === this.tab;
-      button(this, x, ty, label, () => { if (this.tab !== id) { this.tab = id; this.scene.restart({ tab: id }); } },
-        on ? { w: 166, h: 46, size: 18 } : { w: 166, h: 46, size: 18, ...SECONDARY });
+      const on = id === this.tab;
+      button(this, cx, ty + i * 54, label, () => { if (this.tab !== id) { this.tab = id; this.scene.restart({ tab: id }); } },
+        on ? { w: lw - 40, h: 46, size: 18 } : { w: lw - 40, h: 46, size: 18, ...SECONDARY });
     });
 
     this.body = this.add.container(0, 0);
-    const top = ty + 48;
+    const top = Y0 + 20;
     if (this.tab === 'stats') this.stats(top);
     else if (this.tab === 'amis') this.friends(top);
     else this.board(top);
 
-    if (me && this.tab === 'stats') {
-      button(this, W / 2, 846, 'Se déconnecter', async () => { await signOut(); toast(this, 'Déconnecté.'); this.scene.restart(); }, { w: 280, h: 48, size: 17, ...SECONDARY });
-      const del = text(this, W / 2, 904, 'Supprimer mon compte', 14, '#8a83b8').setInteractive({ useHandCursor: true });
+    if (me) {
+      button(this, cx, v.y1 - 70, 'Se déconnecter', async () => { await signOut(); toast(this, 'Déconnecté.'); this.scene.restart(); }, { w: lw - 60, h: 42, size: 16, ...SECONDARY });
+      const del = text(this, cx, v.y1 - 32, 'Supprimer mon compte', 13, '#8a83b8').setInteractive({ useHandCursor: true });
       del.on('pointerup', () => this.confirmDelete());
     }
   }
@@ -96,30 +100,32 @@ export class ProfileScene extends Phaser.Scene {
       ['Maladex', `${DEX.filter(d => save.dex[d.id]).length}/${DEX.length}`, T.green], ['Cosmétiques', `${cos}/${cosAll}`, T.sky],
       ['Palier Bzz Pass', `${passTier()}`, T.gold], ['Bzz', bz(save.gems), T.sky],
     ];
-    const cw = 250, ch = 72, gap = 14;
+    const cols = this.RW >= 760 ? 3 : 2, gap = 14, cw = (this.RW - gap * (cols - 1)) / cols, rows = Math.ceil(cells.length / cols);
+    const ch = Math.min(80, (this.Y1 - 20 - y) / rows - gap);
     cells.forEach(([label, val, col], i) => {
-      const x = W / 2 - cw - gap / 2 + (i % 2) * (cw + gap), yy = y + Math.floor(i / 2) * (ch + gap);
+      const x = this.X + (i % cols) * (cw + gap), yy = y + Math.floor(i / cols) * (ch + gap);
       this.body.add(panel(this, x, yy, cw, ch, C.panel2));
-      this.body.add(text(this, x + cw / 2, yy + 22, label, 14, T.dim));
-      this.body.add(text(this, x + cw / 2, yy + 50, val, 24, col, { fontFamily: NUM, strokeThickness: 4 }));
+      this.body.add(text(this, x + cw / 2, yy + ch * 0.3, label, 14, T.dim));
+      this.body.add(text(this, x + cw / 2, yy + ch * 0.68, val, 24, col, { fontFamily: NUM, strokeThickness: 4 }));
     });
   }
 
   /* ---------------- Amis ---------------- */
   private needAccount(y: number, s: string) {
-    this.body.add(text(this, W / 2, y + 60, s, 18, T.dim, { wordWrap: { width: 460 } }));
+    this.body.add(text(this, this.X + this.RW / 2, y + 60, s, 18, T.dim, { wordWrap: { width: Math.min(460, this.RW - 40) } }));
   }
 
   private friends(y: number) {
     if (!account.me) return this.needAccount(y, 'Crée un compte (ou connecte-toi) pour ajouter tes potes et comparer vos scores.');
     const code = myCode();
-    this.body.add(panel(this, 60, y, W - 120, 80, C.panel2));
-    this.body.add(text(this, 84, y + 24, 'Ton code ami', 14, T.dim, { align: 'left' }).setOrigin(0, 0.5));
-    this.body.add(text(this, 84, y + 54, code, 30, T.gold, { fontFamily: NUM, align: 'left', strokeThickness: 5 }).setOrigin(0, 0.5));
-    this.body.add(button(this, W - 150, y + 40, 'Partager', () => shareText(this, `Ajoute-moi sur BzzBzz ! Mon code ami : ${code}`), { w: 150, h: 46, size: 17, fill: 0x9be7ff, shadow: 0x4f8fb0 }));
+    const X = this.X, RW = this.RW, MX = X + RW / 2;
+    this.body.add(panel(this, X, y, RW, 80, C.panel2));
+    this.body.add(text(this, X + 24, y + 24, 'Ton code ami', 14, T.dim, { align: 'left' }).setOrigin(0, 0.5));
+    this.body.add(text(this, X + 24, y + 54, code, 30, T.gold, { fontFamily: NUM, align: 'left', strokeThickness: 5 }).setOrigin(0, 0.5));
+    this.body.add(button(this, X + RW - 95, y + 40, 'Partager', () => shareText(this, `Ajoute-moi sur BzzBzz ! Mon code ami : ${code}`), { w: 150, h: 46, size: 17, fill: 0x9be7ff, shadow: 0x4f8fb0 }));
 
     const fy = y + 100;
-    const inp = field(this, 60, fy, 300, 52, { placeholder: 'Code d’un ami', max: 6, onEnter: () => add() });
+    const inp = field(this, X, fy, Math.min(320, RW - 190), 52, { placeholder: 'Code d’un ami', max: 6, onEnter: () => add() });
     inp.el.style.textTransform = 'uppercase'; inp.el.autocapitalize = 'characters';
     this.fields.push(inp);
     const add = async () => {
@@ -127,18 +133,18 @@ export class ProfileScene extends Phaser.Scene {
       try { const fr = await addFriend(c); inp.value = ''; toast(this, `${fr.pseudo} ajouté !`); this.scene.restart({ tab: 'amis' }); }
       catch (e) { toast(this, e instanceof NetError ? e.message : 'Oups, réessaie.'); }
     };
-    this.body.add(button(this, W - 150, fy + 26, 'Ajouter', add, { w: 150, h: 50, size: 18 }));
+    this.body.add(button(this, X + RW - 95, fy + 26, 'Ajouter', add, { w: 150, h: 50, size: 18 }));
 
     const ly = fy + 74, gen = ++this.gen;
-    const wait = text(this, W / 2, ly + 40, 'Chargement…', 16, T.dim); this.body.add(wait);
+    const wait = text(this, MX, ly + 40, 'Chargement…', 16, T.dim); this.body.add(wait);
     friends().then(list => {
       if (gen !== this.gen || !this.scene.isActive()) return;
       wait.destroy();
-      if (!list.length) return this.body.add(text(this, W / 2, ly + 50, 'Pas encore d’amis. Partage ton code !', 17, T.dim));
-      list.sort((a, b) => b.stars - a.stars).slice(0, 7).forEach((fr, i) => {
+      if (!list.length) return this.body.add(text(this, MX, ly + 50, 'Pas encore d’amis. Partage ton code !', 17, T.dim));
+      list.sort((a, b) => b.stars - a.stars).slice(0, Math.max(1, Math.floor((this.Y1 - 10 - ly) / 62))).forEach((fr, i) => {
         const yy = ly + i * 62;
         this.row(yy, fr, `${fr.stars} ★`, `Record ${fr.best.toLocaleString('fr-FR')}`);
-        const x = text(this, W - 76, yy + 27, '✕', 18, '#8a83b8').setInteractive({ useHandCursor: true });
+        const x = text(this, X + RW - 22, yy + 27, '✕', 18, '#8a83b8').setInteractive({ useHandCursor: true });
         x.on('pointerup', () => this.confirm(`Retirer ${fr.pseudo} de tes amis ?`, 'Retirer', async () => { await removeFriend(fr.uid); this.scene.restart({ tab: 'amis' }); }));
         this.body.add(x);
       });
@@ -147,47 +153,47 @@ export class ProfileScene extends Phaser.Scene {
 
   /** Ligne joueur : avatar, pseudo, deux valeurs. */
   private row(y: number, pr: Profile, big: string, small: string, rank = 0, mine = false) {
-    this.body.add(panel(this, 60, y, W - 120, 54, mine ? 0x3b3216 : C.panel2, mine ? C.gold : C.border));
-    let x = 84;
+    this.body.add(panel(this, this.X, y, this.RW, 54, mine ? 0x3b3216 : C.panel2, mine ? C.gold : C.border));
+    let x = this.X + 24;
     if (rank) { this.body.add(text(this, x + 10, y + 27, `${rank}`, 20, rank <= 3 ? T.gold : T.dim, { fontFamily: NUM, strokeThickness: 4 })); x += 34; }
     const tex = mosKey('a', 2, pr.avatar), ok = this.textures.exists(tex);
     this.body.add(this.add.image(x + 18, y + 27, ok ? tex : mosKey('a', 2, 'classique')).setScale(1.1));
     this.body.add(text(this, x + 46, y + 27, pr.pseudo, 18, mine ? T.gold : T.white, { align: 'left' }).setOrigin(0, 0.5));
-    this.body.add(text(this, W - 100, y + 19, big, 18, T.gold, { fontFamily: NUM, strokeThickness: 4 }).setOrigin(1, 0.5));
-    this.body.add(text(this, W - 100, y + 40, small, 12, T.dim).setOrigin(1, 0.5));
+    this.body.add(text(this, this.X + this.RW - 44, y + 19, big, 18, T.gold, { fontFamily: NUM, strokeThickness: 4 }).setOrigin(1, 0.5));
+    this.body.add(text(this, this.X + this.RW - 44, y + 40, small, 12, T.dim).setOrigin(1, 0.5));
   }
 
   /* ---------------- Classement ---------------- */
   private board(y: number) {
-    const sw = (labels: [string, string][], cur: string, set: (s: string) => void, yy: number) => labels.forEach(([id, l], i) => {
-      const on = id === cur, x = W / 2 + (i - 0.5) * 170;
-      const b = button(this, x, yy, l, () => { if (!on) { set(id); this.scene.restart({ tab: 'top' }); } }, on ? { w: 158, h: 40, size: 16, fill: 0x9be7ff, shadow: 0x4f8fb0 } : { w: 158, h: 40, size: 16, ...SECONDARY });
+    const sw = (labels: [string, string][], cur: string, set: (s: string) => void, yy: number, side: number) => labels.forEach(([id, l], i) => {
+      const on = id === cur, x = this.X + this.RW * (side ? 0.75 : 0.25) + (i - 0.5) * Math.min(150, this.RW / 4);
+      const b = button(this, x, yy, l, () => { if (!on) { set(id); this.scene.restart({ tab: 'top' }); } }, on ? { w: Math.min(140, this.RW / 4 - 10), h: 40, size: 16, fill: 0x9be7ff, shadow: 0x4f8fb0 } : { w: Math.min(140, this.RW / 4 - 10), h: 40, size: 16, ...SECONDARY });
       this.body.add(b);
     });
-    sw([['friends', 'Amis'], ['world', 'Monde']], this.scope, s => this.scope = s as 'friends' | 'world', y + 10);
-    sw([['stars', 'Étoiles'], ['best', 'Infini']], this.kind, s => this.kind = s as BoardKind, y + 62);
-    const ly = y + 100, gen = ++this.gen;
+    sw([['friends', 'Amis'], ['world', 'Monde']], this.scope, s => this.scope = s as 'friends' | 'world', y + 20, 0);
+    sw([['stars', 'Étoiles'], ['best', 'Infini']], this.kind, s => this.kind = s as BoardKind, y + 20, 1);
+    const ly = y + 52, gen = ++this.gen;
     if (this.scope === 'friends' && !account.me) return this.needAccount(ly, 'Connecte-toi pour te mesurer à tes potes. Le classement Monde est ouvert à tous.');
-    const wait = text(this, W / 2, ly + 40, 'Chargement…', 16, T.dim); this.body.add(wait);
+    const wait = text(this, this.X + this.RW / 2, ly + 40, 'Chargement…', 16, T.dim); this.body.add(wait);
     pushNow().finally(() => board(this.kind, this.scope).then(list => {
       if (gen !== this.gen || !this.scene.isActive()) return;
       wait.destroy();
       const uid = account.me?.uid, fmt = (p: Profile) => this.kind === 'stars' ? `${p.stars} ★` : p.best.toLocaleString('fr-FR');
       const sub = (p: Profile) => this.kind === 'stars' ? `Record ${p.best.toLocaleString('fr-FR')}` : `${p.stars} ★`;
-      if (!list.length) return this.body.add(text(this, W / 2, ly + 50, 'Personne pour l’instant !', 17, T.dim));
-      const mi = list.findIndex(p => p.uid === uid), N = mi >= 7 ? 6 : 7;
+      if (!list.length) return this.body.add(text(this, this.X + this.RW / 2, ly + 50, 'Personne pour l’instant !', 17, T.dim));
+      const M = Math.max(2, Math.floor((this.Y1 - 10 - ly) / 60)), mi = list.findIndex(p => p.uid === uid), N = mi >= M ? M - 1 : M;
       list.slice(0, N).forEach((p, i) => this.row(ly + i * 60, p, fmt(p), sub(p), i + 1, p.uid === uid));
-      if (mi >= 7) this.row(ly + 6 * 60 + 8, list[mi], fmt(list[mi]), sub(list[mi]), mi + 1, true);
+      if (mi >= M) this.row(ly + (M - 1) * 60 + 4, list[mi], fmt(list[mi]), sub(list[mi]), mi + 1, true);
     })).catch(() => wait.setText('Pas de connexion internet.'));
   }
 
   /* ---------------- Fenêtres ---------------- */
-  private overlay(h: number) {
+  private overlay(h: number, pw = 500) {
     this.fields.forEach(f => f.hide());
     const v = view(this), c = this.add.container(0, 0).setDepth(50);
     const g = this.add.graphics(); new Painter(g).rect(v.x0, v.y0, v.VW, v.VH, 0x0b0d1a, 0.92);
     const z = this.add.zone(v.x0, v.y0, v.VW, v.VH).setOrigin(0).setInteractive();
-    c.add([g, z, panel(this, 50, 480 - h / 2, W - 100, h)]);
+    c.add([g, z, panel(this, W / 2 - pw / 2, 480 - h / 2, pw, h)]);
     const close = () => { c.destroy(); this.fields.forEach(f => f.show()); };
     return { c, close };
   }
@@ -224,11 +230,12 @@ export class ProfileScene extends Phaser.Scene {
   /** Choix de l'avatar parmi les skins possédés. */
   private pickAvatar() {
     const skins = ITEMS.filter(i => i.kind === 'skin');
-    const { c, close } = this.overlay(560);
+    const pw = Math.min(view(this).VW - 40, 940), cols = Math.floor((pw - 30) / 104);
+    const { c, close } = this.overlay(560, pw);
     c.add(text(this, W / 2, 238, 'Ton avatar', 26, T.gold));
     c.add(text(this, W / 2, 272, 'Débloque d’autres moustiques dans Style.', 14, T.dim));
     skins.forEach((it, i) => {
-      const x = 130 + (i % 4) * 113, y = 340 + Math.floor(i / 4) * 116, mine = owned(it), cur = avatarOf() === it.id;
+      const x = W / 2 + ((i % cols) - (cols - 1) / 2) * 104, y = 340 + Math.floor(i / cols) * 108, mine = owned(it), cur = avatarOf() === it.id;
       c.add(panel(this, x - 46, y - 46, 92, 92, cur ? 0x3b3216 : C.panel2, cur ? C.gold : C.border));
       c.add(this.add.image(x, y - 6, mosKey('a', 2, it.id)).setScale(1.5).setAlpha(mine ? 1 : 0.25).setTint(mine ? 0xffffff : 0x55507a));
       c.add(text(this, x, y + 34, mine ? it.name.split(' ')[0] : 'À débloquer', 12, mine ? T.white : T.dim));

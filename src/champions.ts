@@ -41,7 +41,7 @@ export const COST: { frags: number; bzz: number }[] = [
 const PER_LVL = 0.05;
 
 export const isChampion = (id: string) => id in BASE;
-export const CHAMPIONS = (): Item[] => [{ id: 'classique', kind: 'skin', name: 'Moustique', desc: '', rarity: 'base', price: 0 } as Item, ...ITEMS.filter(i => i.kind === 'skin' && isChampion(i.id))];
+export const CHAMPIONS = (): Item[] => ITEMS.filter(i => i.kind === 'skin' && isChampion(i.id));
 export const champName = (id: string) => id === 'classique' ? 'Moustique' : item(id, 'skin')?.name ?? id;
 export const hasChamp = (id: string) => id === 'classique' || owned(item(id, 'skin'));
 

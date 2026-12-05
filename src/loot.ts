@@ -23,8 +23,8 @@ const ri = (a: number, b: number) => a + Math.floor(Math.random() * (b - a + 1))
 
 /** Chances d'apparition (sur 100) : Commun 60, Rare 27, Épique 10, Légendaire 3.
  *  Dernier niveau d'un chapitre : pas de Commun (Rare 65, Épique 27, Légendaire 8). */
-const ODDS: Record<Tier, number> = { bois: 60, argent: 27, magique: 10, or: 3 };
-const ODDS_BOSS: Record<Tier, number> = { bois: 0, argent: 65, magique: 27, or: 8 };
+export const ODDS: Record<Tier, number> = { bois: 60, argent: 27, magique: 10, or: 3 };
+export const ODDS_BOSS: Record<Tier, number> = { bois: 0, argent: 65, magique: 27, or: 8 };
 /** Rang du coffre d'un niveau : tiré au sort une fois, puis gardé (même coffre au briefing et en jeu) jusqu'à ce qu'on le récupère. */
 export function chestTier(L: Level): Tier {
   const kept = save.chestTier?.[L.id] as Tier | undefined;

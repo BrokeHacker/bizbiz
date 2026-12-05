@@ -75,3 +75,17 @@ export function rotatePrompt(title: string, teams: [string[], string[]], me: str
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+
+/** Voile « Tourne ton téléphone » tant que l'écran est en portrait (tout le jeu est en paysage). */
+export function portraitVeil() {
+  const el = document.createElement('div');
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Tourne ton téléphone');
+  el.style.cssText = 'position:fixed;inset:0;z-index:999;background:#0b0d1e;color:#f4f1ff;font-family:Nunito,sans-serif;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:24px';
+  el.innerHTML = `<div style="font-size:64px;animation:bzzrot 1.6s ease-in-out infinite">📱</div>
+    <div style="font-family:'Pixelify Sans',monospace;font-weight:700;font-size:24px;color:#ffd166">Tourne ton téléphone</div>
+    <div style="font-weight:800;font-size:15px;color:#b9b2e0">BzzBzz se joue à l'horizontale.</div>
+    <style>@keyframes bzzrot{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}</style>`;
+  document.body.appendChild(el);
+  const upd = () => { el.style.display = window.innerHeight > window.innerWidth ? 'flex' : 'none'; };
+  upd(); window.addEventListener('resize', upd); window.addEventListener('orientationchange', upd);
+}

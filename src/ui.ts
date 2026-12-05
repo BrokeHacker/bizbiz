@@ -120,3 +120,30 @@ export function logo(scene: Phaser.Scene, cx: number, cy: number, u = 9) {
   scene.tweens.add({ targets: box, y: -4, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
   return box;
 }
+
+/** Tuile cliquable (contour + ombre) ; renvoie un container où ajouter le contenu, en coordonnées locales. */
+export function tile(scene: Phaser.Scene, x: number, y: number, w: number, h: number, edge: number, fill: number, onTap: () => void) {
+  const c = scene.add.container(x, y);
+  const g = scene.add.graphics(), p = new Painter(g);
+  const draw = (down: boolean) => {
+    g.clear();
+    p.rrect(-3, -3, w + 6, h + 12, 18, C.ink);
+    p.rrect(0, 6, w, h, 15, edge, 0.55);
+    p.rrect(0, down ? 4 : 0, w, h, 15, edge);
+    p.rrect(3, (down ? 4 : 0) + 3, w - 6, h - 6, 13, down ? Phaser.Display.Color.IntegerToColor(fill).lighten(6).color : fill);
+  };
+  draw(false);
+  c.add(g);
+  const z = scene.add.zone(0, 0, w, h).setOrigin(0).setInteractive({ useHandCursor: true });
+  c.add(z);
+  z.on('pointerdown', () => draw(true));
+  z.on('pointerout', () => draw(false));
+  z.on('pointerup', () => { draw(false); sfx.unlock(); sfx.play('click'); onTap(); });
+  return c;
+}
+
+/** Barre de progression arrondie. */
+export function bar(p: Painter, x: number, y: number, w: number, h: number, f: number, col: number, bg: number = C.border) {
+  p.rrect(x, y, w, h, h / 2, bg);
+  if (f > 0) p.rrect(x, y, Math.max(h, w * Math.min(1, f)), h, h / 2, col);
+}

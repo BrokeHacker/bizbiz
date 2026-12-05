@@ -1,7 +1,7 @@
 import { enableHiRes, sharpTexts } from './hires';
 sharpTexts();
 import Phaser from 'phaser';
-import { lockOrientation, setBase, winLandscape } from './orient';
+import { lockOrientation, setBase, portraitVeil } from './orient';
 import { save, restoreNative } from './save';
 import '@fontsource/pixelify-sans/400.css';
 import '@fontsource/pixelify-sans/700.css';
@@ -15,6 +15,7 @@ import { PassScene } from './scenes/PassScene';
 import { makeBoosterTextures } from './boosters';
 import { ShopScene, ContinueScene, PauseScene, WheelScene, LivesScene } from './scenes/ShopScene';
 import { MenuScene } from './scenes/MenuScene';
+import { ChampionsScene } from './scenes/ChampionsScene';
 import { BriefScene } from './scenes/BriefScene';
 import { GameScene } from './scenes/GameScene';
 import { EndScene } from './scenes/EndScene';
@@ -50,13 +51,13 @@ async function start() {
     pixelArt: true,
     scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 3 },
-    scene: [BootScene, LandingScene, MenuScene, BriefScene, GameScene, EndScene, DexScene, ChaptersScene, MapScene, ShopScene, ContinueScene, PauseScene, WheelScene, LivesScene, PassScene, AuthScene, ProfileScene, OnlineScene],
+    scene: [BootScene, LandingScene, MenuScene, ChampionsScene, BriefScene, GameScene, EndScene, DexScene, ChaptersScene, MapScene, ShopScene, ContinueScene, PauseScene, WheelScene, LivesScene, PassScene, AuthScene, ProfileScene, OnlineScene],
   });
-  // Paysage partout (façon Brawl Stars). Un écran resté en portrait (navigateur) garde l'ancienne mise en page.
+  // Paysage partout (façon Brawl Stars). Écran tenu en portrait : on demande de tourner le téléphone.
   enableHiRes(game);
   lockOrientation('landscape');
-  setBase(game, winLandscape());
-  window.addEventListener('resize', () => setBase(game, winLandscape()));
+  setBase(game, true);
+  portraitVeil();
   (window as any).__game = game; (window as any).__save = save; (window as any).__item = item; // pratique pour déboguer depuis la console
 }
 

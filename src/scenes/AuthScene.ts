@@ -3,7 +3,7 @@ import { W, C, T } from '../config';
 import { centerCam, view } from '../view';
 import { sfx } from '../audio';
 import { Painter } from '../pixel/painter';
-import { bz, text, starfield, fadeIn, logo, button, panel } from '../ui';
+import { bz, text, starfield, fadeIn, logo, button, panel, SECONDARY } from '../ui';
 import { field, type Field } from '../domInput';
 import { save, persist } from '../save';
 import { mosKey } from '../cosmetics';
@@ -24,6 +24,7 @@ export class AuthScene extends Phaser.Scene {
   private email!: Field; private pw!: Field;
   private msg!: Phaser.GameObjects.Text;
   private kept = { email: '', pw: '' };
+  landscapeReady = true;
   constructor() { super('Auth'); }
 
   init(d: { mode?: Mode; next?: string; email?: string }) {
@@ -38,40 +39,39 @@ export class AuthScene extends Phaser.Scene {
     fadeIn(this); starfield(this);
     const v = view(this), signup = this.mode === 'signup';
 
-    const mos = this.add.image(W / 2, 96, mosKey('a', 2)).setScale(3); liveAntennae(this, mos);
-    this.tweens.add({ targets: mos, y: 84, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    logo(this, W / 2, 172, 7);
-    text(this, W / 2, 228, signup ? 'Crée ton compte' : 'Connecte-toi', 30, T.gold);
-    text(this, W / 2, 266, 'Sauvegarde ta progression et défie tes potes', 16, T.dim);
+    // Paysage : à gauche l'accueil (moustique, logo), à droite les moyens de connexion.
+    const LX = v.x0 + v.VW * 0.27, RX = v.x0 + v.VW * 0.72, Y0 = v.y0, fw = Math.min(400, v.x1 - 30 - (v.x0 + v.VW * 0.5));
+    const mos = this.add.image(LX, Y0 + 150, mosKey('a', 2)).setScale(3.4); liveAntennae(this, mos);
+    this.tweens.add({ targets: mos, y: Y0 + 136, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    logo(this, LX, Y0 + 256, 7);
+    text(this, LX, Y0 + 320, signup ? 'Crée ton compte' : 'Connecte-toi', 30, T.gold);
+    text(this, LX, Y0 + 358, 'Sauvegarde ta progression et défie tes potes', 16, T.dim, { wordWrap: { width: v.VW * 0.42 } });
     if (account.demo) text(this, v.x1 - 16, v.y0 + 18, 'MODE DÉMO', 12, T.pink).setOrigin(1, 0.5);
 
     // Back (si on vient du profil)
-    if (this.next !== 'Menu') {
-      const back = text(this, v.x0 + 24, v.y0 + 30, '‹ Retour', 18, T.dim).setOrigin(0, 0.5).setInteractive({ useHandCursor: true });
-      back.on('pointerup', () => { sfx.play('click'); this.scene.start(this.next); });
-    }
+    if (this.next !== 'Menu') button(this, v.x0 + 74, v.y0 + 34, '‹ Retour', () => this.scene.start(this.next), { w: 112, h: 42, size: 17, ...SECONDARY });
 
     // Fournisseurs
-    button(this, W / 2, 330, 'Continuer avec Apple', () => this.run(() => oauth('apple')), { w: 400, h: 56, size: 19, fill: 0x0a0a0a, shadow: 0x000000, color: '#ffffff' });
-    button(this, W / 2, 402, 'Continuer avec Google', () => this.run(() => oauth('google')), { w: 400, h: 56, size: 19, fill: 0xffffff, shadow: 0xb9b2e0, color: '#1f1f1f' });
+    button(this, RX, Y0 + 62, 'Continuer avec Apple', () => this.run(() => oauth('apple')), { w: fw, h: 52, size: 19, fill: 0x0a0a0a, shadow: 0x000000, color: '#ffffff' });
+    button(this, RX, Y0 + 126, 'Continuer avec Google', () => this.run(() => oauth('google')), { w: fw, h: 52, size: 19, fill: 0xffffff, shadow: 0xb9b2e0, color: '#1f1f1f' });
 
     const g = this.add.graphics(); const p = new Painter(g);
-    p.rect(100, 462, 160, 3, C.border); p.rect(340, 462, 160, 3, C.border);
-    text(this, W / 2, 463, 'ou', 16, T.dim);
+    p.rect(RX - fw / 2, Y0 + 178, fw / 2 - 30, 3, C.border); p.rect(RX + 30, Y0 + 178, fw / 2 - 30, 3, C.border);
+    text(this, RX, Y0 + 179, 'ou', 16, T.dim);
 
-    this.email = field(this, 100, 492, 400, 54, { type: 'email', placeholder: 'Email', value: this.kept.email, auto: 'email' });
-    this.pw = field(this, 100, 558, 400, 54, { type: 'password', placeholder: signup ? 'Mot de passe (8 caractères min.)' : 'Mot de passe', auto: signup ? 'new-password' : 'current-password', onEnter: () => this.submit() });
-    this.msg = text(this, W / 2, 636, '', 15, T.rose, { wordWrap: { width: 440 } });
+    this.email = field(this, RX - fw / 2, Y0 + 202, fw, 50, { type: 'email', placeholder: 'Email', value: this.kept.email, auto: 'email' });
+    this.pw = field(this, RX - fw / 2, Y0 + 262, fw, 50, { type: 'password', placeholder: signup ? 'Mot de passe (8 caractères min.)' : 'Mot de passe', auto: signup ? 'new-password' : 'current-password', onEnter: () => this.submit() });
+    this.msg = text(this, RX, Y0 + 334, '', 15, T.rose, { wordWrap: { width: fw + 20 } });
 
-    button(this, W / 2, 694, signup ? 'Créer mon compte' : 'Se connecter', () => this.submit(), { w: 400, h: 58, size: 21 });
+    button(this, RX, Y0 + 386, signup ? 'Créer mon compte' : 'Se connecter', () => this.submit(), { w: fw, h: 56, size: 21 });
 
-    if (!signup) this.link(W / 2, 750, 'Mot de passe oublié ?', () => this.forgot());
-    this.link(W / 2, signup ? 760 : 796, signup ? 'Déjà un compte ? Se connecter' : 'Pas encore de compte ? Créer un compte',
+    if (!signup) this.link(RX, Y0 + 442, 'Mot de passe oublié ?', () => this.forgot());
+    this.link(RX, signup ? Y0 + 446 : Y0 + 482, signup ? 'Déjà un compte ? Se connecter' : 'Pas encore de compte ? Créer un compte',
       () => { this.kept.email = this.email.value; this.scene.restart({ mode: signup ? 'login' : 'signup', next: this.next, email: this.email.value }); }, T.sky);
 
     if (this.next === 'Menu') {
-      this.link(W / 2, 878, 'Jouer sans compte', () => { playAsGuest(); this.leave(); }, T.white, 18);
-      text(this, W / 2, 906, 'Ta progression restera seulement sur ce téléphone.', 13, T.dim);
+      this.link(LX, Y0 + 460, 'Jouer sans compte', () => { playAsGuest(); this.leave(); }, T.white, 18);
+      text(this, LX, Y0 + 490, 'Ta progression restera seulement sur ce téléphone.', 13, T.dim);
     }
   }
 
