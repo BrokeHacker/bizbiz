@@ -88,68 +88,91 @@ export class ChampionsScene extends Phaser.Scene {
     this.root.add(made as Phaser.GameObjects.GameObject[]);
   }
 
-  /** Halo, rayons, socle et champion. */
+  /** Halo, rayons, étagère et bocal : le champion virevolte dedans. */
   private stage(id: string, rar: Rarity) {
-    const have = hasChamp(id), p = RP[rar], cx = 352, cy = 180, base = 260;
+    const have = hasChamp(id), p = RP[rar], cx = 352, base = 268;
     const ADD = Phaser.BlendModes.ADD;
-    // Lueur et rayons doux (dégradés), qui respirent et tournent
-    const glow = this.add.image(cx, cy + 10, 'ch_glow').setTint(p[0]).setDisplaySize(520, 400).setAlpha(0.55).setBlendMode(ADD);
-    const rays = this.add.image(cx, cy + 6, 'ch_rays').setTint(p[2]).setDisplaySize(560, 560).setAlpha(0.45).setBlendMode(ADD);
+    const glow = this.add.image(cx, 150, 'ch_glow').setTint(p[0]).setDisplaySize(520, 400).setAlpha(0.55).setBlendMode(ADD);
+    const rays = this.add.image(cx, 146, 'ch_rays').setTint(p[2]).setDisplaySize(560, 560).setAlpha(0.4).setBlendMode(ADD);
     this.tweens.add({ targets: rays, angle: 360, duration: 60000, repeat: -1 });
     this.tweens.add({ targets: glow, alpha: 0.38, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    const fade = this.add.graphics(); // les rayons s'éteignent derrière le socle
-    fade.fillGradientStyle(0x14112a, 0x14112a, 0x14112a, 0x14112a, 0, 0, 0.55, 0.55).fillRect(-120, 262, 700, 70);
-    // Socle : cylindre en relief, anneau lumineux, faisceau
-    const s = this.add.graphics(), sw = 228, sh = 52, top = base - 10;
-    s.fillStyle(0x000000, 0.35).fillEllipse(cx, base + 22, sw + 40, 30);
-    s.fillStyle(OUT).fillEllipse(cx, base + 10, sw + 8, sh + 8).fillRect(cx - sw / 2 - 4, top, sw + 8, 20);
-    s.fillStyle(OUT).fillEllipse(cx, top, sw + 8, sh + 8);
-    s.fillStyle(p[1]).fillEllipse(cx, base + 10, sw, sh).fillRect(cx - sw / 2, top, sw, 20);
-    s.fillStyle(0x000000, 0.18).fillRect(cx + sw * 0.18, top, sw * 0.32, 20).fillEllipse(cx + sw * 0.32, base + 10, sw * 0.36, sh * 0.6);
-    s.fillStyle(0xffffff, 0.16).fillRect(cx - sw * 0.42, top + 2, sw * 0.14, 18);
-    s.fillStyle(p[0]).fillEllipse(cx, top, sw, sh);
-    s.fillStyle(p[2], 0.85).fillEllipse(cx, top - 2, sw - 18, sh - 14);
-    s.fillStyle(p[0]).fillEllipse(cx, top + 1, sw - 34, sh - 22);
-    s.fillStyle(p[1], 0.7).fillEllipse(cx, top + 2, sw - 90, sh - 30);
-    for (let i = 0; i < 14; i++) { // liseré pixel sur la tranche
-      const a = Math.PI * (0.06 + 0.88 * i / 13);
-      s.fillStyle(p[2]).fillRect(cx - Math.cos(a) * (sw / 2 - 10) - 2, top + 14 + Math.sin(a) * (sh / 2 - 6), 4, 4);
-    }
-    const beam = this.add.image(cx, top - 2, 'ch_beam').setOrigin(0.5, 1).setTint(p[2]).setDisplaySize(190, 190).setAlpha(0.32).setBlendMode(ADD);
-    this.tweens.add({ targets: beam, alpha: 0.18, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    const sh2 = this.add.ellipse(cx, top + 2, 120, 16, 0x14112a, 0.4);
-    // Particules qui montent du socle
-    this.time.addEvent({
-      delay: 260, loop: true, callback: () => {
-        if (!this.root) return;
-        const d = this.add.rectangle(cx + Phaser.Math.Between(-70, 70), top - 4, 4, 4, p[2], 0.9).setBlendMode(ADD);
-        this.root.addAt(d, this.root.getIndex(beam) + 1);
-        this.tweens.add({ targets: d, y: top - Phaser.Math.Between(80, 150), alpha: 0, duration: Phaser.Math.Between(1400, 2200), onComplete: () => d.destroy() });
-      },
-    });
-    // Champion
-    const im = fit(this.add.image(cx, cy - 4, mosKey('a', 2, id)), 236);
-    const sc = im.scale;
+    // Étagère en bois
+    const sh = this.add.graphics();
+    sh.fillStyle(0x000000, 0.3).fillRect(cx - 125, base + 26, 250, 12);
+    sh.fillStyle(OUT).fillRoundedRect(cx - 125, base - 4, 250, 28, 6).fillStyle(0x6b3f1f).fillRoundedRect(cx - 121, base, 242, 20, 4)
+      .fillStyle(0x9a6232).fillRoundedRect(cx - 121, base, 242, 11, 4).fillStyle(0xc88a4a, 0.6).fillRect(cx - 112, base + 3, 224, 3);
+    for (const k of [-95, -10, 60]) sh.fillStyle(0x6b3f1f).fillRect(cx + k, base + 4, 18, 2);
+    // Bocal : dos du verre, puis le champion, puis la face avant (reflets, contour)
+    const jw = 210, jh = 218, top = base - jh, R = 46;
+    const jar = this.add.container(cx, base), back = this.add.graphics(), front = this.add.graphics();
+    back.fillStyle(p[0], 0.2).fillRoundedRect(-jw / 2, -jh, jw, jh, R).fillStyle(p[2], 0.14).fillEllipse(0, -jh * 0.45, jw * 0.8, jh * 0.7)
+      .fillStyle(0x000000, 0.22).fillEllipse(0, -10, jw - 30, 22);
+    front.lineStyle(6, OUT).strokeRoundedRect(-jw / 2, -jh, jw, jh, R)
+      .lineStyle(3, 0xffffff, 0.55).strokeRoundedRect(-jw / 2 + 6, -jh + 6, jw - 12, jh - 12, R - 6)
+      .fillStyle(0xffffff, 0.32).fillRoundedRect(-jw / 2 + 16, -jh + 34, 14, jh - 80, 7).fillStyle(0xffffff, 0.5).fillRoundedRect(-jw / 2 + 36, -jh + 40, 6, 46, 3)
+      .fillStyle(0xffffff, 0.18).fillRoundedRect(jw / 2 - 30, -jh + 60, 9, jh - 120, 5);
+    // Col du bocal
+    front.fillStyle(OUT).fillRoundedRect(-jw / 2 + 18, -jh - 14, jw - 36, 22, 8).fillStyle(0xd9f0ff, 0.5).fillRoundedRect(-jw / 2 + 22, -jh - 10, jw - 44, 14, 6);
+    // Étiquette
+    front.fillStyle(OUT).fillRoundedRect(-52, -44, 104, 28, 7).fillStyle(0xfff3d6).fillRoundedRect(-49, -41, 98, 22, 5).fillStyle(p[0]).fillRect(-49, -41, 98, 5);
+    const lab = hd(this, 0, -28, item(id, 'skin')?.name ?? id, 13, '#3a2410', { stroke: '#fff3d6', strokeThickness: 2 });
+    lab.setShadow(0, 0, '#000', 0);
+    // Couvercle (à part : il saute)
+    const lid = this.add.container(0, -jh - 18), lg = this.add.graphics();
+    lg.fillStyle(OUT).fillRoundedRect(-jw / 2 + 6, -16, jw - 12, 30, 8).fillStyle(0xc8701c).fillRoundedRect(-jw / 2 + 10, -12, jw - 20, 22, 6).fillStyle(0xffcc33).fillRoundedRect(-jw / 2 + 10, -12, jw - 20, 14, 6);
+    for (let i = 0; i < 9; i++) lg.fillStyle(0xc8701c).fillRect(-jw / 2 + 22 + i * ((jw - 44) / 8), -8, 3, 14);
+    lid.add(lg);
+    if (!have) { lid.add(fit(this.add.image(0, 0, 'lock'), 30)); }
+    // Champion à l'intérieur (coordonnées du bocal)
+    const im = fit(this.add.image(0, -jh * 0.48, mosKey('a', 2, id)), 120);
     if (have) liveAntennae(this, im); else im.setTint(0x0e0b22).setAlpha(0.9);
-    mosquitoHover(this, im, id, 7);
-    this.tweens.add({ targets: sh2, scaleX: 0.78, alpha: 0.24, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     let f = 0; this.time.addEvent({ delay: 70, loop: true, callback: () => { f++; im.setTexture(mosKey(f % 2 ? 'b' : 'a', 2, id)); } });
-    // Arrivée : depuis le menu il tombe sur le socle ; en changeant de champion il « pop »
-    if (this.enter) { im.y = cy - 140; im.setAlpha(0); this.tweens.add({ targets: im, y: cy - 4, alpha: have ? 1 : 0.9, duration: 520, ease: 'Back.out' }); }
-    else { im.setScale(sc * 0.6); this.tweens.add({ targets: im, scale: sc, duration: 260, ease: 'Back.out' }); }
-    // Petite touche BzzBzz : des « z » s'élèvent du socle
-    this.time.addEvent({
-      delay: 1300, loop: true, callback: () => {
-        if (!this.root) return;
-        const z = text(this, cx + Phaser.Math.Between(-90, 90), top, 'z', Phaser.Math.Between(13, 19), '#ffffff', { fontFamily: FONT }).setAlpha(0.75);
-        this.root.addAt(z, this.root.getIndex(im));
-        this.tweens.add({ targets: z, y: top - 70, x: z.x + Phaser.Math.Between(-16, 16), alpha: 0, duration: 2200, onComplete: () => z.destroy() });
-      },
-    });
-    // Toucher le champion : il se trémousse
-    this.add.zone(cx, cy, 240, 170).setInteractive({ useHandCursor: true }).on('pointerup', () => {
+    jar.add([back, im, front, lab, lid]);
+    // Vol : des cibles au hasard dans le bocal, virages penchés ; contre la vitre, « tok » et le bocal tremble
+    const rx = jw / 2 - 62, ryT = -jh + 64, ryB = -92;
+    let free = true;
+    const hop = () => {
+      if (!im.active || !free) return;
+      const tx = Phaser.Math.Between(-rx, rx), ty = Phaser.Math.Between(ryT, ryB), dx = tx - im.x;
+      im.setFlipX(dx < 0);
+      const fast = have ? Phaser.Math.Between(380, 820) : 1600;
+      this.tweens.add({ targets: im, x: tx, y: ty, angle: Phaser.Math.Clamp(dx * 0.12, -16, 16), duration: fast, ease: 'Sine.inOut', onComplete: () => {
+        if (have && Math.abs(tx) > rx - 10) { // contre la vitre
+          this.tweens.add({ targets: jar, angle: { from: tx > 0 ? 2.5 : -2.5, to: 0 }, duration: 260, ease: 'Bounce.out' });
+          const sp = this.add.star(im.x + (tx > 0 ? 40 : -40), im.y, 4, 3, 8, 0xffffff).setBlendMode(ADD); jar.add(sp);
+          this.tweens.add({ targets: sp, scale: 2, alpha: 0, duration: 300, onComplete: () => sp.destroy() });
+        }
+        this.time.delayedCall(have ? Phaser.Math.Between(40, 260) : 600, hop);
+      } });
+    };
+    hop();
+    // Arrivée : le bocal tombe sur l'étagère
+    if (this.enter) { jar.y = base - 160; jar.setAlpha(0); this.tweens.add({ targets: jar, y: base, alpha: 1, duration: 520, ease: 'Bounce.out' }); }
+    else { jar.setScale(0.85); this.tweens.add({ targets: jar, scale: 1, duration: 260, ease: 'Back.out' }); }
+    // Toucher : le couvercle saute, le champion fait un tour dehors et revient
+    this.add.zone(cx, base - jh / 2 - 10, jw, jh + 30).setInteractive({ useHandCursor: true }).on('pointerup', () => {
       sfx.unlock(); sfx.play('click');
-      this.tweens.add({ targets: im, angle: { from: -9, to: 9 }, duration: 70, yoyo: true, repeat: 3, onComplete: () => im.setAngle(0) });
+      if (!have || !free) { this.tweens.add({ targets: jar, angle: { from: -5, to: 5 }, duration: 70, yoyo: true, repeat: 3, onComplete: () => jar.setAngle(0) }); return; }
+      free = false; this.tweens.killTweensOf(im);
+      this.tweens.add({ targets: lid, y: -jh - 90, x: 70, angle: 30, duration: 260, ease: 'Quad.out' });
+      this.tweens.chain({ targets: im, tweens: [
+        { y: -jh - 40, x: 0, angle: 0, duration: 260, ease: 'Quad.out' },
+        { x: 120, y: -jh - 70, duration: 260, onStart: () => im.setFlipX(false) },
+        { x: 0, y: -jh - 110, duration: 260 },
+        { x: -120, y: -jh - 70, duration: 260, onStart: () => im.setFlipX(true) },
+        { x: 0, y: -jh * 0.48, duration: 360, ease: 'Quad.in', onComplete: () => {
+          this.tweens.add({ targets: lid, y: -jh - 18, x: 0, angle: 0, duration: 300, ease: 'Bounce.out', onComplete: () => { free = true; hop(); } });
+        } },
+      ] });
+    });
+    // Petits « z » qui s'échappent du couvercle
+    this.time.addEvent({
+      delay: 1500, loop: true, callback: () => {
+        if (!this.root || !free) return;
+        const z = text(this, cx + Phaser.Math.Between(-60, 60), top - 20, 'z', Phaser.Math.Between(13, 19), '#ffffff', { fontFamily: FONT }).setAlpha(0.75);
+        this.root.add(z);
+        this.tweens.add({ targets: z, y: top - 80, x: z.x + Phaser.Math.Between(-16, 16), alpha: 0, duration: 2000, onComplete: () => z.destroy() });
+      },
     });
   }
 
@@ -285,19 +308,20 @@ export class ChampionsScene extends Phaser.Scene {
     const band = this.add.graphics();
     band.fillGradientStyle(0x14112a, 0x14112a, 0x14112a, 0x14112a, 0, 0, 0.65, 0.65).fillRect(-200, DH - 92, DW + 400, 26);
     band.fillStyle(0x14112a, 0.65).fillRect(-200, DH - 66, DW + 400, 200);
+    band.fillStyle(OUT).fillRect(-200, DH - 14, DW + 400, 16).fillStyle(0x6b3f1f).fillRect(-200, DH - 11, DW + 400, 12).fillStyle(0x9a6232).fillRect(-200, DH - 11, DW + 400, 5);
     const c = this.add.container(x, y);
     list.forEach((cid, i) => {
       const have = hasChamp(cid), on = cid === this.sel, rr = item(cid, 'skin')?.rarity ?? 'base', p = RP[rr];
       const cx = i * (S + gap), cy = on ? -8 : 0, g = this.add.graphics();
-      if (on) g.fillStyle(0xffe27a).fillRoundedRect(cx - 6, cy - 6, S + 12, S + 18, 18);
-      g.fillStyle(OUT).fillRoundedRect(cx - 3, cy - 3, S + 6, S + (on ? 13 : 10), 16);
-      g.fillStyle(have ? p[1] : 0x2a2560).fillRoundedRect(cx, cy, S, S + (on ? 7 : 4), 14);
-      g.fillStyle(have ? p[0] : 0x5a548f).fillRoundedRect(cx, cy, S, S, 14);
-      g.fillStyle(have ? 0x4a3fb0 : 0x3a3478).fillRoundedRect(cx + 4, cy + 4, S - 8, S - 8, 10);
-      if (have) g.fillStyle(0xffffff, 0.14).fillEllipse(cx + S / 2, cy + S * 0.38, S * 0.7, S * 0.45);
-      else g.fillStyle(p[0]).fillRoundedRect(cx + 10, cy + S - 9, S - 20, 4, 2); // filet de rareté
+      // Mini bocal : verre teinté par la rareté, couvercle doré
+      if (on) g.fillStyle(0xffe27a, 0.9).fillRoundedRect(cx - 6, cy - 12, S + 12, S + 18, 18);
+      g.fillStyle(have ? p[0] : 0x2a2560, have ? 0.35 : 0.8).fillRoundedRect(cx + 2, cy + 2, S - 4, S - 2, 14);
+      g.lineStyle(3, OUT).strokeRoundedRect(cx + 2, cy + 2, S - 4, S - 2, 14);
+      g.fillStyle(0xffffff, 0.35).fillRoundedRect(cx + 8, cy + 12, 5, S - 26, 3);
+      g.fillStyle(OUT).fillRoundedRect(cx + 6, cy - 7, S - 12, 12, 4).fillStyle(have ? 0xffcc33 : 0x6d6896).fillRoundedRect(cx + 8, cy - 5, S - 16, 8, 3);
+      g.fillStyle(p[0]).fillRoundedRect(cx + 14, cy + S - 8, S - 28, 4, 2); // filet de rareté
       if (on) g.fillStyle(0xffe27a).fillTriangle(cx + S / 2 - 7, cy + S + 14, cx + S / 2 + 7, cy + S + 14, cx + S / 2, cy + S + 8);
-      const im = fit(this.add.image(cx + S / 2, cy + S / 2 - (have ? 0 : 2), mosKey('a', 2, cid)), on ? 52 : 46);
+      const im = fit(this.add.image(cx + S / 2, cy + S / 2 + 2, mosKey('a', 2, cid)), on ? 46 : 40);
       if (!have) im.setTint(0x1c1840).setAlpha(0.85);
       c.add([g, im]);
       if (this.enter) {
