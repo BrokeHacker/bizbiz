@@ -12,6 +12,7 @@ import { music } from '../music';
 import { celebrate } from '../celebrate';
 import { drawChest, TIERS_INFO, TIER_ORDER, type Tier } from '../chestArt';
 import { lootLabel, type Loot } from '../loot';
+import { champName } from '../champions';
 import { equipped, mosKey } from '../cosmetics';
 import { preview } from '../stylePreview';
 import { sfx } from '../audio';
@@ -202,15 +203,15 @@ export class EndScene extends Phaser.Scene {
   private reveal(tier: Tier, loot: Loot[]) {
     const v = view(this), c = this.add.container(0, 0).setDepth(40);
     const info = TIERS_INFO[tier], rank = TIER_ORDER.indexOf(tier), col = info.glow;
-    const CX = v.x0 + v.VW * 0.3, CY = v.y0 + v.VH * 0.6, RX = v.x0 + v.VW * 0.7, skin = equipped('chest');
+    const CX = W / 2, CY = v.y0 + v.VH * 0.56, skin = equipped('chest');
     const bg = this.add.graphics().fillStyle(0x05040c, 1).fillRect(v.x0, v.y0, v.VW, v.VH); c.add(bg);
     c.add(this.add.zone(v.x0, v.y0, v.VW, v.VH).setOrigin(0).setInteractive());
     const fx = this.add.graphics(); c.add(fx);          // rayons, halo, onde (derrière le coffre)
     const g = this.add.graphics(); c.add(g);            // coffre
     const px = this.add.graphics(); c.add(px);          // particules (devant)
-    const title = text(this, CX, v.y0 + 46, info.name.toUpperCase(), 34, info.css).setAlpha(0), rar = text(this, CX, v.y0 + 82, info.rar.toUpperCase(), 17, info.css).setAlpha(0);
-    const hint = text(this, CX, v.y0 + 116, 'Touche le coffre !', 17, T.dim).setAlpha(0); c.add([title, rar, hint]);
-    const st = { y: -140, s: 3.2, sx: 1, sy: 1, open: 0, shake: 0, charge: 0, rays: 0, ring: -1, t: 0, phase: 'drop' as 'drop' | 'idle' | 'charge' | 'open' };
+    const title = text(this, CX, v.y0 + 44, info.name.toUpperCase(), 36, info.css).setAlpha(0), rar = text(this, CX, v.y0 + 80, info.rar.toUpperCase(), 17, info.css).setAlpha(0);
+    const hint = text(this, CX, v.y1 - 40, '', 24, T.gold, { fontFamily: NUM }).setAlpha(0); c.add([title, rar, hint]);
+    const st = { y: v.y0 - 140, s: 5.2, sx: 1, sy: 1, open: 0, shake: 0, charge: 0, rays: 0, ring: -1, t: 0, phase: 'drop' as 'drop' | 'idle' | 'charge' | 'open' };
     type P = { x: number; y: number; vx: number; vy: number; life: number; max: number; size: number; col: number; kind: 0 | 1 };
     const parts: P[] = [];
     const spark = (n: number, sp: [number, number], up = 0, coins = 0) => {
@@ -262,28 +263,53 @@ export class EndScene extends Phaser.Scene {
         parts.push({ x: CX + (Math.random() - 0.5) * 120, y: st.y - 10, vx: 0, vy: -120 - Math.random() * 80, life: 0, max: 0.8, size: 1 + (Math.random() < 0.3 ? 1 : 0), col: Math.random() < 0.5 ? col : 0xffffff, kind: 0 });
     } });
 
-    // 1 · le coffre tombe du ciel et rebondit
+    // 1 · le coffre tombe du ciel au centre et rebondit
     this.tweens.add({ targets: st, y: CY, duration: 520, ease: 'Quad.in', onComplete: () => {
-      sfx.play('land'); this.cameras.main.shake(140, 0.006);
-      spark(10, [60, 160], 40); st.sx = 1.25; st.sy = 0.75;
+      sfx.play('land'); this.cameras.main.shake(160, 0.008);
+      spark(12, [60, 180], 40); st.sx = 1.3; st.sy = 0.7;
       this.tweens.add({ targets: st, sx: 1, sy: 1, duration: 420, ease: 'Elastic.out' });
       this.tweens.add({ targets: [title, rar], alpha: 1, duration: 300 });
       this.tweens.add({ targets: title, scale: { from: 1.4, to: 1 }, duration: 380, ease: 'Back.out' });
-      this.tweens.add({ targets: hint, alpha: 1, duration: 300, delay: 250, onComplete: () => this.tweens.add({ targets: hint, alpha: 0.35, duration: 600, yoyo: true, repeat: -1 }) });
-      st.phase = 'idle';
+      hint.setText('TAPE LE COFFRE !');
+      this.tweens.add({ targets: hint, alpha: 1, duration: 300, delay: 200, onComplete: () => this.tweens.add({ targets: hint, scale: 1.12, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.inOut' }) });
+      st.phase = 'idle'; drawDots();
     } });
 
-    // 2 · charge (plus longue pour un coffre rare), puis 3 · explosion
-    const chargeMs = [650, 850, 1100, 1500][rank];
-    const open = () => {
-      if (st.phase !== 'idle') return; st.phase = 'charge'; this.tweens.killTweensOf(hint); hint.setVisible(false); sfx.play('click');
-      const ticks = 5 + rank * 2;
-      for (let i = 0; i < ticks; i++) this.time.delayedCall((chargeMs * i) / ticks, () => sfx.play('rumble'));
-      this.tweens.add({ targets: st, charge: 1, shake: 6 + rank * 2, sx: 1.12, sy: 0.86, duration: chargeMs, ease: 'Quad.in', onComplete: burst });
+    // 2 · trois taps : chaque coup écrase le coffre, le fait trembler et laisse fuir plus de lumière
+    const NT = 3; let taps = 0;
+    const dots = this.add.graphics(); c.add(dots);
+    function drawDots() {
+      dots.clear();
+      for (let i = 0; i < NT; i++) { const x = CX + (i - 1) * 36, y = CY + 112; dots.fillStyle(0x000000, 0.5).fillCircle(x, y + 2, 11); dots.fillStyle(i < taps ? col : 0x2a2450, 1).fillCircle(x, y, 10); if (i < taps) dots.fillStyle(0xffffff, 0.8).fillCircle(x - 3, y - 3, 3); }
+    }
+    const tap = () => {
+      if (st.phase !== 'idle') return;
+      taps++; drawDots();
+      if (taps >= NT) { st.phase = 'charge'; hint.setVisible(false); this.tweens.killTweensOf(hint); charge(); return; }
+      sfx.play('hit'); sfx.play('rumble');
+      const k = taps / NT;
+      this.cameras.main.shake(120 + taps * 60, 0.006 + taps * 0.004);
+      this.tweens.killTweensOf(st);
+      st.sx = 1.28; st.sy = 0.74; st.shake = 4 + taps * 4;
+      this.tweens.add({ targets: st, sx: 1, sy: 1, duration: 380, ease: 'Elastic.out' });
+      this.tweens.add({ targets: st, charge: k * 0.75, duration: 200 });
+      this.tweens.add({ targets: st, shake: 1.5 * taps, duration: 300 });
+      spark(10 + taps * 8, [120, 300 + taps * 60], 120, 0.2);
+      hint.setText(taps === NT - 1 ? 'ENCORE UN !' : 'ENCORE !');
+      this.tweens.add({ targets: hint, scale: { from: 1.5, to: 1 }, duration: 260, ease: 'Back.out' });
     };
+    const charge = () => {
+      sfx.play('click');
+      const ms = [450, 550, 700, 950][rank], ticks = 4 + rank * 2;
+      for (let i = 0; i < ticks; i++) this.time.delayedCall((ms * i) / ticks, () => sfx.play('rumble'));
+      this.tweens.add({ targets: st, charge: 1, shake: 10 + rank * 3, sx: 1.15, sy: 0.84, duration: ms, ease: 'Quad.in', onComplete: burst });
+    };
+
+    // 3 · explosion
     const burst = () => {
-      st.phase = 'open'; st.charge = 0; st.shake = 0; st.sx = 0.85; st.sy = 1.3; st.ring = 0; sfx.play('pop');
-      this.cameras.main.shake(260 + rank * 80, 0.012 + rank * 0.004);
+      dots.destroy();
+      st.phase = 'open'; st.charge = 0; st.shake = 0; st.sx = 0.8; st.sy = 1.35; st.ring = 0; sfx.play('pop');
+      this.cameras.main.shake(300 + rank * 80, 0.016 + rank * 0.004);
       this.tweens.add({ targets: st, sx: 1, sy: 1, duration: 600, ease: 'Elastic.out' });
       this.tweens.add({ targets: st, open: 1, duration: 260, ease: 'Back.out' });
       this.tweens.add({ targets: st, rays: 1, duration: 300 });
@@ -291,47 +317,89 @@ export class EndScene extends Phaser.Scene {
       const fl2 = this.add.graphics().fillStyle(col, 0.6).fillRect(v.x0, v.y0, v.VW, v.VH); c.add(fl2);
       this.tweens.add({ targets: fl, alpha: 0, duration: 260, onComplete: () => fl.destroy() });
       this.tweens.add({ targets: fl2, alpha: 0, duration: 700, onComplete: () => fl2.destroy() });
-      spark([30, 45, 70, 110][rank], [180, 520 + rank * 60], 220, 0.35);
+      spark([40, 55, 80, 120][rank], [200, 560 + rank * 60], 240, 0.4);
       if (rank >= 2) this.time.delayedCall(220, () => spark(25 + rank * 10, [120, 380], 300, 0.5));
-      if (tier === 'or') {
-        this.time.delayedCall(350, () => { sfx.play('fanfare'); const b = text(this, CX, v.y0 + 150, 'LÉGENDAIRE !', 40, info.css, { fontFamily: NUM }); c.add(b); this.tweens.add({ targets: b, scale: { from: 2.4, to: 1 }, alpha: { from: 0, to: 1 }, duration: 420, ease: 'Back.out' }); this.tweens.add({ targets: b, angle: { from: -3, to: 3 }, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); });
+      if (tier === 'or') this.time.delayedCall(300, () => sfx.play('fanfare'));
+      // le coffre descend et rapetisse pour laisser la scène au butin
+      this.time.delayedCall(500, () => {
+        this.tweens.add({ targets: [title, rar], alpha: 0, duration: 250 });
+        this.tweens.add({ targets: st, y: v.y1 - 70, s: 2, rays: 0.55, duration: 450, ease: 'Quad.inOut', onComplete: () => next() });
+      });
+    };
+
+    // 4 · le butin, un par un, en grand au centre (tap pour le suivant)
+    const icon = (l: Loot, k: number) => {
+      const ic = this.add.container(0, 0);
+      if (l.k === 'gems') ic.add(this.add.image(0, 0, 'globule').setScale(1.2 * k));
+      else if (l.k === 'boost') ic.add(this.add.image(0, 0, 'b_' + l.id).setScale(0.6 * k));
+      else if (l.k === 'life') ic.add(this.add.image(0, 0, 'heart').setScale(0.9 * k));
+      else if (l.k === 'xp') ic.add([this.add.graphics().fillStyle(0xff5d73, 1).fillRoundedRect(-20 * k, -14 * k, 40 * k, 28 * k, 8 * k), text(this, 0, 0, 'XP', 15 * k, '#1a1530', { stroke: undefined, strokeThickness: 0 })]);
+      else if (l.k === 'frags') ic.add([this.add.image(0, 0, mosKey('a', 2, l.id)).setScale(0.9 * k), text(this, 16 * k, 12 * k, 'ADN', 10 * k, '#e9d5ff')]);
+      else for (const o of preview(this, l.item, 0, 0, 0.45 * k)) ic.add(o);
+      return ic;
+    };
+    const KIND = (l: Loot) => l.k === 'gems' ? 'Bzz' : l.k === 'boost' ? lootLabel(l).replace(/^\+\d+ /, '') : l.k === 'life' ? 'Vie' : l.k === 'xp' ? 'Bzz Pass' : l.k === 'frags' ? `ADN · ${champName(l.id)}` : 'NOUVEAU COSMÉTIQUE !';
+    const LCOL = (l: Loot) => l.k === 'item' ? '#9dffbf' : l.k === 'gems' ? T.gold : l.k === 'frags' ? '#d6c8ff' : l.k === 'xp' ? '#ff8a9a' : T.white;
+    const short = (l: Loot) => l.k === 'gems' ? bz(l.n) : l.k === 'item' ? l.item.name : l.k === 'frags' ? `+${l.n} ADN` : l.k === 'xp' ? `+${l.n} XP` : l.k === 'life' ? `+${l.n} vie` : `+${l.n}`;
+    const tray: Phaser.GameObjects.Container[] = [], MY = v.y0 + v.VH * 0.4;
+    const layoutTray = (y: number, sc: number, dur = 300) => {
+      const gap = 130 * sc; tray.forEach((t, i) => this.tweens.add({ targets: t, x: CX + (i - (tray.length - 1) / 2) * gap, y, scale: sc, duration: dur, ease: 'Back.out' }));
+    };
+    let idx = 0, cur: Phaser.GameObjects.Container | null = null, ready = false;
+    const counter = text(this, CX, v.y0 + 30, '', 16, T.dim).setAlpha(0); c.add(counter);
+    const more = text(this, CX, MY + 172, 'Touche pour continuer', 15, T.dim).setAlpha(0); c.add(more);
+    const next = () => {
+      ready = false; more.setAlpha(0); this.tweens.killTweensOf(more);
+      // la carte affichée part se ranger dans la rangée du haut
+      if (cur) {
+        const l = loot[idx - 1], t = this.add.container(cur.x, cur.y); c.add(t);
+        t.add(icon(l, 1)); t.add(text(this, 0, 42, short(l), 16, LCOL(l), { fontFamily: '"Lilita One", sans-serif' }));
+        tray.push(t); cur.destroy(); cur = null; layoutTray(v.y0 + 70, 0.8, 260);
       }
-      // 4 · le butin jaillit du coffre vers sa ligne, l'un après l'autre
-      const t0 = 450 + rank * 150;
-      this.time.delayedCall(t0, () => this.tweens.add({ targets: st, rays: 0.4, duration: 500 }));
-      loot.forEach((l, i) => this.time.delayedCall(t0 + i * 420, () => {
-        const step = Math.min(54, (v.VH - 200) / Math.max(1, loot.length - 1)), y = v.y0 + 70 + i * step, row = this.add.container(RX, y).setScale(Math.min(1, step / 50)); c.add(row);
-        const ix = -150, card = this.add.graphics(); row.add(card);
-        card.fillStyle(col, 0.12).fillRoundedRect(-185, -23, 370, 46, 12).lineStyle(2, col, 0.45).strokeRoundedRect(-185, -23, 370, 46, 12);
-        const icon = this.add.container(0, 0);
-        if (l.k === 'gems') icon.add(this.add.image(0, 0, 'globule').setScale(1.2));
-        else if (l.k === 'boost') icon.add(this.add.image(0, 0, 'b_' + l.id).setScale(0.6));
-        else if (l.k === 'life') icon.add(this.add.image(0, 0, 'heart').setScale(0.9));
-        else if (l.k === 'xp') icon.add([this.add.graphics().fillStyle(0xff5d73, 1).fillRoundedRect(-20, -14, 40, 28, 8), text(this, 0, 0, 'XP', 15, '#1a1530', { stroke: undefined, strokeThickness: 0 })]);
-        else if (l.k === 'frags') icon.add([this.add.image(0, 0, mosKey('a', 2, l.id)).setScale(0.9), text(this, 16, 12, 'ADN', 10, '#e9d5ff')]);
-        else for (const o of preview(this, l.item, 0, 0, 0.45)) icon.add(o);
-        const lab = text(this, ix + 36, 0, l.k === 'gems' ? '+0 Bzz' : lootLabel(l) + (l.k === 'item' ? ' !' : ''), 22, l.k === 'item' ? '#9dffbf' : l.k === 'gems' ? T.gold : l.k === 'frags' ? '#d6c8ff' : T.white, { fontFamily: '"Lilita One", sans-serif' }).setOrigin(0, 0.5);
-        row.add([lab, icon]); card.setAlpha(0); lab.setAlpha(0);
-        // l'icône part du coffre et vole en arc jusqu'à sa place
-        const from = { x: CX - RX, y: CY - 40 - y }, arc = { k: 0 };
-        icon.setPosition(from.x, from.y).setScale(0.3); sfx.play('throw');
-        this.tweens.add({ targets: arc, k: 1, duration: 420, ease: 'Quad.out', onUpdate: () => {
-          const k = arc.k; icon.setPosition(from.x + (ix - from.x) * k, from.y + (0 - from.y) * k - Math.sin(k * Math.PI) * 120); icon.setScale(0.3 + 1.1 * k);
-        }, onComplete: () => {
-          sfx.play('coin'); this.tweens.add({ targets: icon, scale: 1, duration: 260, ease: 'Back.out' });
-          this.tweens.add({ targets: [card, lab], alpha: 1, duration: 160 });
-          this.tweens.add({ targets: row, scale: { from: 1.12, to: 1 }, duration: 260, ease: 'Back.out' });
-          for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; parts.push({ x: RX + ix, y, vx: Math.cos(a) * 160, vy: Math.sin(a) * 160 - 60, life: 0, max: 0.5, size: 1, col: l.k === 'item' ? 0x9dffbf : col, kind: 0 }); }
-          if (l.k === 'gems') { const n = { v: 0 }; this.tweens.add({ targets: n, v: l.n, duration: 650, ease: 'Quad.out', onUpdate: () => { lab.setText('+' + bz(Math.round(n.v)) + ' Bzz'); if (Math.random() < 0.35) sfx.play('tick'); } }); }
-        } });
-      }));
-      this.time.delayedCall(t0 + loot.length * 420 + 500, () => {
-        const b = button(this, RX, v.y1 - 50, 'Super !', () => { ev.remove(); c.destroy(); }, { w: 220, h: 56, size: 22 });
+      if (idx >= loot.length) return finish();
+      const l = loot[idx++];
+      counter.setText(`${idx} / ${loot.length}`).setAlpha(1);
+      const card = this.add.container(CX, MY); c.add(card); cur = card;
+      const special = l.k === 'item' || (l.k === 'frags' && rank >= 2);
+      const hal = this.add.graphics(); card.add(hal);
+      for (let r = 150; r > 30; r -= 24) hal.fillStyle(special ? 0x9dffbf : col, 0.07).fillCircle(0, 0, r);
+      this.tweens.add({ targets: hal, angle: 360, duration: 8000, repeat: -1 });
+      const ic = icon(l, 2.6); card.add(ic);
+      const big = text(this, 0, 96, l.k === 'gems' ? '+0' : short(l), 40, LCOL(l), { fontFamily: '"Lilita One", sans-serif' }); card.add(big);
+      const sub = text(this, 0, 134, KIND(l), 20, special ? '#9dffbf' : T.dim); card.add(sub);
+      // jaillit du coffre en arc, grossit, puis « pop »
+      const from = { x: CX, y: st.y - 30 }, arc = { k: 0 };
+      card.setPosition(from.x, from.y).setScale(0.2); big.setAlpha(0); sub.setAlpha(0); sfx.play('throw');
+      st.sx = 1.2; st.sy = 0.8; this.tweens.add({ targets: st, sx: 1, sy: 1, duration: 300, ease: 'Back.out' });
+      this.tweens.add({ targets: arc, k: 1, duration: 380, ease: 'Quad.out', onUpdate: () => {
+        const k = arc.k; card.setPosition(from.x, from.y + (MY - from.y) * k - Math.sin(k * Math.PI) * 60); card.setScale(0.2 + 0.95 * k);
+      }, onComplete: () => {
+        sfx.play(special ? 'fanfare' : 'coin'); this.cameras.main.shake(120, special ? 0.01 : 0.004);
+        this.tweens.add({ targets: card, scale: 1, duration: 300, ease: 'Back.out' });
+        this.tweens.add({ targets: [big, sub], alpha: 1, duration: 150 });
+        this.tweens.add({ targets: big, scale: { from: 1.6, to: 1 }, duration: 320, ease: 'Back.out' });
+        st.ring = 0;
+        for (let k = 0; k < (special ? 36 : 18); k++) { const a = (k / (special ? 36 : 18)) * Math.PI * 2, sp = 200 + Math.random() * 200; parts.push({ x: CX, y: MY, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 80, life: 0, max: 0.7, size: 2, col: special ? 0x9dffbf : [col, 0xffffff, 0xffd166][k % 3], kind: l.k === 'gems' && k % 3 === 0 ? 1 : 0 }); }
+        if (l.k === 'gems') { const n = { v: 0 }; this.tweens.add({ targets: n, v: l.n, duration: 700, ease: 'Quad.out', onUpdate: () => { big.setText('+' + bz(Math.round(n.v))); if (Math.random() < 0.4) sfx.play('tick'); } }); }
+        this.time.delayedCall(300, () => { ready = true; this.tweens.add({ targets: more, alpha: { from: 0, to: 1 }, duration: 300 }); this.tweens.add({ targets: more, alpha: 0.35, duration: 650, yoyo: true, repeat: -1, delay: 300 }); });
+      } });
+    };
+
+    // 5 · récapitulatif : tout le butin au centre, en grand
+    const finish = () => {
+      counter.setText('TU AS GAGNÉ').setColor(T.gold).setFontSize(22).setY(v.y0 + 70);
+      this.tweens.add({ targets: st, y: v.y1 + 140, duration: 400, ease: 'Quad.in' });
+      const sc = Math.min(1.35, (v.VW - 80) / (130 * Math.max(1, tray.length)));
+      layoutTray(v.y0 + v.VH * 0.44, sc, 420);
+      sfx.play('power');
+      this.time.delayedCall(450, () => {
+        const b = button(this, CX, v.y1 - 60, 'Super !', () => { ev.remove(); c.destroy(); }, { w: 260, h: 60, size: 24 });
         c.add(b); this.tweens.add({ targets: b, scale: { from: 0, to: 1 }, duration: 300, ease: 'Back.out' });
       });
     };
-    const z = this.add.zone(CX, CY - 20, 280, 260).setInteractive({ useHandCursor: true }); c.add(z);
-    z.on('pointerup', open);
-    this.time.delayedCall(3000, open); // s'ouvre tout seul si on ne touche pas
+
+    // N'importe où sur l'écran : taper le coffre, puis passer au butin suivant.
+    const z = this.add.zone(v.x0, v.y0, v.VW, v.VH).setOrigin(0).setInteractive({ useHandCursor: true }); c.add(z);
+    z.on('pointerdown', () => { if (st.phase === 'idle') tap(); else if (st.phase === 'open' && ready) { sfx.play('click'); next(); } });
   }
 }
