@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
-import { W, C, T } from '../config';
+import { W, C, T, FONT, NUM } from '../config';
 import { centerCam, view } from '../view';
 import { sfx } from '../audio';
 import { text, starfield, fadeIn, button, panel, SECONDARY } from '../ui';
+import { Painter } from '../pixel/painter';
 import { field, type Field } from '../domInput';
 import { save } from '../save';
 import { mosKey } from '../cosmetics';
@@ -43,24 +44,61 @@ export class OnlineScene extends Phaser.Scene {
 
   /* ---------------- Accueil : créer ou rejoindre ---------------- */
   private home() {
-    const card = (y: number, title: string, sub: string, color: number, edge: number, ok: boolean, label: string, cb: () => void) => {
-      panel(this, 50, y, W - 100, 150, ok ? color : 0x141226, ok ? edge : C.border);
-      text(this, 80, y + 34, title, 26, ok ? T.white : '#6b6596', { align: 'left' }).setOrigin(0, 0.5);
-      text(this, 80, y + 72, sub, 15, ok ? T.dim : '#55507a', { align: 'left', wordWrap: { width: W - 170 } }).setOrigin(0, 0.5);
-      if (ok) button(this, W / 2, y + 116, label, cb, { w: 300, h: 50, size: 19 });
-      else text(this, W / 2, y + 116, label, 18, T.pink);
-    };
-    if (this.mode === 'brawl') card(200, 'Bzzrawl!', 'De 2 à 4 joueurs, Bleus contre Roses. Volez-vous le sang, tenez le lit du Roi.', 0x2a1220, 0xff5d73, true, 'Créer une salle', () => this.create_('brawl'));
-    else card(200, 'Campagne co-op', 'À deux sur les missions de la campagne. Vos piqûres comptent ensemble.', 0x1a2a3a, 0x9be7ff, true, 'Créer une salle', () => this.create_('coop'));
+    const brawl = this.mode === 'brawl';
+    const A = brawl ? 0x9be7ff : 0x9be7ff, B = brawl ? 0xff8a9a : 0x7dffa8;
+    const g = this.add.graphics(); const P = new Painter(g);
 
-    text(this, W / 2, 498, 'Rejoindre une salle', 22, T.gold);
-    text(this, W / 2, 530, 'Demande le code à 4 lettres à ton pote.', 15, T.dim);
-    this.code = field(this, 100, 560, 220, 58, { placeholder: 'CODE', max: 4, onEnter: () => this.join() });
-    this.code.el.style.textTransform = 'uppercase'; this.code.el.style.letterSpacing = '6px'; this.code.el.style.textAlign = 'center';
+    /* 1. Affiche : deux moustiques face à face (VS) ou côte à côte (co-op) */
+    const hy = 210;
+    P.circle(W / 2 - 150, hy, 110, A, 0.08); P.circle(W / 2 - 150, hy, 70, A, 0.1);
+    P.circle(W / 2 + 150, hy, 110, B, 0.08); P.circle(W / 2 + 150, hy, 70, B, 0.1);
+    const skL = mosKey('a', 2), skR = mosKey('a', 2, brawl ? 'coccinelle' : 'abeille');
+    const mL = this.add.image(W / 2 - 150, hy, skL).setScale(4);
+    const mR = this.add.image(W / 2 + 150, hy, this.textures.exists(skR) ? skR : mosKey('a', 2, 'classique')).setScale(4).setFlipX(true);
+    let f = 0;
+    this.time.addEvent({ delay: 70, loop: true, callback: () => { f++; mL.setTexture(mosKey(f % 2 ? 'b' : 'a', 2)); const r = mosKey(f % 2 ? 'b' : 'a', 2, brawl ? 'coccinelle' : 'abeille'); if (this.textures.exists(r)) mR.setTexture(r); } });
+    this.tweens.add({ targets: mL, y: hy - 14, duration: 760, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    this.tweens.add({ targets: mR, y: hy - 14, duration: 760, delay: 380, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    if (brawl) {
+      const vs = text(this, W / 2, hy, 'VS', 44, T.gold, { fontFamily: FONT });
+      this.tweens.add({ targets: vs, scale: 1.12, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      text(this, W / 2 - 150, hy + 96, 'BLEUS', 18, '#9be7ff', { fontFamily: NUM });
+      text(this, W / 2 + 150, hy + 96, 'ROSES', 18, '#ff8a9a', { fontFamily: NUM });
+    } else {
+      const h = this.add.image(W / 2, hy - 6, 'heart').setScale(2.2);
+      this.tweens.add({ targets: h, scale: 2.6, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      text(this, W / 2 - 150, hy + 96, 'TOI', 18, '#9be7ff', { fontFamily: NUM });
+      text(this, W / 2 + 150, hy + 96, 'TON POTE', 18, '#7dffa8', { fontFamily: NUM });
+    }
+    text(this, W / 2, 360, brawl ? '2 contre 2 · en ligne' : 'À deux · en ligne', 22, T.white);
+    text(this, W / 2, 394, brawl ? 'Volez-vous le sang, piquez plus vite que l’autre équipe.' : 'Les missions de la campagne, à deux moustiques.', 16, T.dim, { wordWrap: { width: 480 } });
+
+    /* 2. Ce qui t'attend : deux pastilles */
+    const tips: [string, string, string][] = brawl
+      ? [['drop', 'Festin', 'Ramène le sang au nid'], ['crown', 'Lit du Roi', 'Tiens le lit doré']]
+      : [['star', 'Mêmes missions', 'L’hôte choisit le niveau'], ['drop', 'Score commun', 'Vos piqûres s’additionnent']];
+    tips.forEach(([ic, t1, t2], k) => {
+      const x = 58 + k * 250, y = 444;
+      P.rrect(x, y, 234, 92, 14, C.ink); P.rrect(x + 3, y + 3, 228, 86, 12, 0x1d1838);
+      this.add.image(x + 40, y + 46, ic).setScale(ic === 'crown' ? 1.6 : 1.4);
+      text(this, x + 74, y + 30, t1, 18, T.white, { align: 'left' }).setOrigin(0, 0.5);
+      text(this, x + 74, y + 62, t2, 13, T.dim, { align: 'left', wordWrap: { width: 150 } }).setOrigin(0, 0.5);
+    });
+
+    /* 3. Action principale */
+    const cta = button(this, W / 2, 624, 'CRÉER UNE SALLE', () => this.create_(this.mode), { w: 484, h: 76, size: 26, ...(brawl ? { fill: 0xff5d73, shadow: 0xa8304a, color: '#fdf6e3' } : { fill: 0x7dffa8, shadow: 0x3fae6a }) });
+    this.tweens.add({ targets: cta, scale: 1.03, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    text(this, W / 2, 682, 'Tu reçois un code à partager.', 14, T.dim);
+
+    /* 4. Rejoindre */
+    P.rect(70, 732, 170, 2, C.border); P.rect(W - 240, 732, 170, 2, C.border);
+    text(this, W / 2, 733, 'ou rejoins un pote', 16, T.dim);
+    this.code = field(this, 58, 770, 280, 68, { placeholder: 'CODE', max: 4, onEnter: () => this.join() });
+    Object.assign(this.code.el.style, { textTransform: 'uppercase', letterSpacing: '8px', textAlign: 'center', fontSize: '26px' });
     this.code.el.autocapitalize = 'characters';
-    button(this, 410, 590, 'Rejoindre', () => this.join(), { w: 170, h: 58, size: 20, fill: 0x9be7ff, shadow: 0x4f8fb0 });
-    this.msg = text(this, W / 2, 660, '', 16, T.rose, { wordWrap: { width: 460 } });
-    if (!account.me) text(this, W / 2, 900, 'Astuce : connecte-toi (Profil) pour que tes potes te reconnaissent.', 13, T.dim);
+    button(this, 462, 804, 'Rejoindre', () => this.join(), { w: 196, h: 68, size: 21, fill: 0x9be7ff, shadow: 0x4f8fb0 });
+    this.msg = text(this, W / 2, 870, '', 16, T.rose, { wordWrap: { width: 460 } });
+    if (!account.me) text(this, W / 2, 920, 'Connecte-toi (Profil) pour que tes potes te reconnaissent.', 13, T.dim);
   }
 
   private async create_(mode: Mode) {

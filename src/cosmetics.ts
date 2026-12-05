@@ -93,6 +93,9 @@ export const ITEMS: Item[] = [
   it('chest', 'oeuf', 'Œuf de dragon', 'legendaire', 2000, 'Il éclot pour révéler ton butin.'),
   it('chest', 'cadeau', 'Paquet cadeau', 'pass', 0, 'Ruban doré et gros nœud. Bzz Pass saison 1.'),
 ];
+/** Grille de prix (Bzz) par rareté : les moustiques coûtent un peu plus cher que le reste. */
+const PRICE: Record<Rarity, [number, number]> = { base: [0, 0], commun: [250, 200], rare: [550, 450], epique: [1200, 1000], legendaire: [3000, 3000], pass: [0, 0] };
+for (const i of ITEMS) if (i.price > 0) i.price = PRICE[i.rarity][i.kind === 'skin' ? 0 : 1];
 // Défis : un objet légendaire par catégorie ne s'achète pas.
 const allStars = () => starsTotal(save.stars);
 const perfect = () => Object.entries(save.stars).filter(([id, n]) => id !== 'epi' && n >= 3).length;
