@@ -56,7 +56,7 @@ export function enableHiRes(game: Phaser.Game) {
     const resize = r.resize.bind(r);
     r.resize = (w: number, h: number) => {
       // pixels réels de l'écran par unité de jeu
-      const css = canvas.getBoundingClientRect().width || game.scale.displaySize.width || w;
+      const css = parseFloat(canvas.style.width) || game.scale.displaySize.width || w; // largeur CSS (insensible à la rotation)
       let k = Math.max(1, (css * (window.devicePixelRatio || 1)) / w);
       if (w * h * k * k > MAX_PIXELS) k = Math.sqrt(MAX_PIXELS / (w * h));
       K = Math.max(1, k);

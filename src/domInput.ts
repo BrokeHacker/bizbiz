@@ -11,7 +11,7 @@ let styled = false;
 function css() {
   if (styled) return; styled = true;
   const s = document.createElement('style');
-  s.textContent = `.bzz-field{position:fixed;box-sizing:border-box;border:3px solid #3a3466;border-radius:12px;background:#221d40;
+  s.textContent = `.bzz-field{position:absolute;box-sizing:border-box;border:3px solid #3a3466;border-radius:12px;background:#221d40;
     color:#f4f1ff;font:800 17px Nunito,sans-serif;padding:0 14px;outline:none;-webkit-user-select:text;user-select:text;
     touch-action:manipulation;-webkit-appearance:none;appearance:none;z-index:10;caret-color:#ffd166}
   .bzz-field::placeholder{color:#7d77a8}.bzz-field:focus{border-color:#ffd166;background:#2a2450}`;
@@ -32,12 +32,12 @@ export function field(scene: Phaser.Scene, x: number, y: number, w: number, h: n
   el.enterKeyHint = o.onEnter ? 'go' : 'next';
   el.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { el.blur(); o.onEnter?.(); } });
   el.addEventListener('keyup', e => e.stopPropagation());
-  document.body.appendChild(el);
+  (scene.game.canvas.parentElement || document.body).appendChild(el); // dans le conteneur du jeu : suit sa rotation
 
   const place = () => {
-    const r = scene.game.canvas.getBoundingClientRect(), v = view(scene);
-    const k = r.width / v.VW;
-    Object.assign(el.style, { left: `${r.left + (x + v.OX) * k}px`, top: `${r.top + (y + v.OY) * k}px`, width: `${w * k}px`, height: `${h * k}px`,
+    const c = scene.game.canvas, v = view(scene);
+    const k = (parseFloat(c.style.width) || c.clientWidth) / v.VW;
+    Object.assign(el.style, { left: `${c.offsetLeft + (x + v.OX) * k}px`, top: `${c.offsetTop + (y + v.OY) * k}px`, width: `${w * k}px`, height: `${h * k}px`,
       fontSize: `${Math.max(16, 17 * k)}px` }); // ≥ 16 px : sinon iOS zoome sur le champ
   };
   place();

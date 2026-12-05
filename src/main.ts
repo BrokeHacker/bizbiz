@@ -1,7 +1,7 @@
 import { enableHiRes, sharpTexts } from './hires';
 sharpTexts();
 import Phaser from 'phaser';
-import { lockOrientation, setBase, portraitVeil } from './orient';
+import { lockOrientation, setBase, forceLandscape } from './orient';
 import { save, restoreNative } from './save';
 import '@fontsource/pixelify-sans/400.css';
 import '@fontsource/pixelify-sans/700.css';
@@ -54,11 +54,11 @@ async function start() {
     input: { activePointers: 3 },
     scene: [BootScene, LandingScene, MenuScene, ChampionsScene, BriefScene, GameScene, EndScene, DexScene, ChaptersScene, MapScene, ShopScene, ContinueScene, PauseScene, WheelScene, LivesScene, PassScene, AuthScene, ProfileScene, OnlineScene, SettingsScene],
   });
-  // Paysage partout (façon Brawl Stars). Écran tenu en portrait : on demande de tourner le téléphone.
+  // Paysage partout (façon Brawl Stars). Écran tenu en portrait : le jeu s'affiche déjà tourné.
   enableHiRes(game);
   lockOrientation('landscape');
   setBase(game, true);
-  portraitVeil();
+  forceLandscape(game);
   (window as any).__game = game; (window as any).__save = save; (window as any).__item = item; // pratique pour déboguer depuis la console
 }
 
