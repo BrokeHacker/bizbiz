@@ -74,7 +74,8 @@ export class GameScene extends Phaser.Scene {
     // Le rendu a fixé les limites de l'écran : on replace le coffre là où le doigt peut l'atteindre.
     if (!this.room && this.world.chest) this.world.placeChest(this.world.chest.tier);
     this.steer = null; this.ended = false;
-    sfx.unlock(); music.stop();
+    // Bzzrawl! se joue en musique ; les autres modes restent silencieux (on doit entendre les dormeurs).
+    sfx.unlock(); if (this.world.brawl) music.play('brawl'); else music.stop();
     this.cameras.main.fadeIn(180, 11, 13, 26);
 
     // Le doigt cache le moustique : sur tactile, on vise un peu au-dessus du doigt.
