@@ -9,7 +9,7 @@ import { wallet, openShop } from './ShopScene';
 import { liveAntennae } from '../antenna';
 import { mosKey, equipped, equip, item, RARITY, type Rarity } from '../cosmetics';
 import {
-  CHAMPIONS, hasChamp, level, frags, nextCost, stat, canUpgrade, upgrade, champName, ROLE,
+  CHAMPIONS, hasChamp, level, frags, nextCost, stat, statFrac, canUpgrade, upgrade, champName, ROLE,
   STAT_NAME, STAT_COL, MAX_LVL, ONLINE_CAP, type StatId,
 } from '../champions';
 
@@ -101,7 +101,7 @@ export class ChampionsScene extends Phaser.Scene {
     (['spd', 'pow', 'res'] as StatId[]).forEach((s, i) => {
       const yy = sy + i * 32, cur = stat(id, s), nxt = nc ? stat(id, s, lvl + 1) : cur;
       text(this, x + 20, yy, STAT_NAME[s], 15, T.white).setOrigin(0, 0.5);
-      bar(g, x + 130, yy - 6, bw, 12, cur / 200, STAT_COL[s], 0x2a2244);
+      bar(g, x + 130, yy - 6, bw, 12, statFrac(cur), STAT_COL[s], 0x2a2244);
       text(this, x + 138 + bw, yy, String(cur), 15, T.white).setOrigin(0, 0.5);
       if (nc && have) text(this, x + w - 18, yy, `+${nxt - cur}`, 13, T.green).setOrigin(1, 0.5);
     });

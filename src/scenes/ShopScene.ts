@@ -9,7 +9,7 @@ import { save, persist } from '../save';
 import { sfx } from '../audio';
 import { Painter } from '../pixel/painter';
 import { bz, text, panel, button, bar, SECONDARY } from '../ui';
-import { fragOffers, offerBought, buyFragOffer, champName, nextCost, level, frags, isChampion, stat, STAT_NAME, STAT_COL, type StatId } from '../champions';
+import { fragOffers, offerBought, buyFragOffer, champName, nextCost, level, frags, isChampion, stat, statFrac, STAT_NAME, STAT_COL, type StatId } from '../champions';
 import { ODDS, ODDS_BOSS } from '../loot';
 import { TIER_ORDER, TIERS_INFO } from '../chestArt';
 import { lives, nextIn, fmt, addLife, watchAd, MAX_LIVES, REFILL_PRICE } from '../lives';
@@ -353,7 +353,7 @@ export class ShopScene extends Phaser.Scene {
       (['spd', 'pow', 'res'] as StatId[]).forEach((s, i) => {
         const yy = sy2 + i * 26, x0 = ix - iw / 2;
         c.add(text(this, x0, yy, STAT_NAME[s], 13, T.white).setOrigin(0, 0.5));
-        bar(P, x0 + 100, yy - 5, bw, 10, stat(it.id, s, 1) / 200, STAT_COL[s], 0x2a2244);
+        bar(P, x0 + 100, yy - 5, bw, 10, statFrac(stat(it.id, s, 1)), STAT_COL[s], 0x2a2244);
         c.add(text(this, x0 + 110 + bw, yy, String(stat(it.id, s, 1)), 13, T.white).setOrigin(0, 0.5));
       });
     }

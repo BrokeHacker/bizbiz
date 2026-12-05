@@ -14,7 +14,7 @@ import { wallet, openShop, hearts } from './ShopScene';
 import { wheelReady, today } from '../boosters';
 import { liveAntennae } from '../antenna';
 import { mosKey, claimable, TIERS, passTier, passState, XP_PER_TIER, equipped } from '../cosmetics';
-import { CHAMPIONS, ownedChamps, canUpgrade, level, champName, stat, STAT_NAME, STAT_COL, type StatId } from '../champions';
+import { CHAMPIONS, ownedChamps, canUpgrade, level, champName, stat, statFrac, STAT_NAME, STAT_COL, type StatId } from '../champions';
 import { avatarOf, account } from '../net/account';
 
 /** Jour où la roue s'est déjà ouverte toute seule (évite de la rouvrir à chaque retour au menu). */
@@ -170,7 +170,7 @@ export class MenuScene extends Phaser.Scene {
     (['spd', 'pow', 'res'] as StatId[]).forEach((st, i) => {
       const y = ny + 34 + i * 20, x0 = cx - sw / 2;
       text(this, x0, y, STAT_NAME[st], 12, T.dim).setOrigin(0, 0.5);
-      bar(lvB, x0 + 82, y - 5, sw - 82 - 34, 10, stat(id, st) / 200, STAT_COL[st]);
+      bar(lvB, x0 + 82, y - 5, sw - 82 - 34, 10, statFrac(stat(id, st)), STAT_COL[st]);
       text(this, x0 + sw, y, String(stat(id, st)), 13, T.white).setOrigin(1, 0.5);
     });
     this.add.zone(cx, cy, 300, 300).setInteractive({ useHandCursor: true }).on('pointerup', () => { sfx.unlock(); sfx.play('click'); this.scene.start('Champions'); });

@@ -13,12 +13,12 @@ export const STAT_NAME: Record<StatId, string> = { spd: 'Rapidité', pow: 'Piqû
 export const STAT_ICON: Record<StatId, string> = { spd: '»', pow: '✚', res: '◆' };
 export const STAT_COL: Record<StatId, number> = { spd: 0x4fc3f7, pow: 0xff5d73, res: 0x7dffa8 };
 
-/** Profil de base (100 = moustique classique). */
+/** Profil de base (aucun champion n'a ses trois jauges égales). */
 const BASE: Record<string, [number, number, number]> = {
-  classique: [100, 100, 100], tigre: [110, 105, 85], fluo: [115, 90, 95], pirate: [95, 115, 90], pyjama: [90, 90, 120],
-  robot: [125, 90, 85], vampire: [95, 125, 80], dore: [108, 108, 108], dragon: [85, 130, 105], abeille: [110, 115, 75],
+  classique: [106, 100, 94], tigre: [110, 105, 85], fluo: [115, 90, 95], pirate: [95, 115, 90], pyjama: [90, 90, 120],
+  robot: [125, 90, 85], vampire: [95, 125, 80], dore: [112, 108, 104], dragon: [85, 130, 105], abeille: [110, 115, 75],
   coccinelle: [90, 85, 125], zombie: [80, 100, 130], ninja: [125, 105, 70], squelette: [100, 112, 88], glace: [105, 90, 115],
-  cosmos: [110, 110, 95], licorne: [120, 100, 95], noel: [100, 100, 110], renne: [105, 95, 110],
+  cosmos: [110, 110, 95], licorne: [120, 100, 95], noel: [96, 104, 112], renne: [105, 95, 110],
 };
 /** Phrase de rôle (fiche du champion). */
 export const ROLE: Record<string, string> = {
@@ -42,7 +42,7 @@ const PER_LVL = 0.05;
 
 export const isChampion = (id: string) => id in BASE;
 export const CHAMPIONS = (): Item[] => ITEMS.filter(i => i.kind === 'skin' && isChampion(i.id));
-export const champName = (id: string) => id === 'classique' ? 'Moustique' : item(id, 'skin')?.name ?? id;
+export const champName = (id: string) => item(id, 'skin')?.name ?? id;
 export const hasChamp = (id: string) => id === 'classique' || owned(item(id, 'skin'));
 
 export const level = (id: string) => Math.min(MAX_LVL, Math.max(1, save.clvl?.[id] || 1));
@@ -54,6 +54,9 @@ export function stat(id: string, s: StatId, lvl = level(id)) {
   const b = (BASE[id] || BASE.classique)[s === 'spd' ? 0 : s === 'pow' ? 1 : 2];
   return Math.round(b * (1 + PER_LVL * (lvl - 1)));
 }
+
+/** Remplissage d'une jauge (0–1) : échelle resserrée pour que les écarts entre champions se voient. */
+export const statFrac = (v: number) => Math.max(0.06, Math.min(1, (v - 60) / 130));
 
 /** Effets en jeu (multiplicateurs adoucis pour ne pas casser le gameplay). */
 export interface Power { speed: number; bite: number; dodge: number; lvl: number }
