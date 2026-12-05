@@ -12,7 +12,7 @@ import { bz, text, panel, button, SECONDARY } from '../ui';
 import { lives, nextIn, fmt, addLife, watchAd, MAX_LIVES, REFILL_PRICE } from '../lives';
 import { mosKey, SEASON, passState, starsHave, NEED, ITEMS, RARITY, locked, checkQuests, owned, equipped, equip, buy, item, dailyOffers, buyOffer, msToMidnight, type Item, type Kind, type Offer } from '../cosmetics';
 import { preview } from '../stylePreview';
-import { BOOSTERS, PACKS, WHEEL, CONTINUE_PRICE, purchase, buyBooster, bundlePrice, isUnlocked, count, spend, give, today, wheelReady, pickWheel, type BId } from '../boosters';
+import { BOOSTERS, PACKS, WHEEL, CONTINUE_PRICE, purchase, buyBooster, bundlePrice, isUnlocked, count, spend, give, today, wheelReady, pickWheel, type BId, type Pack } from '../boosters';
 
 /* ======================================================================
  * Fenêtres posées par-dessus une autre scène (qui est mise en pause) :
@@ -134,6 +134,11 @@ export class ShopScene extends Phaser.Scene {
         if (pk.once && save.bought[pk.id]) continue;
         const big = pk.id === 'starter', h = big ? 100 : 60, cy = top + h / 2, y = big ? top + 32 : cy;
         row(cy, h);
+        if (big) {
+          // Toute la carte du pack Débutant ouvre son détail (le bouton prix reste au-dessus et achète directement).
+          add(this.add.zone(64, top, W - 128, h).setOrigin(0).setInteractive({ useHandCursor: true })).on('pointerup', () => { sfx.play('click'); this.openPack(pk); });
+          add(text(this, W - 136, top + 78, 'Voir le détail ›', 14, T.sky));
+        }
         add(this.add.image(104, y, 'globule').setScale(pk.gems >= 1000 ? 1.6 : pk.gems >= 300 ? 1.45 : pk.gems >= 140 ? 1.35 : pk.gems >= 60 ? 1.2 : 1.1));
         const amt = add(text(this, 132, y - 11, `${bz(pk.gems)} Bzz`, 22, T.white, { fontFamily: NUM }).setOrigin(0, 0.5));
         if (pk.tag) add(text(this, amt.x + amt.width + 10, y - 11, pk.tag, 11, T.green, { fontFamily: NUM, backgroundColor: '#1f3a2c', padding: { x: 5, y: 2 }, stroke: undefined, strokeThickness: 0 }).setOrigin(0, 0.5));
@@ -290,6 +295,49 @@ export class ShopScene extends Phaser.Scene {
     c.add(text(this, cx, 830, 'Touche en dehors pour fermer', 13, '#6b6596'));
     c.setScale(0.92).setAlpha(0); this.tweens.add({ targets: c, scale: 1, alpha: 1, duration: 180, ease: 'Back.out' });
     // le zoom part du centre de l'écran
+    c.setPosition(W / 2 * 0.08, 480 * 0.08); this.tweens.add({ targets: c, x: 0, y: 0, duration: 180, ease: 'Back.out' });
+  }
+
+  /** Détail d'un pack (Débutant) : ce qu'il y a dedans, ce que ça vaut, achat. */
+  private openPack(pk: Pack) {
+    this.closeDetail();
+    const c = this.detail = this.add.container(0, 0).setDepth(50), v = view(this), cx = W / 2;
+    const bg = this.add.graphics(); c.add(bg); new Painter(bg).rect(v.x0, v.y0, v.VW, v.VH, 0x05040c, 0.82);
+    const shield = this.add.zone(v.x0, v.y0, v.VW, v.VH).setOrigin(0).setInteractive(); c.add(shield);
+    shield.on('pointerup', (pt: Phaser.Input.Pointer) => { const wp = this.cameras.main.getWorldPoint(pt.x, pt.y); if (wp.y < 110 || wp.y > 890 || wp.x < 34 || wp.x > W - 34) this.closeDetail(); });
+    const g = this.add.graphics(), P = new Painter(g); c.add(g);
+    const X0 = 40, Y0 = 116, PW = W - 80, PH = 768;
+    P.rrect(X0 - 4, Y0 - 4, PW + 8, PH + 8, 20, 0x7dffa8); P.rrect(X0, Y0, PW, PH, 17, C.panel);
+    c.add(button(this, X0 + PW - 30, Y0 + 26, '×', () => this.closeDetail(), { w: 44, h: 40, size: 22, ...SECONDARY }));
+    c.add(text(this, cx, Y0 + 42, pk.name, 30, T.white, { fontFamily: FONT }));
+    c.add(text(this, cx, Y0 + 78, pk.once ? 'Une seule fois · pour bien démarrer' : 'Ce qu’il y a dedans', 15, T.green, { fontFamily: NUM }));
+    // Les Bzz
+    P.rrect(64, Y0 + 104, W - 128, 92, 14, 0x0d0a1c);
+    const gl = this.add.image(120, Y0 + 150, 'globule').setScale(2); c.add(gl);
+    this.tweens.add({ targets: gl, y: Y0 + 144, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    c.add(text(this, 160, Y0 + 136, `${bz(pk.gems + (pk.bonus || 0))} Bzz`, 30, T.gold, { fontFamily: NUM }).setOrigin(0, 0.5));
+    c.add(text(this, 160, Y0 + 170, 'De quoi t’offrir tes premiers looks', 14, T.dim).setOrigin(0, 0.5));
+    // Les bonus, un par ligne
+    const items = Object.entries(pk.items || {}) as [BId, number][];
+    let y = Y0 + 236, value = pk.gems + (pk.bonus || 0);
+    c.add(text(this, 64, y - 12, 'BONUS', 13, T.dim, { fontFamily: NUM }).setOrigin(0, 0.5));
+    y += 22;
+    for (const [id, n] of items) {
+      const b = BOOSTERS.find(x => x.id === id)!; value += b.price * n;
+      c.add(this.add.image(92, y, 'b_' + id).setScale(0.7));
+      c.add(text(this, 124, y - 10, b.name, 18, T.white).setOrigin(0, 0.5));
+      c.add(text(this, 124, y + 12, b.kind === 'pre' ? `${b.short} · avant la mission` : `${b.short} · en pleine partie`, 13, T.dim, { align: 'left' }).setOrigin(0, 0.5));
+      c.add(text(this, W - 72, y, `×${n}`, 22, T.green, { fontFamily: NUM }).setOrigin(1, 0.5));
+      y += 54;
+    }
+    // Valeur et achat
+    const by = Y0 + PH - 64;
+    c.add(text(this, cx, by - 74, `Vaut ${bz(value)} Bzz en boutique`, 17, T.gold, { fontFamily: NUM }));
+    c.add(text(this, cx, by - 48, 'Les bonus pas encore débloqués t’attendent dans ton stock.', 13, T.dim));
+    c.add(button(this, cx, by, pk.price, async () => {
+      if (await purchase(pk)) { sfx.play('coin'); this.closeDetail(); this.toast(`+${bz(pk.gems + (pk.bonus || 0))} Bzz !`); this.render(); }
+    }, { w: 320, h: 64, size: 28, font: NUM, fill: 0x7dffa8, shadow: 0x3fae6a }));
+    c.setScale(0.92).setAlpha(0); this.tweens.add({ targets: c, scale: 1, alpha: 1, duration: 180, ease: 'Back.out' });
     c.setPosition(W / 2 * 0.08, 480 * 0.08); this.tweens.add({ targets: c, x: 0, y: 0, duration: 180, ease: 'Back.out' });
   }
 
