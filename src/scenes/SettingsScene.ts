@@ -77,9 +77,9 @@ export class SettingsScene extends Phaser.Scene {
     }
 
     // Joystick flottant / fixe
-    const cur = o.mode === 'finger' ? 'finger' : o.joy;
+    const cur = o.pilot === 'finger' ? 'finger' : o.joy;
     y += 58; row(y, 'Pilotage', cur === 'finger' ? 'Le moustique suit ton doigt' : cur === 'fixed' ? 'Joystick toujours en bas à gauche' : 'Joystick sous ton pouce');
-    const seg = (x: number, id: 'finger' | 'float' | 'fixed', l: string) => button(this, x, y + 44, l, () => { if (cur !== id) { setOpt(id === 'finger' ? { mode: 'finger' } : { mode: 'joy', joy: id }); sfx.play('click'); redo(); } },
+    const seg = (x: number, id: 'finger' | 'float' | 'fixed', l: string) => button(this, x, y + 44, l, () => { if (cur !== id) { setOpt(id === 'finger' ? { pilot: 'finger' } : { pilot: 'joy', joy: id }); sfx.play('click'); redo(); } },
       cur === id ? { w: 96, h: 40, size: 15, fill: 0x9be7ff, shadow: 0x4f8fb0 } : { w: 96, h: 40, size: 15, ...SECONDARY });
     seg(R - 254, 'finger', 'Doigt'); seg(R - 152, 'float', 'Flottant'); seg(R - 50, 'fixed', 'Fixe');
 

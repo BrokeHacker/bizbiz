@@ -99,6 +99,8 @@ export class World {
   /* Suivi des missions */
   /** Bonus actifs : multiplicateurs de départ et minuteurs des bonus en partie. */
   boost = { speed: 1, drain: 1, panne: 0, trompe: 0, berceuse: 0 };
+  /** Joystick du joueur local : vitesse voulue (0..~1), ou null quand le pouce est levé. */
+  joy: [number, number] | null = null;
   /** Compétences du champion joué (rapidité, piqûre, résistance) — voir champions.ts. */
   pow: Power = power();
   continues = 0;
@@ -645,10 +647,20 @@ export class World {
       this.moveMos(clamp(m.x + m.vx * dt, this.bounds.x0 + 8, this.bounds.x1 - 8), clamp(m.y + m.vy * dt, this.bounds.y0 + 98, this.bounds.y1 - 8));
       m.ang += dt * 25; return;
     }
-    const tg = this.steerPt(), spd = this.boost.speed * this.pow.speed, ac = 28 * spd * spd, ax = (tg.x - m.x) * ac - m.vx * 7.5, ay = (tg.y - m.y) * ac - m.vy * 7.5;
-    m.vx += ax * dt; m.vy += ay * dt;
-    const wt = this.t * 7; m.vx += Math.sin(wt * 1.3) * 380 * dt; m.vy += Math.cos(wt * 1.7) * 380 * dt;
-    const sp = Math.hypot(m.vx, m.vy), MAX = 470 * spd; if (sp > MAX) { m.vx *= MAX / sp; m.vy *= MAX / sp; }
+    const spd = this.boost.speed * this.pow.speed, J = m === this.m ? this.joy : null;
+    let MAX = 470 * spd;
+    if (J) {
+      // Joystick : on vise une vitesse (et non un point) → réponse immédiate, freinage net quand on relâche le pouce.
+      const vx = J[0] * MAX, vy = J[1] * MAX, k = Math.min(1, dt * 11);
+      m.vx += (vx - m.vx) * k; m.vy += (vy - m.vy) * k;
+      const wt = this.t * 7; m.vx += Math.sin(wt * 1.3) * 140 * dt; m.vy += Math.cos(wt * 1.7) * 140 * dt;
+      MAX *= Math.max(1, Math.hypot(J[0], J[1])); m.tx = m.x + m.vx * 0.2; m.ty = m.y + m.vy * 0.2;
+    } else {
+      const tg = this.steerPt(), ac = 28 * spd * spd, ax = (tg.x - m.x) * ac - m.vx * 7.5, ay = (tg.y - m.y) * ac - m.vy * 7.5;
+      m.vx += ax * dt; m.vy += ay * dt;
+      const wt = this.t * 7; m.vx += Math.sin(wt * 1.3) * 380 * dt; m.vy += Math.cos(wt * 1.7) * 380 * dt;
+    }
+    const sp = Math.hypot(m.vx, m.vy); if (sp > MAX) { m.vx *= MAX / sp; m.vy *= MAX / sp; }
     this.moveMos(clamp(m.x + m.vx * dt, this.bounds.x0 + 8, this.bounds.x1 - 8), clamp(m.y + m.vy * dt, this.bounds.y0 + 98, this.bounds.y1 - 8));
     if (sp > 40) { let da = Math.atan2(m.vy, m.vx) - m.ang; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283; m.ang += da * Math.min(1, dt * 10); }
     if (!this.puppet && !this.brawl) { m.blood -= 2.3 * this.boost.drain * dt; if (m.blood <= 0) { m.blood = 55; this.loseLife('ÉPUISÉ !'); } }

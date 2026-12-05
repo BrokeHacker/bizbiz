@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { loseLife } from '../lives';
 import { resolveLevel, mulberry, type LvData } from '../data/levels';
 import { World } from '../game/world';
-import { opt, joyOffset } from '../settings';
+import { opt, joyVel } from '../settings';
 import { Renderer, BTN, DASH, HOME, MUTE, BOOST_BTN, DENY, JOY } from '../game/render';
 import { use, count, LIVE, GEMS_PER_STAR, CONTINUE_PRICE, BRAWL_WIN, BRAWL_CAP, today, type BId } from '../boosters';
 import { sfx } from '../audio';
@@ -121,7 +121,7 @@ export class GameScene extends Phaser.Scene {
       // Souris (ordinateur) : le moustique suit déjà le curseur, donc n'importe quel clic pique.
       if (mouse) { if (!overHud(p)) aim(p); this.bite(); return; }
       this.steer = p.id;
-      if (view(this).wide && opt().mode === 'joy') {
+      if (view(this).wide && opt().pilot === 'joy') {
         // Flottant : la base se pose sous le pouce. Fixe : base toujours en bas à gauche.
         JOY.on = true; JOY.dx = JOY.dy = 0;
         if (opt().joy === 'fixed') { JOY.ox = 120; JOY.oy = view(this).VH - 120; joyMove(p); } else { JOY.ox = p.x; JOY.oy = p.y; }
@@ -217,7 +217,7 @@ export class GameScene extends Phaser.Scene {
   update(_t: number, dms: number) {
     const w = this.world;
     if (!w.over) {
-      if (JOY.on) { const m = w.m, [ox, oy] = joyOffset(JOY.dx, JOY.dy, JOY.R); w.setTarget(m.x + ox, m.y + oy); }
+      w.joy = JOY.on ? joyVel(JOY.dx, JOY.dy, JOY.R) : null;
       w.update(Math.min(0.033, dms / 1000));
       sfx.buzz(w.buzzVol, w.buzzFreq * buzzMul());
     }
