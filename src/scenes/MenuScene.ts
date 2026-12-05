@@ -14,7 +14,7 @@ import { wallet, openShop, hearts } from './ShopScene';
 import { wheelReady, today } from '../boosters';
 import { liveAntennae } from '../antenna';
 import { mosKey, claimable, TIERS, passTier, passState, XP_PER_TIER, equipped } from '../cosmetics';
-import { CHAMPIONS, ownedChamps, canUpgrade, level, champName, stat, statFrac, STAT_NAME, STAT_COL, type StatId } from '../champions';
+import { CHAMPIONS, ownedChamps, canUpgrade, level, champName, ROLE, stat, statFrac, STAT_NAME, STAT_COL, type StatId } from '../champions';
 import { avatarOf, account } from '../net/account';
 
 /** Jour où la roue s'est déjà ouverte toute seule (évite de la rouvrir à chaque retour au menu). */
@@ -116,45 +116,50 @@ export class MenuScene extends Phaser.Scene {
    */
   private layout() {
     const v = view(this), L = v.x0 + 18, R = v.x1 - 18, Y0 = v.y0, B = v.y1;
-    const top = Y0 + 74, lw = 158, rw = Math.min(380, Math.max(340, (R - L) * 0.33));
+    const top = Y0 + 74, lw = 200, rw = Math.min(380, Math.max(340, (R - L) * 0.33));
     const rx = R - rw, cx = (L + lw + rx) / 2;
 
     // ----- Colonne de gauche : Boutique, Champions, Roue, Pass -----
     const n = 4, g = 14, th = (B - 16 - top - g * (n - 1)) / n;
     const ty = (i: number) => top + i * (th + g), mid = th / 2;
+    // Chaque tuile : icône à gauche, titre + une ligne d'info utile (même gabarit partout).
+    const lines = (c: Phaser.GameObjects.Container, t1: string, c1: string, t2: string, c2: string) => {
+      c.add(text(this, 70, mid - 11, t1, 17, c1).setOrigin(0, 0.5));
+      c.add(text(this, 70, mid + 12, t2, 13, c2, { wordWrap: { width: lw - 78 } }).setOrigin(0, 0.5));
+    };
     const shop = tile(this, L, ty(0), lw, th, C.border, C.panel, () => openShop(this, 'gems'));
-    shop.add(this.add.image(42, mid, 'globule').setScale(1.5));
-    shop.add(text(this, 72, mid, 'Boutique', 18, T.white).setOrigin(0, 0.5));
+    shop.add(this.add.image(38, mid, 'globule').setScale(1.6));
+    lines(shop, 'Boutique', T.white, 'Bzz, ADN, offres', T.dim);
 
-    const champ = tile(this, L, ty(1), lw, th, C.gold, 0x2a2244, () => this.scene.start('Champions'));
-    const cm = this.add.image(40, mid, mosKey('a', 2)).setScale(1.25); champ.add(cm); liveAntennae(this, cm);
-    champ.add(text(this, 72, mid - 9, 'Champions', 17, T.gold).setOrigin(0, 0.5));
-    champ.add(text(this, 72, mid + 13, `${ownedChamps().length} / ${CHAMPIONS().length}`, 13, T.dim).setOrigin(0, 0.5));
-    if (ownedChamps().some(id => !canUpgrade(id))) this.badge(champ, lw, '↑');
+    const nUp = ownedChamps().filter(id => !canUpgrade(id)).length;
+    const champ = tile(this, L, ty(1), lw, th, nUp ? C.gold : C.border, nUp ? 0x2a2244 : C.panel, () => this.scene.start('Champions'));
+    const cm = this.add.image(38, mid, mosKey('a', 2)).setScale(1.2); champ.add(cm); liveAntennae(this, cm);
+    lines(champ, 'Champions', nUp ? T.gold : T.white, nUp ? `${nUp} à améliorer` : `${ownedChamps().length} / ${CHAMPIONS().length} débloqués`, nUp ? T.green : T.dim);
+    if (nUp) this.badge(champ, lw, '↑');
 
     const ready = wheelReady();
     const wheel = tile(this, L, ty(2), lw, th, ready ? C.gold : C.border, C.panel, () => { this.scene.launch('Wheel', { from: 'Menu' }); this.scene.pause(); });
     const wg = new Painter(this.add.graphics()); wheel.add(wg.g);
     const WC = [0xff5d73, 0xffd166, 0x9be7ff, 0x7dffa8];
-    wg.circle(40, mid, 22, C.ink);
-    for (let i = 0; i < 4; i++) wg.g.fillStyle(WC[i]).slice(40, mid, 19, i * Math.PI / 2, (i + 1) * Math.PI / 2).fillPath();
-    wg.circle(40, mid, 5, C.ink);
-    wheel.add(text(this, 72, mid, 'Roue du\njour', 16, T.white, { align: 'left' }).setOrigin(0, 0.5));
-    if (ready) this.badge(wheel, lw, 'PRÊTE');
+    wg.circle(38, mid, 22, C.ink);
+    for (let i = 0; i < 4; i++) wg.g.fillStyle(WC[i]).slice(38, mid, 19, i * Math.PI / 2, (i + 1) * Math.PI / 2).fillPath();
+    wg.circle(38, mid, 5, C.ink);
+    lines(wheel, 'Roue du jour', ready ? T.gold : T.white, ready ? '1 tour gratuit !' : 'Reviens demain', ready ? T.green : T.dim);
+    if (ready) this.badge(wheel, lw, '!');
 
     const tier = passTier(), xp = passState().xp % XP_PER_TIER, full = tier >= TIERS.length;
     const toClaim = TIERS.reduce((a, _, i) => a + (claimable(i, false) ? 1 : 0) + (claimable(i, true) ? 1 : 0), 0);
     const pass = tile(this, L, ty(3), lw, th, toClaim ? C.gold : C.border, C.panel, () => { this.scene.launch('Pass', { from: 'Menu' }); this.scene.pause(); });
-    pass.add(this.add.image(34, mid - 12, 'crown').setScale(1.1));
-    pass.add(text(this, 58, mid - 12, 'BZZ PASS', 17, T.gold).setOrigin(0, 0.5));
+    pass.add(this.add.image(38, mid, 'crown').setScale(1.4));
+    pass.add(text(this, 70, mid - 13, 'Bzz Pass', 17, T.gold).setOrigin(0, 0.5));
     const pg = new Painter(this.add.graphics()); pass.add(pg.g);
-    bar(pg, 16, mid + 12, lw - 32, 10, full ? 1 : xp / XP_PER_TIER, C.gold);
-    pass.add(text(this, lw / 2, mid + 32, full ? 'Saison terminée' : `Palier ${tier} / ${TIERS.length}`, 12, T.dim));
+    bar(pg, 70, mid + 2, lw - 88, 8, full ? 1 : xp / XP_PER_TIER, C.gold);
+    pass.add(text(this, 70, mid + 20, toClaim ? `${toClaim} récompense${toClaim > 1 ? 's' : ''} !` : full ? 'Saison terminée' : `Palier ${tier} / ${TIERS.length}`, 12, toClaim ? T.green : T.dim).setOrigin(0, 0.5));
     if (toClaim) this.badge(pass, lw, String(toClaim));
 
     // ----- Centre : logo + champion équipé (tap → Champions) -----
     logo(this, cx, Y0 + 58, 5);
-    const id = equipped('skin'), lvl = level(id), cy = Y0 + (B - Y0) * 0.5;
+    const id = equipped('skin'), lvl = level(id), cy = Y0 + (B - Y0) * 0.44;
     const glow = new Painter(this.add.graphics());
     glow.circle(cx, cy + 6, 120, 0x2a2450, 0.55); glow.circle(cx, cy + 6, 86, 0x342c62, 0.6);
     glow.g.fillStyle(0x05040c, 0.45).fillEllipse(cx, cy + 112, 150, 22);
@@ -162,16 +167,17 @@ export class MenuScene extends Phaser.Scene {
     this.tweens.add({ targets: big, y: cy - 14, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     let f = 0;
     this.time.addEvent({ delay: 70, loop: true, callback: () => { f++; big.setTexture(mosKey(f % 2 ? 'b' : 'a', 2)); } });
-    const ny = B - 118;
+    const ny = B - 132;
     const nm = text(this, cx, ny, champName(id), 24, T.white);
     const lvB = new Painter(this.add.graphics()), bx = cx - nm.width / 2 - 34;
     lvB.circle(bx, ny, 19, C.ink); lvB.circle(bx, ny, 16, 0x8e6cff); text(this, bx, ny, String(lvl), 18, '#ffffff', { fontFamily: NUM });
-    const sw = Math.min(280, rx - L - lw - 70);
+    text(this, cx, ny + 26, `${ROLE[id] || 'Équilibré'} · Niveau ${lvl} / 9`, 13, T.dim);
+    const sw = Math.min(320, rx - L - lw - 60);
     (['spd', 'pow', 'res'] as StatId[]).forEach((st, i) => {
-      const y = ny + 34 + i * 20, x0 = cx - sw / 2;
-      text(this, x0, y, STAT_NAME[st], 12, T.dim).setOrigin(0, 0.5);
-      bar(lvB, x0 + 82, y - 5, sw - 82 - 34, 10, statFrac(stat(id, st)), STAT_COL[st]);
-      text(this, x0 + sw, y, String(stat(id, st)), 13, T.white).setOrigin(1, 0.5);
+      const y = ny + 54 + i * 22, x0 = cx - sw / 2;
+      text(this, x0, y, STAT_NAME[st], 14, T.white).setOrigin(0, 0.5);
+      bar(lvB, x0 + 100, y - 5, sw - 100 - 40, 11, statFrac(stat(id, st)), STAT_COL[st]);
+      text(this, x0 + sw, y, String(stat(id, st)), 15, T.white, { fontFamily: NUM }).setOrigin(1, 0.5);
     });
     this.add.zone(cx, cy, 300, 300).setInteractive({ useHandCursor: true }).on('pointerup', () => { sfx.unlock(); sfx.play('click'); this.scene.start('Champions'); });
 
@@ -219,14 +225,19 @@ export class MenuScene extends Phaser.Scene {
     card.add(text(this, 20, 26, cur ? 'REPRENDRE' : 'CAMPAGNE SOLO', 14, T.gold).setOrigin(0, 0.5));
     card.add(text(this, 20, 58, cur ? `Mission ${cur.num} · ${cur.name}` : 'Campagne terminée !', 21, T.white, { align: 'left', wordWrap: { width: w - 100 } }).setOrigin(0, 0.5));
     card.add(text(this, 20, 90, ch ? `Chapitre ${ch.id} · ${ch.name}` : 'Va chercher les 3 ★ partout', 13, T.dim).setOrigin(0, 0.5));
-    const icon = this.add.image(w - 46, 70, cur?.icon && this.textures.exists(cur.icon) ? cur.icon : 'drop').setScale(1.7).setAlpha(0.9);
+    const icon = this.add.image(w - 44, 60, cur?.icon && this.textures.exists(cur.icon) ? cur.icon : 'drop').setScale(1.7).setAlpha(0.9);
     card.add(icon);
     this.tweens.add({ targets: icon, angle: { from: -6, to: 6 }, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    // Le pitch de la mission + ses étoiles : on sait ce qui attend avant de toucher JOUER.
+    if (cur) {
+      const bh0 = Math.min(84, h - 160), free = h - bh0 - 36 - 116;
+      if (free > 40) card.add(text(this, 20, 116, `« ${cur.pitch} »`, 14, T.ice, { align: 'left', wordWrap: { width: w - 40 }, lineSpacing: 3 }).setOrigin(0, 0));
+      const got = save.stars[cur.id] || 0, sy = 116 + Math.min(free, 70) - 6;
+      if (free > 90) for (let i = 0; i < 3; i++) card.add(this.add.image(30 + i * 30, sy, i < got ? 'star' : 'star_off').setScale(0.5));
+      if (free > 90) card.add(text(this, 118, sy, 'à gagner dans cette mission', 12, T.dim).setOrigin(0, 0.5));
+    }
     const total = starsTotal(save.stars);
-    card.add(this.add.image(28, 122, 'star').setScale(0.55));
-    card.add(text(this, 44, 122, `${total} / 150`, 14, T.white).setOrigin(0, 0.5));
-    const g = new Painter(this.add.graphics()); card.add(g.g);
-    bar(g, 112, 117, w - 132, 10, total / 150, C.gold);
+    card.add(text(this, w - 18, 90, `★ ${total} / 150`, 13, T.gold).setOrigin(1, 0.5));
     const map = text(this, w - 18, 26, 'Carte ›', 15, T.sky).setOrigin(1, 0.5);
     card.add(map);
     map.setInteractive({ useHandCursor: true }).on('pointerup', (_p: unknown, _x: number, _y: number, e: Phaser.Types.Input.EventData) => { e.stopPropagation(); sfx.unlock(); sfx.play('click'); this.scene.start('Chapters'); });
