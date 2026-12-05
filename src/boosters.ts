@@ -31,7 +31,7 @@ export const CONTINUE_PRICE = [90, 150, 250];
 /** Bzz gagnés par nouvelle étoile. */
 export const GEMS_PER_STAR = 15;
 /** Bzzrawl! : Bzz par victoire, dans la limite de BRAWL_CAP victoires récompensées par jour (comme l'or des combats dans Clash Royale). */
-export const BRAWL_WIN = 40, BRAWL_CAP = 10;
+export const BRAWL_WIN = 25, BRAWL_CAP = 8;
 
 /** Packs payants. Les prix sont indicatifs : le paiement réel passera par l’App Store / Google Play. */
 export interface Pack { id: string; name: string; gems: number; bonus?: number; price: string; tag?: string; items?: Partial<Record<BId, number>>; once?: boolean }
