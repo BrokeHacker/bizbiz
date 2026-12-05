@@ -35,7 +35,7 @@ export class BriefScene extends Phaser.Scene {
       // Coffre du niveau : à trouver, ou déjà récupéré.
       const got = !!save.chests?.[L.id], tier = chestTier(L), g = this.add.graphics();
       drawChest(g, W - 104, 100, 0.9, equipped('chest'), tier, got ? 1 : 0, 0, got ? 0.5 : 1);
-      text(this, W - 104, 132, got ? 'Récupéré' : TIERS_INFO[tier].name.replace('Coffre ', ''), 13, got ? T.dim : TIERS_INFO[tier].css);
+      text(this, W - 104, 132, got ? 'Récupéré' : TIERS_INFO[tier].rar, 13, got ? T.dim : TIERS_INFO[tier].css);
     }
     text(this, W / 2, 168, L.ch ? `CHAPITRE ${L.ch} · NIVEAU ${L.num}` : idx >= 0 ? `NUIT ${idx + 1}` : L.daily ? 'DÉFI QUOTIDIEN · MÊME PARTIE POUR TOUS' : L.epidemic ? 'MODE ÉPIDÉMIE' : 'MODE INFINI', 15, T.dim);
     text(this, W / 2, 202, L.name, 34, T.gold);

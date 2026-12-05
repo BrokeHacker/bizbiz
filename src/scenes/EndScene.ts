@@ -195,8 +195,9 @@ export class EndScene extends Phaser.Scene {
     const bg = this.add.graphics().fillStyle(0x05040c, 0.92).fillRect(v.x0, v.y0, v.VW, v.VH); c.add(bg);
     c.add(this.add.zone(v.x0, v.y0, v.VW, v.VH).setOrigin(0).setInteractive());
     const info = TIERS_INFO[tier];
-    c.add(text(this, W / 2, 200, info.name.toUpperCase(), 34, info.css));
-    const hint = text(this, W / 2, 246, 'Touche le coffre !', 17, T.dim); c.add(hint);
+    c.add(text(this, W / 2, 186, info.name.toUpperCase(), 34, info.css));
+    c.add(text(this, W / 2, 222, info.rar.toUpperCase(), 17, info.css));
+    const hint = text(this, W / 2, 262, 'Touche le coffre !', 17, T.dim); c.add(hint);
     const g = this.add.graphics(); c.add(g);
     const st = { open: 0, shake: 0, t: 0, s: 3.2, opened: false };
     const skin = equipped('chest');

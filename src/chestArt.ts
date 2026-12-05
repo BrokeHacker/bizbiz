@@ -1,15 +1,18 @@
 import Phaser from 'phaser';
 
 /* ======================================================================
- * Coffres : un dessin par skin, et une couleur d'accent par rang
- * (bois, argent, or, magique). Dessin vectoriel « pixel » sur un Graphics.
+ * Coffres : un dessin par skin, et une couleur d'accent par rang.
+ * Rangs, du plus courant au plus rare, avec les couleurs habituelles des jeux :
+ * bois = Commun (gris), argent = Rare (bleu), magique = Épique (violet), or = Légendaire (orange doré).
+ * `acc` : couleur des ferrures ; `glow` / `css` : couleur de rareté (étoiles, lueur, textes).
  * ==================================================================== */
-export type Tier = 'bois' | 'argent' | 'or' | 'magique';
-export const TIERS_INFO: Record<Tier, { name: string; acc: number; css: string }> = {
-  bois: { name: 'Coffre en bois', acc: 0x8a8f9a, css: '#c9c4bb' },
-  argent: { name: 'Coffre d’argent', acc: 0xdfe6ee, css: '#e8f1ff' },
-  or: { name: 'Coffre d’or', acc: 0xffd166, css: '#ffd166' },
-  magique: { name: 'Coffre magique', acc: 0xb36bff, css: '#d0a6ff' },
+export type Tier = 'bois' | 'argent' | 'magique' | 'or';
+export const TIER_ORDER: Tier[] = ['bois', 'argent', 'magique', 'or'];
+export const TIERS_INFO: Record<Tier, { name: string; rar: string; acc: number; glow: number; css: string }> = {
+  bois: { name: 'Coffre en bois', rar: 'Commun', acc: 0x8a8f9a, glow: 0xd8d4cc, css: '#d8d4cc' },
+  argent: { name: 'Coffre d’argent', rar: 'Rare', acc: 0xdfe6ee, glow: 0x5ab4ff, css: '#7cc4ff' },
+  magique: { name: 'Coffre magique', rar: 'Épique', acc: 0xb36bff, glow: 0xb36bff, css: '#d0a6ff' },
+  or: { name: 'Coffre d’or', rar: 'Légendaire', acc: 0xffd166, glow: 0xffa630, css: '#ffb347' },
 };
 const INK = 0x1a1530;
 
@@ -23,8 +26,11 @@ export function drawChest(g: Phaser.GameObjects.Graphics, x: number, y: number, 
   const E = (dx: number, dy: number, rx: number, ry: number, c: number, a = 1) => g.fillStyle(c, a * alpha).fillEllipse(x + dx * s, y + dy * s, rx * 2 * s, ry * 2 * s);
   // ombre au sol
   E(0, 15, 26, 6, 0x000000, 0.35);
-  if (tier === 'magique') { const pu = 0.5 + 0.5 * Math.sin(t * 4); E(0, 0, 34 + pu * 4, 30 + pu * 4, acc, 0.18); }
-  else if (tier === 'or') E(0, 0, 32, 26, acc, 0.1 + 0.06 * Math.sin(t * 3));
+  // lueur de rareté : nulle pour le commun, douce pour le rare, pulsée pour l'épique, forte pour le légendaire
+  const rc = TIERS_INFO[tier].glow;
+  if (tier === 'or') { const pu = 0.5 + 0.5 * Math.sin(t * 4); E(0, 0, 36 + pu * 5, 31 + pu * 5, rc, 0.22); E(0, 0, 28, 24, 0xfff6c8, 0.08 + 0.06 * pu); }
+  else if (tier === 'magique') { const pu = 0.5 + 0.5 * Math.sin(t * 3); E(0, 0, 33 + pu * 3, 28 + pu * 3, rc, 0.16); }
+  else if (tier === 'argent') E(0, 0, 30, 25, rc, 0.08 + 0.04 * Math.sin(t * 2));
   // lueur intérieure quand c'est ouvert
   // lueur qui sort du coffre ouvert : faisceaux en éventail + rebord lumineux
   const glow = () => {
@@ -141,6 +147,6 @@ export function drawChest(g: Phaser.GameObjects.Graphics, x: number, y: number, 
   if (tier === 'magique' || tier === 'or') for (let i = 0; i < 3; i++) {
     const k = (t * 0.7 + i / 3) % 1, a = Math.sin(k * Math.PI);
     const sx = (-18 + i * 18) + Math.sin(t + i) * 4, sy = -14 - k * 22;
-    R(sx - 1, sy - 3, 2, 6, tier === 'or' ? 0xfff6c8 : 0xe9d5ff, a); R(sx - 3, sy - 1, 6, 2, tier === 'or' ? 0xfff6c8 : 0xe9d5ff, a);
+    R(sx - 1, sy - 3, 2, 6, tier === 'or' ? 0xffd9a0 : 0xe9d5ff, a); R(sx - 3, sy - 1, 6, 2, tier === 'or' ? 0xffd9a0 : 0xe9d5ff, a);
   }
 }

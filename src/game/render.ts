@@ -1,6 +1,6 @@
 import { CosFx } from './cosfx';
 import { mosKey, equipped } from '../cosmetics';
-import { drawChest, TIERS_INFO, type Tier } from '../chestArt';
+import { drawChest, TIERS_INFO, TIER_ORDER, type Tier } from '../chestArt';
 import Phaser from 'phaser';
 import { dzColor, dzName, dzCss } from '../data/diseases';
 import { W, H, C, T } from '../config';
@@ -669,7 +669,10 @@ export class Renderer {
 
   /** Étoiles autour du coffre fermé : six qui scintillent sur place, d'autres qui s'envolent. Au-dessus de la nuit. */
   private drawChestStars(x: number, y: number, tier: Tier, t: number) {
-    const g = this.gOver.g, P = 3, acc = tier === 'bois' ? 0xc9f0ff : TIERS_INFO[tier].acc, cols = [0xfff3b0, 0xffd166, acc];
+    // Couleur = rareté ; plus le coffre est rare, plus il y a d'étoiles.
+    const g = this.gOver.g, P = 3, rank = TIER_ORDER.indexOf(tier), glow = TIERS_INFO[tier].glow;
+    const cols = [glow, rank >= 2 ? 0xffffff : glow, tier === 'or' ? 0xfff3b0 : tier === 'magique' ? 0xe9d5ff : tier === 'argent' ? 0xcfe8ff : 0xffffff];
+    const nTw = [3, 4, 6, 6][rank], nUp = [2, 3, 5, 8][rank], big = tier === 'or' ? 1.25 : 1;
     const star = (sx: number, sy: number, size: number, c: number, a = 1) => {
       const s = Math.min(4, Math.round(size)); if (s <= 0) return;
       const X = Math.round(sx / P) * P, Y = Math.round(sy / P) * P;
@@ -678,11 +681,11 @@ export class Renderer {
     };
     // 1 · scintillement : positions fixes au-dessus du coffre, chacune s'allume à son tour
     const spots = [[-38, -40], [36, -44], [-18, -62], [16, -72], [-44, -58], [42, -64]];
-    spots.forEach(([dx, dy], i) => { const p = (t * 0.9 + i * 0.37) % 1; if (p < 0.5) star(x + dx, y + dy, Math.sin(p * 2 * Math.PI) * 3.5, cols[i % 3]); });
+    spots.slice(0, nTw).forEach(([dx, dy], i) => { const p = (t * 0.9 + i * 0.37) % 1; if (p < 0.5) star(x + dx, y + dy, Math.sin(p * 2 * Math.PI) * 3.5 * big, cols[i % 3]); });
     // 2 · envol : petites étoiles qui montent du coffre et s'éteignent
-    for (let i = 0; i < 5; i++) {
-      const p = (t * 0.55 + i / 5) % 1, sx = x - 22 + ((i * 17) % 44) + Math.sin(t * 2 + i) * 4, sy = y - 36 - p * 60;
-      star(sx, sy, (1 - p) * 2.5 + 0.5, cols[(i + 1) % 3], Math.min(1, (1 - p) * 2));
+    for (let i = 0; i < nUp; i++) {
+      const p = (t * 0.55 + i / nUp) % 1, sx = x - 22 + ((i * 17) % 44) + Math.sin(t * 2 + i) * 4, sy = y - 36 - p * 60;
+      star(sx, sy, ((1 - p) * 2.5 + 0.5) * big, cols[(i + 1) % 3], Math.min(1, (1 - p) * 2));
     }
   }
 

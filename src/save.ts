@@ -40,6 +40,8 @@ export interface SaveData {
   stats?: { wins: number; cracks: number; chests?: number; brawlWins?: number };
   /** Coffres déjà récupérés (id du niveau). */
   chests?: Record<string, boolean>;
+  /** Rang tiré pour le coffre de chaque niveau (gardé jusqu'à sa récupération). */
+  chestTier?: Record<string, string>;
   pass?: { season: number; xp: number; premium: boolean; got: Record<string, boolean> };
   /** Compte : avatar choisi (id de skin), choix fait à l'écran de connexion, date de dernière modification. */
   avatar?: string;

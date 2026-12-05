@@ -3,7 +3,7 @@ import { bz } from './ui';
 import { give, isUnlocked, BOOSTERS, type BId } from './boosters';
 import { addLife } from './lives';
 import { ITEMS, owned, grant, passState, passTier, NEED, starsHave, type Item, type Rarity } from './cosmetics';
-import type { Tier } from './chestArt';
+import { TIER_ORDER, type Tier } from './chestArt';
 import type { Level } from './data/levels';
 
 /* ======================================================================
@@ -19,32 +19,42 @@ export type Loot =
 
 const ri = (a: number, b: number) => a + Math.floor(Math.random() * (b - a + 1));
 
-/** Rang du coffre d'un niveau : fin de partie = or, milieu = argent, sinon bois ; parfois magique. */
+/** Chances d'apparition (sur 100) : Commun 60, Rare 27, Épique 10, Légendaire 3.
+ *  Dernier niveau d'un chapitre : pas de Commun (Rare 65, Épique 27, Légendaire 8). */
+const ODDS: Record<Tier, number> = { bois: 60, argent: 27, magique: 10, or: 3 };
+const ODDS_BOSS: Record<Tier, number> = { bois: 0, argent: 65, magique: 27, or: 8 };
+/** Rang du coffre d'un niveau : tiré au sort une fois, puis gardé (même coffre au briefing et en jeu) jusqu'à ce qu'on le récupère. */
 export function chestTier(L: Level): Tier {
-  const seed = [...L.id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) >>> 0;
-  if (seed % 13 === 0) return 'magique';
-  return L.num === 10 ? 'or' : L.num === 5 ? 'argent' : 'bois';
+  const kept = save.chestTier?.[L.id] as Tier | undefined;
+  if (kept && TIER_ORDER.includes(kept)) return kept;
+  const odds = L.num === 10 ? ODDS_BOSS : ODDS;
+  let r = Math.random() * 100, t: Tier = 'bois';
+  for (const k of TIER_ORDER) { if ((r -= odds[k]) < 0) { t = k; break; } }
+  save.chestTier = { ...(save.chestTier || {}), [L.id]: t }; persist();
+  return t;
 }
 export const hasChest = (L: Level) => !!L.ch && !save.chests?.[L.id];
 
 /** Tirage du contenu. */
 export function rollLoot(t: Tier): Loot[] {
   const out: Loot[] = [];
-  const G: Record<Tier, [number, number]> = { bois: [200, 400], argent: [600, 1000], or: [1500, 2500], magique: [4000, 6000] };
+  // Contenu croissant avec la rareté : bois < argent < magique < or.
+  const G: Record<Tier, [number, number]> = { bois: [150, 300], argent: [500, 900], magique: [1500, 2500], or: [5000, 8000] };
   out.push({ k: 'gems', n: ri(...G[t]) });
   const boosts = BOOSTERS.filter(b => isUnlocked(b.id));
-  const nb = { bois: Math.random() < 0.5 ? 1 : 0, argent: ri(1, 2), or: 2, magique: 3 }[t];
+  const nb = { bois: Math.random() < 0.5 ? 1 : 0, argent: ri(1, 2), magique: ri(2, 3), or: 4 }[t];
   for (let i = 0; i < nb; i++) {
     if (!boosts.length) { (out[0] as { n: number }).n += 200; continue; }
     const b = boosts[ri(0, boosts.length - 1)], prev = out.find(o => o.k === 'boost' && o.id === b.id) as { n: number } | undefined;
     if (prev) prev.n++; else out.push({ k: 'boost', id: b.id, n: 1 });
   }
-  const xp = { bois: Math.random() < 0.4 ? 20 : 0, argent: 30, or: 50, magique: 80 }[t];
+  const xp = { bois: Math.random() < 0.4 ? 20 : 0, argent: 30, magique: 60, or: 120 }[t];
   if (xp) out.push({ k: 'xp', n: xp });
-  if (t === 'magique' || (t === 'argent' && Math.random() < 0.2) || (t === 'or' && Math.random() < 0.35)) out.push({ k: 'life', n: 1 });
+  if (t === 'or') out.push({ k: 'life', n: 2 });
+  else if ((t === 'magique' && Math.random() < 0.5) || (t === 'argent' && Math.random() < 0.15)) out.push({ k: 'life', n: 1 });
   // Cosmétique : rare, jamais un objet de défi ou du pass, jamais une rareté pas encore débloquée.
-  const pc = { bois: 0.01, argent: 0.04, or: 0.15, magique: 0.4 }[t];
-  const maxR: Rarity[] = t === 'magique' ? ['commun', 'rare', 'epique'] : ['commun', 'rare'];
+  const pc = { bois: 0.01, argent: 0.05, magique: 0.25, or: 0.6 }[t];
+  const maxR: Rarity[] = t === 'or' ? ['rare', 'epique', 'legendaire'] : t === 'magique' ? ['commun', 'rare', 'epique'] : ['commun', 'rare'];
   const pool = ITEMS.filter(i => !owned(i) && !i.quest && maxR.includes(i.rarity) && NEED[i.rarity] <= starsHave());
   if (pool.length && Math.random() < pc) out.push({ k: 'item', item: pool[ri(0, pool.length - 1)] });
   return out;
