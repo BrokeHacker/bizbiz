@@ -12,7 +12,7 @@ import { W, H } from './config';
 import { makeTextures } from './pixel/sprites';
 import { makeSkinTextures, item } from './cosmetics';
 import { PassScene } from './scenes/PassScene';
-import { makeBoosterTextures } from './boosters';
+import { makeBoosterTextures, makeBoosterTokens } from './boosters';
 import { ShopScene, ContinueScene, PauseScene, WheelScene, LivesScene } from './scenes/ShopScene';
 import { MenuScene } from './scenes/MenuScene';
 import { ChampionsScene } from './scenes/ChampionsScene';
@@ -32,7 +32,7 @@ import { ChaptersScene, MapScene } from './scenes/MapScene';
 class BootScene extends Phaser.Scene {
   constructor() { super('Boot'); }
   create() {
-    makeTextures(this); makeBoosterTextures(this); makeSkinTextures(this);
+    makeTextures(this); makeBoosterTextures(this); makeBoosterTokens(this); makeSkinTextures(this);
     document.getElementById('loading')?.remove();
     this.scene.start('Landing');
   }

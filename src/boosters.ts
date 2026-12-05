@@ -136,3 +136,58 @@ export function makeBoosterTextures(scene: Phaser.Scene) {
   });
   mk('b_panse', 48, p => { p.circle(24, 26, 18, O); p.circle(24, 26, 16, 0xd0142f); p.shape(6, 2, 42, 14, (x, y) => Math.abs(x - 24) < (y - 2) * 0.7, O); p.shape(8, 4, 40, 14, (x, y) => Math.abs(x - 24) < (y - 4) * 0.6, 0xd0142f); p.circle(17, 20, 4, 0xff8a9a); p.rect(28, 30, 8, 3, 0x8a0a1f); });
 }
+
+/* ---------- Jetons de bonus : pastilles vives et identifiables (couleur + symbole) ---------- */
+export const BCOL: Record<BId, [number, number, number]> = {
+  berceuse: [0x7b5cff, 0x4a2fc4, 0xc9b8ff], // indigo : lune + Zzz
+  vie: [0xff5fa2, 0xc42d6e, 0xffc2dc],      // rose : cœur +
+  trompe: [0xff8a1f, 0xc4520a, 0xffd28f],   // orange : éclair
+  panne: [0x2f3f9e, 0x18205e, 0x8f9ff0],    // nuit : ampoule barrée
+  turbo: [0x1fc8ff, 0x0b7fc4, 0xaef0ff],    // cyan : ailes + vitesse
+  panse: [0xe8283c, 0x93101f, 0xff9fab],    // rouge sang : goutte pleine
+};
+export function makeBoosterTokens(scene: Phaser.Scene) {
+  const OUTC = 0x14112a;
+  for (const b of BOOSTERS) for (const [key, S] of [['b_' + b.id, 48], ['bb_' + b.id, 128]] as const) {
+    if (scene.textures.exists(key)) scene.textures.remove(key);
+    const g = scene.make.graphics({}, false), k = S / 100, c = BCOL[b.id];
+    const C = (x: number, y: number, r: number, col: number, a = 1) => g.fillStyle(col, a).fillCircle(x * k, y * k, r * k);
+    // Pastille : contour, tranche, face, reflet
+    C(50, 52, 48, OUTC); C(50, 53, 44, c[1]); C(50, 50, 43, c[0]);
+    g.fillStyle(0xffffff, 0.28).fillEllipse(42 * k, 26 * k, 56 * k, 26 * k);
+    g.fillStyle(0x000000, 0.14).fillEllipse(52 * k, 80 * k, 64 * k, 18 * k);
+    const P = (pts: number[], col: number, d: number) => {
+      const p = []; for (let i = 0; i < pts.length; i += 2) p.push({ x: pts[i] * k, y: pts[i + 1] * k });
+      if (d) g.lineStyle(d * 2 * k, OUTC).strokePoints(p, true, true);
+      g.fillStyle(col).fillPoints(p, true);
+    };
+    if (b.id === 'berceuse') {
+      C(42, 56, 29, OUTC); C(42, 56, 25, 0xffd166); C(57, 45, 25, c[0]);
+      g.fillStyle(0xfff3b0).fillEllipse(28 * k, 52 * k, 7 * k, 16 * k);
+      const Z = (x: number, y: number, s: number) => { P([x, y, x + s, y, x + s, y + s * 0.25, x + s * 0.35, y + s * 0.75, x + s, y + s * 0.75, x + s, y + s, x, y + s, x, y + s * 0.75, x + s * 0.65, y + s * 0.25, x, y + s * 0.25], 0xffffff, 2.5); };
+      Z(62, 18, 20); Z(76, 40, 13);
+    } else if (b.id === 'vie') {
+      const heart = (col: number, d: number) => { C(37, 42, 16 + d, col); C(63, 42, 16 + d, col); P([22 - d, 50, 78 + d, 50, 50, 80 + d * 1.4], col, 0); };
+      heart(OUTC, 4); heart(0xffffff, 0); g.fillStyle(0xffd0e4).fillEllipse(34 * k, 38 * k, 10 * k, 7 * k);
+      C(72, 70, 15, OUTC); C(72, 70, 12, 0x5fd63b); g.fillStyle(0xffffff).fillRect(65 * k, 67.5 * k, 14 * k, 5 * k).fillRect(69.5 * k, 63 * k, 5 * k, 14 * k);
+    } else if (b.id === 'trompe') {
+      P([56, 10, 26, 54, 46, 54, 38, 90, 74, 42, 54, 42, 64, 10], 0xffe14d, 3.5);
+      g.fillStyle(0xffffff, 0.7).fillPoints([{ x: 55 * k, y: 15 * k }, { x: 34 * k, y: 50 * k }, { x: 40 * k, y: 50 * k }], true);
+    } else if (b.id === 'panne') {
+      C(50, 42, 23, OUTC); C(50, 42, 19, 0xffe46b); g.fillStyle(0xffffff, 0.6).fillEllipse(43 * k, 35 * k, 9 * k, 12 * k);
+      g.fillStyle(OUTC).fillRoundedRect(37 * k, 58 * k, 26 * k, 22 * k, 4 * k).fillStyle(0xb9c2d0).fillRoundedRect(40 * k, 60 * k, 20 * k, 17 * k, 3 * k);
+      g.fillStyle(0x7d8799).fillRect(40 * k, 65 * k, 20 * k, 3 * k).fillRect(40 * k, 71 * k, 20 * k, 3 * k);
+      g.lineStyle(14 * k, OUTC).lineBetween(20 * k, 20 * k, 80 * k, 80 * k).lineStyle(8 * k, 0xff3b55).lineBetween(20 * k, 20 * k, 80 * k, 80 * k);
+    } else if (b.id === 'turbo') {
+      for (const [y, w] of [[34, 22], [50, 28], [66, 18]]) g.fillStyle(OUTC).fillRoundedRect((14 - 3) * k, (y - 5) * k, (w + 6) * k, 10 * k, 5 * k).fillStyle(0xffffff).fillRoundedRect(14 * k, (y - 2) * k, w * k, 5 * k, 2.5 * k);
+      const wing = (cy: number, rot: number, col: number) => { g.fillStyle(OUTC).fillEllipse(62 * k, cy * k, 44 * k, 26 * k); g.fillStyle(col).fillEllipse(62 * k, cy * k, 37 * k, 19 * k); void rot; };
+      wing(38, -0.4, 0xffffff); wing(62, 0.4, 0xdff8ff);
+      C(46, 50, 9, OUTC); C(46, 50, 6, 0x3a2a24);
+    } else {
+      P([50, 12, 74, 52, 26, 52], OUTC, 0); C(50, 60, 27, OUTC); P([50, 18, 70, 52, 30, 52], 0xffffff, 0); C(50, 60, 23, 0xffffff);
+      C(50, 64, 17, c[0]); g.fillStyle(c[0]).fillRect(33 * k, 58 * k, 34 * k, 6 * k);
+      g.fillStyle(0xffc2c8).fillEllipse(42 * k, 46 * k, 8 * k, 12 * k);
+    }
+    g.generateTexture(key, S, S); g.destroy();
+  }
+}
