@@ -1,12 +1,16 @@
 import Phaser from 'phaser';
-import { W, T, C, NUM } from '../config';
+import { W, T, C, NUM, FONT } from '../config';
+import { CosFx } from '../game/cosfx';
+import { TxtPool } from '../game/pools';
+import { celebrate } from '../celebrate';
+import { drawChest } from '../chestArt';
 import { centerCam, view } from '../view';
 import { save, persist } from '../save';
 import { sfx } from '../audio';
 import { Painter } from '../pixel/painter';
 import { bz, text, panel, button, SECONDARY } from '../ui';
 import { lives, nextIn, fmt, addLife, watchAd, MAX_LIVES, REFILL_PRICE } from '../lives';
-import { SEASON, passState, NEED, ITEMS, RARITY, locked, checkQuests, owned, equipped, equip, buy, item, dailyOffers, buyOffer, msToMidnight, type Item, type Kind, type Offer } from '../cosmetics';
+import { mosKey, SEASON, passState, starsHave, NEED, ITEMS, RARITY, locked, checkQuests, owned, equipped, equip, buy, item, dailyOffers, buyOffer, msToMidnight, type Item, type Kind, type Offer } from '../cosmetics';
 import { preview } from '../stylePreview';
 import { BOOSTERS, PACKS, WHEEL, CONTINUE_PRICE, purchase, buyBooster, bundlePrice, isUnlocked, count, spend, give, today, wheelReady, pickWheel, type BId } from '../boosters';
 
@@ -105,6 +109,7 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private render() {
+    if (this.detail && !this.detail.active) this.detail = null;
     this.drawTabs(); this.body?.destroy(); const c = this.body = this.add.container(0, 0);
     this.bal.setText(this.tab === 'gems' && this.need > save.gems ? `${bz(save.gems)} Bzz · il t’en manque ${bz(this.need - save.gems)}` : `${bz(save.gems)} Bzz`).setColor(this.tab === 'gems' && this.need > save.gems ? T.rose : T.white);
     this.bal.x = W / 2 - this.bal.width / 2 + 16; this.balIc.x = this.bal.x - 22;
@@ -193,27 +198,99 @@ export class ShopScene extends Phaser.Scene {
       if (coin) add(this.add.image(tt.x - tt.width / 2 - 12, tt.y, 'globule').setScale(0.6));
       if (!own) add(this.add.image(cx + cw / 2 - 16, cy - ch / 2 + 16, 'lock').setScale(0.5).setAlpha(0.8));
       const z = add(this.add.zone(cx, cy, cw, ch).setInteractive({ useHandCursor: true }));
-      z.on('pointerup', () => { sfx.play('click'); this.sel = it; this.render(); });
+      z.on('pointerup', () => { sfx.play('click'); this.sel = it; this.render(); this.openDetail(it); });
     });
-    // Détail
-    const it = this.sel!, R = RARITY[it.rarity], own = owned(it), dy = 790;
-    const g = add(this.add.graphics()); new Painter(g).rrect(64, dy - 40, W - 128, 80, 12, C.panel2);
-    add(text(this, 82, dy - 20, it.name, 19, T.white).setOrigin(0, 0.5));
-    add(text(this, 82, dy + 1, R.label, 13, R.css, { fontFamily: NUM }).setOrigin(0, 0.5));
-    { const why = !own && it.rarity !== 'pass' ? locked(it) : null; add(text(this, 82, dy + 12, why || it.desc, 13, why ? T.rose : T.dim, { wordWrap: { width: 280 }, align: 'left' }).setOrigin(0, 0)); }
-    const bx = W - 140;
-    if (it.id === equipped(it.kind)) add(text(this, bx, dy, 'ÉQUIPÉ', 18, T.green, { fontFamily: NUM }));
-    else if (own) add(button(this, bx, dy, 'ÉQUIPER', () => { equip(it); sfx.play('power'); this.toast(it.name + ' équipé !'); this.render(); }, { w: 130, h: 50, size: 18 }));
-    else if (it.rarity !== 'pass' && locked(it)) {
-      const q = it.quest;
-      add(text(this, bx, dy - (q ? 12 : 0), q ? 'DÉFI' : 'VERROUILLÉ', 15, q ? '#9dffbf' : '#8a84b0', { fontFamily: NUM }));
-      add(text(this, bx, dy + (q ? 12 : 4), q ? `${Math.min(q.cur(), q.max).toLocaleString('fr-FR')} / ${q.max.toLocaleString('fr-FR')}` : `${NEED[it.rarity]} ★`, 17, T.white, { fontFamily: NUM }));
+    add(text(this, W / 2, pages > 1 ? 752 : 720, 'Touche un objet pour le voir en grand', 14, T.dim));
+  }
+
+  /* ---------- Fenêtre détail d'un cosmétique : aperçu animé en grand, infos, action ---------- */
+  private detail: Phaser.GameObjects.Container | null = null; private detailStop: (() => void) | null = null;
+  private closeDetail() { this.detailStop?.(); this.detailStop = null; this.detail?.destroy(); this.detail = null; }
+  private openDetail(it: Item) {
+    this.closeDetail();
+    const c = this.detail = this.add.container(0, 0).setDepth(50), R = RARITY[it.rarity], own = owned(it), eq = it.id === equipped(it.kind);
+    const v = view(this), bg = this.add.graphics(); c.add(bg);
+    new Painter(bg).rect(v.x0, v.y0, v.VW, v.VH, 0x05040c, 0.82);
+    const shield = this.add.zone(v.x0, v.y0, v.VW, v.VH).setOrigin(0).setInteractive(); c.add(shield);
+    shield.on('pointerup', (pt: Phaser.Input.Pointer) => { const wp = this.cameras.main.getWorldPoint(pt.x, pt.y); if (wp.y < 130 || wp.y > 870 || wp.x < 34 || wp.x > W - 34) this.closeDetail(); });
+    const g = this.add.graphics(), P = new Painter(g); c.add(g);
+    const X0 = 40, Y0 = 136, PW = W - 80, PH = 728, sx = 64, sy = 186, sw = W - 128, sh = 330, cx = W / 2, cy = sy + sh / 2;
+    P.rrect(X0 - 4, Y0 - 4, PW + 8, PH + 8, 20, R.color); P.rrect(X0, Y0, PW, PH, 17, C.panel);
+    P.rrect(sx, sy, sw, sh, 14, 0x0d0a1c);
+    for (let k = 0; k < 26; k++) { const h = (k * 7919) % 997; P.rect(sx + 10 + (h * 13) % (sw - 20), sy + 10 + (h * 31) % (sh - 20), 2, 2, 0xffffff, 0.25 + (k % 3) * 0.15); }
+    P.rrect(sx, sy + sh - 40, sw, 40, 12, R.color, 0.18);
+    const xb = button(this, X0 + PW - 30, Y0 + 26, '×', () => this.closeDetail(), { w: 44, h: 40, size: 22, ...SECONDARY }); c.add(xb);
+    // Scène animée, découpée au cadre
+    const stage = this.add.container(0, 0); c.add(stage);
+    const mk = this.make.graphics({}, false); mk.fillStyle(0xffffff).fillRoundedRect(sx, sy, sw, sh, 14);
+    stage.setMask(mk.createGeometryMask());
+    const fxg = this.add.graphics(), FP = new Painter(fxg), fx = new CosFx(); stage.add(fxg);
+    const pool = new TxtPool(this, 51, o => stage.add(o));
+    fx.skin = it.kind === 'skin' ? it.id : equipped('skin'); fx.trail = it.kind === 'trail' ? it.id : 'aucune'; fx.crackFx = it.kind === 'crack' ? it.id : '';
+    let t0 = this.time.now, f = 0, lastFx = -9, stop: () => void = () => {};
+    const flier = it.kind === 'skin' || it.kind === 'trail' || it.kind === 'crack';
+    const skinId = it.kind === 'skin' ? it.id : equipped('skin');
+    const mos = flier ? this.add.image(cx, cy, mosKey('a', 2, skinId)).setScale(it.kind === 'skin' ? 2.6 : 2.2) : null; if (mos) stage.add(mos);
+    // Zoom autour du centre du cadre : les effets (pensés à l'échelle du jeu) deviennent bien lisibles.
+    const z = it.kind === 'skin' ? 1.6 : it.kind === 'trail' ? 1.7 : 1; stage.setScale(z).setPosition(cx * (1 - z), cy * (1 - z));
+    let cel: { stop: () => void } | null = null;
+    if (it.kind === 'win') { const before = new Set(this.children.list); cel = celebrate(this, cx - 40, cy + 30, 4, it.id, equipped('skin')); for (const o of this.children.list.slice()) if (!before.has(o)) stage.add(o); }
+    const ev = this.time.addEvent({ delay: 16, loop: true, callback: () => {
+      const t = (this.time.now - t0) / 1000; f++; FP.clear(); pool.begin();
+      if (mos) {
+        let x = cx, y = cy;
+        if (it.kind === 'skin') { x = cx + Math.sin(t * 0.9) * 70; y = cy - 6 + Math.sin(t * 1.8) * 22; fx.aura(FP, x, y, t); }
+        else if (it.kind === 'trail') { x = cx + Math.sin(t * 1.4) * 100; y = cy - 4 + Math.sin(t * 2.8) * 42; }
+        else { x = cx + Math.sin(t * 0.8) * 60; y = cy - 90 + Math.sin(t * 1.6) * 16; }
+        const dx = Math.cos(t * (it.kind === 'trail' ? 1.4 : 0.9));
+        mos.setPosition(x, y).setTexture(mosKey(f % 4 < 2 ? 'a' : 'b', 2, skinId)).setFlipX(dx < 0).setRotation(it.kind === 'skin' ? Math.sin(t * 1.8) * 0.12 : 0);
+        fx.step(t, x, y, true);
+        if (it.kind === 'skin' && t - lastFx > 2.2) { lastFx = t; fx.bite(x, y + 10); }
+        if (it.kind === 'crack' && t - lastFx > 2.6) { lastFx = t; fx.crack(cx, cy + 120); }
+      }
+      if (it.kind === 'crack') { // un dormeur stylisé
+        FP.ellipse(cx, cy + 128, 70, 18, 0x2a2140); FP.circle(cx - 44, cy + 112, 20, 0xf2c6a0); FP.rect(cx - 30, cy + 102, 92, 22, 0x6b7fd7);
+        const z = (t * 0.8) % 1; FP.rect(cx - 30 + z * 30, cy + 70 - z * 40, 8, 2, 0xffffff, 1 - z);
+      }
+      if (it.kind === 'chest') {
+        const ph = t % 4, open = ph < 2 ? 0 : ph < 2.4 ? (ph - 2) / 0.4 : ph < 3.4 ? 1 : 1 - (ph - 3.4) / 0.6;
+        drawChest(fxg, cx, cy + 40, 4.2, it.id, 'or', open, t);
+        if (ph > 2.3 && ph < 3.4) for (let k = 0; k < 8; k++) { const a = k * 0.785 + t, r = 60 + (ph - 2.3) * 90; FP.rect(cx + Math.cos(a) * r - 3, cy - 40 + Math.sin(a) * r * 0.6 - 3, 6, 6, 0xffd166, 1 - (ph - 2.3)); }
+      }
+      fx.draw(FP, pool, t); pool.end();
+    } });
+    this.detailStop = () => { ev.remove(); cel?.stop(); mk.destroy(); };
+    // Infos
+    const cat = ({ skin: 'Moustique', trail: 'Traînée', crack: 'Craquage', win: 'Victoire', chest: 'Coffre' } as const)[it.kind];
+    c.add(text(this, cx, 556, it.name, 32, T.white, { fontFamily: FONT }));
+    const chip = text(this, cx, 598, `${R.label.toUpperCase()}  ·  ${cat.toUpperCase()}`, 14, R.css, { fontFamily: NUM, backgroundColor: '#1d1838', padding: { x: 10, y: 5 } }); c.add(chip);
+    c.add(text(this, cx, 642, it.desc, 17, T.dim, { wordWrap: { width: 440 } }));
+    const why = !own && it.rarity !== 'pass' ? locked(it) : null, q = it.quest, by = 770;
+    if (eq) { c.add(text(this, cx, 704, 'Équipé', 16, T.green, { fontFamily: NUM })); c.add(button(this, cx, by, 'ÉQUIPÉ ✓', () => {}, { w: 320, h: 64, size: 22, fill: 0x2f8a4a, shadow: 0x1f5a32 })); }
+    else if (own) { c.add(text(this, cx, 704, 'Dans ta collection', 16, T.dim, { fontFamily: NUM })); c.add(button(this, cx, by, 'ÉQUIPER', () => { equip(it); sfx.play('power'); this.toast(it.name + ' équipé !'); this.render(); this.openDetail(it); }, { w: 320, h: 64, size: 24 })); }
+    else if (it.rarity === 'pass') { c.add(text(this, cx, 704, 'Récompense du Bzz Pass', 16, T.rose, { fontFamily: NUM })); c.add(button(this, cx, by, 'VOIR LE BZZ PASS', () => { this.closeDetail(); this.openPass(); }, { w: 320, h: 64, size: 21, fill: 0xff5d73, shadow: 0xa8304a })); }
+    else if (q) {
+      const cur = Math.min(q.cur(), q.max), k = cur / q.max;
+      c.add(text(this, cx, 700, `Défi : ${q.label}`, 16, '#9dffbf', { fontFamily: NUM }));
+      P.rrect(cx - 180, by - 14, 360, 28, 14, 0x1d1838); P.rrect(cx - 180, by - 14, Math.max(28, 360 * k), 28, 14, 0x7dffa8);
+      c.add(text(this, cx, by, `${bz(cur)} / ${bz(q.max)}`, 16, T.white, { fontFamily: NUM }));
     }
-    else if (it.rarity === 'pass') add(button(this, bx, dy, 'BZZ PASS', () => this.openPass(), { w: 130, h: 50, size: 17, fill: 0xff5d73, shadow: 0xa8304a }));
-    else add(button(this, bx, dy, bz(it.price), () => {
-      if (buy(it)) { sfx.play('coin'); this.toast(it.name + ' !'); this.render(); }
-      else { this.need = it.price; this.tab = 'gems'; this.render(); }
-    }, { w: 130, h: 50, size: 22, font: NUM, fill: 0x7dffa8, shadow: 0x3fae6a, icon: 'globule', iconScale: 0.8 }));
+    else if (why) {
+      c.add(text(this, cx, 704, `Il te faut ${NEED[it.rarity]} ★ de campagne (tu en as ${starsHave()})`, 15, T.rose, { fontFamily: NUM }));
+      c.add(button(this, cx, by, bz(it.price), () => {}, { w: 320, h: 64, size: 26, font: NUM, icon: 'lock', iconScale: 0.7, fill: 0x4a4570, shadow: 0x2a2648, color: '#8a84b0' }));
+    }
+    else {
+      const ok = save.gems >= it.price;
+      c.add(text(this, cx, 704, ok ? `Tu as ${bz(save.gems)} Bzz` : `Il te manque ${bz(it.price - save.gems)} Bzz`, 15, ok ? T.dim : T.rose, { fontFamily: NUM }));
+      c.add(button(this, cx, by, bz(it.price), () => {
+        if (buy(it)) { sfx.play('coin'); this.toast(it.name + ' !'); this.render(); this.openDetail(it); }
+        else { this.closeDetail(); this.need = it.price; this.tab = 'gems'; this.render(); }
+      }, { w: 320, h: 64, size: 28, font: NUM, fill: 0x7dffa8, shadow: 0x3fae6a, icon: 'globule', iconScale: 1 }));
+    }
+    c.add(text(this, cx, 830, 'Touche en dehors pour fermer', 13, '#6b6596'));
+    c.setScale(0.92).setAlpha(0); this.tweens.add({ targets: c, scale: 1, alpha: 1, duration: 180, ease: 'Back.out' });
+    // le zoom part du centre de l'écran
+    c.setPosition(W / 2 * 0.08, 480 * 0.08); this.tweens.add({ targets: c, x: 0, y: 0, duration: 180, ease: 'Back.out' });
   }
 
   /** Onglet OFFRES : 3 offres du jour + lot du week-end + accès au Bzz Pass. */
