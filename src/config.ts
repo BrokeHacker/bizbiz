@@ -4,6 +4,10 @@ export const H = 960;
 
 /** Taille d'un "pixel" du pixel art, en unités logiques. Tout est aligné sur cette grille. */
 export const PX = 3;
+/** Grille fine (rendu HD) : les formes procédurales (Painter) et les sprites « HD » se calent sur 1 unité. */
+export const FINE = 1;
+/** Épaisseur des contours sombres du style pixel art. */
+export const LINE = 2;
 
 export const FONT = '"Pixelify Sans", monospace';
 /** Police des chiffres/prix : Pixelify rend mal 2/5/8 et le €, on prend une police ronde très lisible. */

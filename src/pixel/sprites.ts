@@ -7,8 +7,9 @@ import { PX } from '../config';
  */
 export type Pal = Record<string, string>;
 
-const SPR: Record<string, { pal: Pal; rows: string[] }> = {};
-const def = (key: string, pal: Pal, rows: string[]) => { SPR[key] = { pal, rows }; };
+const SPR: Record<string, { pal: Pal; rows: string[]; k: number }> = {};
+/** k = finesse : k=2 → chaque caractère fait un demi-pixel du jeu (sprite « HD »). */
+const def = (key: string, pal: Pal, rows: string[], k = 1) => { SPR[key] = { pal, rows, k }; };
 
 /* ---------- Moustique (vue de dessus, tête à droite) ---------- */
 export const mosqBase: Pal = { w: '#e8f4ff', W: '#a9c8e8', b: '#4a3426', B: '#2e2018', h: '#3a2a20', E: '#c0102a', p: '#1b120d', l: '#241812' };
@@ -38,10 +39,81 @@ export const MOSQ_DOWN = [
   '...............',
   '...............',
 ];
+export const MOSQ_UP_HD = [
+  '.............................................',
+  '............................l................',
+  '...........................ll................',
+  '...WWWWWWW.................l.................',
+  '...WwwvvvwWWWW............l..................',
+  '...WwwwwwvvvwwWW.........ll..................',
+  '....WWvvwwwwvvwwWW.......l...................',
+  '......WwvvvwwwvvwwWW....l..........lllll.....',
+  '.......WWwwvvwwwvvvwWW..l.......lll..........',
+  '.........WWwwvvvwwwvvwW.l.....ll.....ll......',
+  '...........WWwwvvvwwwvvWW....l......ll.......',
+  '.............WWwwwvvwwwwvW..ll......l........',
+  '...............WWWWwvvsssss.l......ll........',
+  '....sBsssBsssBsss..WWSSSBBBs...eE.l..........',
+  '..ssbBbbbBbbbBbbbBs.sBBBBBBBs.hEEE...........',
+  'bbbbRRRRRRRRRRRRRRbBBBBBBBBBBhhhhh...........',
+  'bbbRRRRRRRRRRRRRRRRBBBBBBBBBBhhhhhppppppppppp',
+  'bbbbRRRRRRRRRRRRRRbBBBBBBBBBBhhhhh...........',
+  '..ssbBbbbBbbbBbbbBs.sBBBBBBBs.hEEE...........',
+  '....sBsssBsssBsss..WWSSSBBBs...eE.l..........',
+  '...............WWWWwvvsssss.l......ll........',
+  '.............WWwwwvvwwwwvW..ll......l........',
+  '...........WWwwvvvwwwvvWW....l......ll.......',
+  '.........WWwwvvvwwwvvwW.l.....ll.....ll......',
+  '.......WWwwvvwwwvvvwWW..l.......lll..........',
+  '......WwvvvwwwvvwwWW....l..........lllll.....',
+  '....WWvvwwwwvvwwWW.......l...................',
+  '...WwwwwwvvvwwWW.........ll..................',
+  '...WwwvvvwWWWW............l..................',
+  '...WWWWWWW.................l.................',
+  '...........................ll................',
+  '............................l................',
+  '.............................................',
+];
+export const MOSQ_DOWN_HD = [
+  '.............................................',
+  '............................l................',
+  '...........................ll................',
+  '...........................l.................',
+  '..........................l..................',
+  '......lll................ll..................',
+  '........lllll............l...................',
+  '.............ll.........l..........lllll.....',
+  '..............ll........l.......lll..........',
+  '................ll......l.....ll.....ll......',
+  '...WWWWWWWWWWWWWWWW.....l....l......ll.......',
+  '..WwwwvvvvvvvvvvvvvWWWW.l...ll......l........',
+  '..Wwwwwwwwwwwwwwwwwwwvsssss.l......ll........',
+  '...WsBsssBsssBsssvwwwSSSBBBs...eE.l..........',
+  '..ssbBbbbBbbbBbbbBsvsBBBBBBBs.hEEE...........',
+  'bbbbRRRRRRRRRRRRRRbBBBBBBBBBBhhhhh...........',
+  'bbbRRRRRRRRRRRRRRRRBBBBBBBBBBhhhhhppppppppppp',
+  'bbbbRRRRRRRRRRRRRRbBBBBBBBBBBhhhhh...........',
+  '..ssbBbbbBbbbBbbbBsvsBBBBBBBs.hEEE...........',
+  '...WsBsssBsssBsssvwwwSSSBBBs...eE.l..........',
+  '..Wwwwwwwwwwwwwwwwwwwvsssss.l......ll........',
+  '..WwwwvvvvvvvvvvvvvWWWW.l...ll......l........',
+  '...WWWWWWWWWWWWWWWW.....l....l......ll.......',
+  '................ll......l.....ll.....ll......',
+  '..............ll........l.......lll..........',
+  '.............ll.........l..........lllll.....',
+  '........lllll............l...................',
+  '......lll................ll..................',
+  '..........................l..................',
+  '...........................l.................',
+  '...........................ll................',
+  '............................l................',
+  '.............................................',
+];
+const mosqHD: Pal = { v: '#c9def2', s: '#6a4c38', S: '#8a6a50', e: '#ffffff' };
 export const BLOOD = ['#4a3426', '#7a1a20', '#d0142f'];
 BLOOD.forEach((r, i) => {
-  def(`mosq_a${i}`, { ...mosqBase, R: r }, MOSQ_UP);
-  def(`mosq_b${i}`, { ...mosqBase, R: r }, MOSQ_DOWN);
+  def(`mosq_a${i}`, { ...mosqBase, ...mosqHD, R: r }, MOSQ_UP_HD, 3);
+  def(`mosq_b${i}`, { ...mosqBase, ...mosqHD, R: r }, MOSQ_DOWN_HD, 3);
 });
 def('splat', { r: '#c0102a', d: '#5a0d16', k: '#2e2018' }, [
   '..r....r.',
@@ -587,7 +659,7 @@ def('hero_b', HERO_PAL, [
 ]);
 
 export function makeTextures(scene: Phaser.Scene) {
-  for (const [key, { pal, rows }] of Object.entries(SPR)) {
+  for (const [key, { pal, rows, k }] of Object.entries(SPR)) {
     if (scene.textures.exists(key)) continue;
     const w = Math.max(...rows.map(r => r.length)), h = rows.length;
     const tex = scene.textures.createCanvas(key, w * PX, h * PX)!;
@@ -599,7 +671,15 @@ export function makeTextures(scene: Phaser.Scene) {
       }
     });
     tex.refresh();
+    if (k > 1) shrinkFrame(tex, k);
   }
+}
+
+/** Affiche la texture k× plus petite sans perdre ses texels (pixels plus fins). */
+export function shrinkFrame(tex: Phaser.Textures.CanvasTexture, k: number) {
+  const f = tex.get();
+  f.setSize(tex.width / k, tex.height / k);
+  f.u0 = 0; f.v0 = 0; f.u1 = 1; f.v1 = 1;
 }
 
 export const ITEM_KEYS = ['slipper', 'phone', 'sock', 'pad', 'boot', 'can', 'book', 'teddy', 'pillow', 'spray'];

@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
-import { PX } from '../config';
+import { FINE as PX, LINE } from '../config';
 import { segDist } from '../util';
 
 /**
- * Dessin "pixel art" procédural : toutes les formes sont rasterisées sur une grille de PX unités.
+ * Dessin "pixel art" procédural : toutes les formes sont rasterisées sur une grille fine (FINE unité).
  * On teste le centre de chaque cellule et on fusionne les cellules voisines d'une ligne en un seul rectangle.
  */
 export class Painter {
@@ -58,7 +58,7 @@ export class Painter {
 
   /** Rectangle arrondi avec contour sombre d'un pixel (style pixel art). */
   box(x: number, y: number, w: number, h: number, r: number, fill: number, outline = 0x1a1530, a = 1) {
-    this.rrect(x - PX, y - PX, w + PX * 2, h + PX * 2, r + PX, outline, a);
+    this.rrect(x - LINE, y - LINE, w + LINE * 2, h + LINE * 2, r + LINE, outline, a);
     this.rrect(x, y, w, h, r, fill, a);
   }
 
