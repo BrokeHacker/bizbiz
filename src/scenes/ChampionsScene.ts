@@ -27,7 +27,7 @@ const RP: Record<Rarity, Pal> = {
 };
 
 /** Petite icône dessinée pour chaque compétence (pas d'émoji). */
-function statIcon(g: Phaser.GameObjects.Graphics, s: StatId, x: number, y: number, c: number) {
+export function statIcon(g: Phaser.GameObjects.Graphics, s: StatId, x: number, y: number, c: number) {
   g.fillStyle(OUT).fillCircle(x, y, 12).fillStyle(Phaser.Display.Color.IntegerToColor(c).darken(30).color).fillCircle(x, y + 1, 10).fillStyle(c).fillCircle(x, y - 0.5, 9.5);
   g.fillStyle(0xffffff);
   if (s === 'spd') { for (const dx of [-4, 2]) g.fillTriangle(x + dx - 2, y - 5, x + dx + 4, y, x + dx - 2, y + 5); }
