@@ -200,6 +200,15 @@ export class EndScene extends Phaser.Scene {
    * la lumière fuit) ; il explose (flash, onde, rayons, gerbe d'étoiles et de pièces) ; le butin jaillit
    * du coffre vers sa ligne, les Bzz défilent. Tout est plus long et plus fort quand le coffre est rare.
    */
+  /** Goutte de Bzzlood (pixel) : rond + pointe. */
+  drop(x: number, y: number, r: number) {
+    const g = this.add.graphics({ x, y });
+    g.fillStyle(0x7a0f1e, 1).fillCircle(0, 1, r + 1.5).fillTriangle(-r - 1, 0, r + 1, 0, 0, -r * 2.1 - 1.5);
+    g.fillStyle(0xe8283c, 1).fillCircle(0, 1, r).fillTriangle(-r, 0, r, 0, 0, -r * 2.1);
+    g.fillStyle(0xff9aa5, 1).fillCircle(-r * 0.35, -r * 0.1, r * 0.28);
+    return g;
+  }
+
   private reveal(tier: Tier, loot: Loot[]) {
     const v = view(this), c = this.add.container(0, 0).setDepth(40);
     const info = TIERS_INFO[tier], rank = TIER_ORDER.indexOf(tier), col = info.glow;
@@ -334,13 +343,13 @@ export class EndScene extends Phaser.Scene {
       else if (l.k === 'boost') ic.add(this.add.image(0, 0, 'b_' + l.id).setScale(0.6 * k));
       else if (l.k === 'life') ic.add(this.add.image(0, 0, 'heart').setScale(0.9 * k));
       else if (l.k === 'xp') ic.add([this.add.graphics().fillStyle(0xff5d73, 1).fillRoundedRect(-20 * k, -14 * k, 40 * k, 28 * k, 8 * k), text(this, 0, 0, 'XP', 15 * k, '#1a1530', { stroke: undefined, strokeThickness: 0 })]);
-      else if (l.k === 'frags') ic.add([this.add.image(0, 0, mosKey('a', 2, l.id)).setScale(0.9 * k), text(this, 16 * k, 12 * k, 'ADN', 10 * k, '#e9d5ff')]);
+      else if (l.k === 'frags') ic.add([this.add.image(0, 0, mosKey('a', 2, l.id)).setScale(0.9 * k), this.drop(15 * k, 11 * k, 7 * k)]);
       else for (const o of preview(this, l.item, 0, 0, 0.45 * k)) ic.add(o);
       return ic;
     };
-    const KIND = (l: Loot) => l.k === 'gems' ? 'Bzz' : l.k === 'boost' ? lootLabel(l).replace(/^\+\d+ /, '') : l.k === 'life' ? 'Vie' : l.k === 'xp' ? 'Bzz Pass' : l.k === 'frags' ? `ADN · ${champName(l.id)}` : 'NOUVEAU COSMÉTIQUE !';
+    const KIND = (l: Loot) => l.k === 'gems' ? 'Bzz' : l.k === 'boost' ? lootLabel(l).replace(/^\+\d+ /, '') : l.k === 'life' ? 'Vie' : l.k === 'xp' ? 'Bzz Pass' : l.k === 'frags' ? `Bzzlood · ${champName(l.id)}` : 'NOUVEAU COSMÉTIQUE !';
     const LCOL = (l: Loot) => l.k === 'item' ? '#9dffbf' : l.k === 'gems' ? T.gold : l.k === 'frags' ? '#d6c8ff' : l.k === 'xp' ? '#ff8a9a' : T.white;
-    const short = (l: Loot) => l.k === 'gems' ? bz(l.n) : l.k === 'item' ? l.item.name : l.k === 'frags' ? `+${l.n} ADN` : l.k === 'xp' ? `+${l.n} XP` : l.k === 'life' ? `+${l.n} vie` : `+${l.n}`;
+    const short = (l: Loot) => l.k === 'gems' ? bz(l.n) : l.k === 'item' ? l.item.name : l.k === 'frags' ? `+${l.n} Bzzlood` : l.k === 'xp' ? `+${l.n} XP` : l.k === 'life' ? `+${l.n} vie` : `+${l.n}`;
     const tray: Phaser.GameObjects.Container[] = [], MY = v.y0 + v.VH * 0.4;
     const layoutTray = (y: number, sc: number, dur = 300) => {
       const gap = 130 * sc; tray.forEach((t, i) => this.tweens.add({ targets: t, x: CX + (i - (tray.length - 1) / 2) * gap, y, scale: sc, duration: dur, ease: 'Back.out' }));

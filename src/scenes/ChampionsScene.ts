@@ -106,12 +106,12 @@ export class ChampionsScene extends Phaser.Scene {
       if (nc && have) text(this, x + w - 18, yy, `+${nxt - cur}`, 13, T.green).setOrigin(1, 0.5);
     });
 
-    // Fragments d'ADN
+    // Bzzlood (fragments propres au champion)
     const fy = sy + 108;
     if (have && nc) {
-      text(this, x + 20, fy, 'ADN', 15, '#d6c8ff').setOrigin(0, 0.5);
-      bar(g, x + 70, fy - 8, w - 90, 16, frags(id) / nc.frags, 0xb39ddb, 0x2a2244);
-      text(this, x + 70 + (w - 90) / 2, fy, `${frags(id)} / ${nc.frags}`, 13, '#ffffff');
+      text(this, x + 20, fy, 'Bzzlood', 15, '#ff7a8a').setOrigin(0, 0.5);
+      bar(g, x + 100, fy - 8, w - 120, 16, frags(id) / nc.frags, 0xe8283c, 0x2a2244);
+      text(this, x + 100 + (w - 120) / 2, fy, `${frags(id)} / ${nc.frags}`, 13, '#ffffff');
     } else if (have) text(this, cx, fy, 'Niveau maximum atteint !', 16, T.gold);
 
     // Actions
@@ -131,7 +131,7 @@ export class ChampionsScene extends Phaser.Scene {
         if (upgrade(id)) { sfx.play('fanfare'); this.cameras.main.flash(250, 180, 150, 255); this.time.delayedCall(260, () => this.scene.restart({ id })); }
       }, { w: w - 40, h: 54, size: 20, icon: 'globule', ...(ok ? { fill: 0x7dffa8, shadow: 0x3fa866 } : SECONDARY) });
       if (ok) this.tweens.add({ targets: b, scale: 1.04, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-      if (why) text(this, cx, by - 104, why === 'frags' ? `Il manque ${nc.frags - frags(id)} ADN · coffres, Bzz Pass, boutique` : `Il manque ${bz(nc.bzz - save.gems)} Bzz`, 12, T.rose);
+      if (why) text(this, cx, by - 104, why === 'frags' ? `Il manque ${nc.frags - frags(id)} Bzzlood · coffres, Bzz Pass, boutique` : `Il manque ${bz(nc.bzz - save.gems)} Bzz`, 12, T.rose);
     }
     const eq = id === equipped('skin');
     if (eq) text(this, cx, by, '✓ ÉQUIPÉ', 18, T.green);

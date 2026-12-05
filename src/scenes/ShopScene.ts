@@ -148,7 +148,7 @@ export class ShopScene extends Phaser.Scene {
         this.tweens.add({ targets: cr, y: y + 92, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
         add(text(this, mx(cw / 2), y + 32, 'BZZ PASS', 22, T.gold));
         add(text(this, mx(cw / 2), y + 180, SEASON.name.replace('Saison 1 · ', 'Saison '), 14, T.white));
-        add(text(this, mx(cw / 2), y + 204, '30 récompenses\nskins, ADN, Bzz', 13, T.dim));
+        add(text(this, mx(cw / 2), y + 204, '30 récompenses\nskins, Bzzlood, Bzz', 13, T.dim));
         add(button(this, mx(cw / 2), y + ch - 40, SEASON.price, () => this.openPass(), { w: cw - 28, h: 50, size: 22, fill: 0xffd166, shadow: 0xb08a2a, font: NUM }));
         x += cw + gap;
       }
@@ -203,7 +203,7 @@ export class ShopScene extends Phaser.Scene {
   private renderChamps(add: <O extends Phaser.GameObjects.GameObject>(o: O) => O) {
     const A = this.A, offers = fragOffers(), oddsW = Math.min(330, A.w * 0.34), gap = 14;
     const ow = A.w - oddsW - gap, n = Math.max(1, offers.length), cw = (ow - gap * (n - 1)) / n, ch = A.h - 34;
-    const left = () => { const ms = msToMidnight(); return `ADN du jour · nouvelles offres dans ${Math.floor(ms / 3600000)} h ${String(Math.floor(ms / 60000) % 60).padStart(2, '0')}`; };
+    const left = () => { const ms = msToMidnight(); return `Bzzlood du jour · nouvelles offres dans ${Math.floor(ms / 3600000)} h ${String(Math.floor(ms / 60000) % 60).padStart(2, '0')}`; };
     add(text(this, A.x + ow / 2, A.y + 6, left(), 14, T.dim, { fontFamily: NUM }));
     if (!offers.length) add(text(this, A.x + ow / 2, A.y + A.h / 2, 'Débloque un champion pour recevoir des offres', 16, T.dim));
     offers.forEach((o, i) => {
@@ -215,12 +215,12 @@ export class ShopScene extends Phaser.Scene {
       const im = add(this.add.image(cx, y + 104, mosKey('a', 2, o.id)).setScale(2)); liveAntennae(this, im);
       this.tweens.add({ targets: im, y: y + 96, duration: 900 + i * 120, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
       add(text(this, cx, y + 186, champName(o.id), 17, T.white, { wordWrap: { width: cw - 16 } }));
-      add(text(this, cx, y + 216, `+${o.n} ADN`, 26, '#d6c8ff', { fontFamily: NUM }));
+      add(text(this, cx, y + 216, `+${o.n} Bzzlood`, 26, '#ff7a8a', { fontFamily: NUM }));
       const nc = nextCost(o.id);
-      add(text(this, cx, y + 244, nc ? `Niv. ${level(o.id)} · ${frags(o.id)} / ${nc.frags} ADN` : 'Niveau max', 12, T.dim));
+      add(text(this, cx, y + 244, nc ? `Niv. ${level(o.id)} · ${frags(o.id)} / ${nc.frags} Bzzlood` : 'Niveau max', 12, T.dim));
       if (done) add(text(this, cx, y + ch - 40, 'ACHETÉ', 18, T.green, { fontFamily: NUM }));
       else add(button(this, cx, y + ch - 40, bz(o.price), () => {
-        if (buyFragOffer(o)) { sfx.play('coin'); this.toast(`+${o.n} ADN ${champName(o.id)}`); this.render(); }
+        if (buyFragOffer(o)) { sfx.play('coin'); this.toast(`+${o.n} Bzzlood ${champName(o.id)}`); this.render(); }
         else { this.need = o.price; this.tab = 'gems'; this.render(); }
       }, { w: cw - 24, h: 50, size: 21, font: NUM, fill: 0x7dffa8, shadow: 0x3fae6a, icon: 'globule', iconScale: 0.8 }));
     });
@@ -236,7 +236,7 @@ export class ShopScene extends Phaser.Scene {
     });
     const ty = oy + 84 + 4 * 50 + 4;
     P.rect(ox + 16, ty - 14, oddsW - 32, 2, C.border);
-    add(text(this, ox + 16, ty, 'ADN par coffre : bois 3–6 · argent 10–18\nmagique 25–40 ×2 · or 60–100 ×3\nNouveau champion : 5 % argent, 25 % magique,\n60 % or (jamais en bois)', 11, T.dim, { align: 'left', lineSpacing: 3 }).setOrigin(0, 0));
+    add(text(this, ox + 16, ty, 'Bzzlood par coffre : bois 3–6 · argent 10–18\nmagique 25–40 ×2 · or 60–100 ×3\nNouveau champion : 5 % argent, 25 % magique,\n60 % or (jamais en bois)', 11, T.dim, { align: 'left', lineSpacing: 3 }).setOrigin(0, 0));
   }
 
   /** Onglet STYLE : catégories à gauche, grille de cartes, détail de l'objet choisi. */

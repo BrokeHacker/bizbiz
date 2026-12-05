@@ -84,4 +84,4 @@ export function applyLoot(levelId: string, loot: Loot[]) {
   return passTier() > before;
 }
 
-export const lootLabel = (l: Loot) => l.k === 'gems' ? `+${bz(l.n)} Bzz` : l.k === 'boost' ? `+${l.n} ${BOOSTERS.find(b => b.id === l.id)!.name}` : l.k === 'xp' ? `+${l.n} XP Pass` : l.k === 'life' ? `+${l.n} vie (cœur)` : l.k === 'frags' ? `+${l.n} ADN ${champName(l.id)}` : l.item.name;
+export const lootLabel = (l: Loot) => l.k === 'gems' ? `+${bz(l.n)} Bzz` : l.k === 'boost' ? `+${l.n} ${BOOSTERS.find(b => b.id === l.id)!.name}` : l.k === 'xp' ? `+${l.n} XP Pass` : l.k === 'life' ? `+${l.n} vie (cœur)` : l.k === 'frags' ? `+${l.n} Bzzlood ${champName(l.id)}` : l.item.name;

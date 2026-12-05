@@ -133,7 +133,7 @@ export class MenuScene extends Phaser.Scene {
     };
     const shop = tile(this, L, ty(0), lw, th, C.border, C.panel, () => openShop(this, 'gems'));
     shop.add(this.add.image(38, mid, 'globule').setScale(1.6));
-    lines(shop, 'Boutique', T.white, 'Bzz, ADN, offres', T.dim);
+    lines(shop, 'Boutique', T.white, 'Bzz, Bzzlood, offres', T.dim);
 
     const nUp = ownedChamps().filter(id => !canUpgrade(id)).length;
     const champ = tile(this, L, ty(1), lw, th, nUp ? C.gold : C.border, nUp ? 0x2a2244 : C.panel, () => this.scene.start('Champions'));

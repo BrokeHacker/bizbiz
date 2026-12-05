@@ -206,7 +206,7 @@ function gain(p: ReturnType<typeof passState>, before: number, xp: number) {
   p.xp += xp; persist();
   return { xp, up: passTier() > before };
 }
-export const rewardLabel = (r: Reward) => 'gems' in r ? `${bz(r.gems)} Bzz` : 'boost' in r ? `${r.n}×` : 'frags' in r ? `${r.frags} ADN` : item(r.item, r.kind).name;
+export const rewardLabel = (r: Reward) => 'gems' in r ? `${bz(r.gems)} Bzz` : 'boost' in r ? `${r.n}×` : 'frags' in r ? `${r.frags} Bzzlood` : item(r.item, r.kind).name;
 export function claimable(i: number, prem: boolean) {
   const p = passState(), r = TIERS[i][prem ? 1 : 0];
   return !!r && i < passTier() && (!prem || p.premium) && !p.got[`${i}${prem ? 'p' : 'f'}`];
