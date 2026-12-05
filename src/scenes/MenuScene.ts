@@ -171,7 +171,9 @@ export class MenuScene extends Phaser.Scene {
     shop.add(this.add.image(sw / 2, 40, 'globule').setScale(1.4));
     shop.add(text(this, sw / 2, 78, 'Boutique', 18, T.white));
     const style = this.tile(215, sy, sw, sh, C.border, C.panel, () => openShop(this, 'style'));
-    style.add(this.add.image(sw / 2, 40, mosKey('a', 2)).setScale(1.7));
+    // Moustique équipé, en petit (même taille que les autres icônes), qui bat des ailes.
+    const sm = this.add.image(sw / 2 - 4, 36, mosKey('a', 2)).setScale(1.35); style.add(sm);
+    let sf = 0; this.time.addEvent({ delay: 90, loop: true, callback: () => { sf++; sm.setTexture(mosKey(sf % 2 ? 'b' : 'a', 2)); } });
     style.add(text(this, sw / 2, 78, 'Style', 18, T.white));
     const ready = wheelReady();
     const wheel = this.tile(400, sy, sw, sh, ready ? C.gold : C.border, C.panel, () => { this.scene.launch('Wheel', { from: 'Menu' }); this.scene.pause(); });
