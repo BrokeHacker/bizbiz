@@ -118,10 +118,11 @@ export class ShopScene extends Phaser.Scene {
       for (const pk of PACKS) {
         if (pk.once && save.bought[pk.id]) continue;
         const big = pk.id === 'starter', h = big ? 108 : 64, cy = top + h / 2, y = big ? top + 34 : cy;
-        const p = row(cy, h); if (big || pk.items) p.rrect(64, cy - h / 2, 8, h, 4, C.gold);
+        const p = row(cy, h);
+        if (pk.tag) { p.rrect(62, cy - h / 2 - 2, W - 124, h + 4, 13, C.gold); p.rrect(65, cy - h / 2 + 1, W - 130, h - 2, 11, C.panel2); }
         add(this.add.image(104, y, 'globule').setScale(pk.gems >= 1000 ? 1.8 : pk.gems >= 300 ? 1.6 : pk.gems >= 140 ? 1.5 : pk.gems >= 60 ? 1.3 : 1.15));
-        add(text(this, 132, y - 12, `${pk.gems} Bzz`, 24, T.gold, { fontFamily: NUM }).setOrigin(0, 0.5));
-        const extra = pk.once ? pk.name : [pk.bonus ? `+${pk.bonus} offerts` : pk.name, pk.items ? `+${Object.values(pk.items)[0]} de chaque bonus`.replace(' bonus', pk.bonus! >= 400 ? '' : ' bonus') : ''].filter(Boolean).join(' · ');
+        add(text(this, 132, y - 12, `${pk.gems} Bzz`, 24, pk.tag ? T.gold : T.white, { fontFamily: NUM }).setOrigin(0, 0.5));
+        const extra = pk.once ? `${pk.name} · une seule fois` : [pk.bonus ? `+${pk.bonus} offerts` : pk.name, pk.items ? `+${Object.values(pk.items)[0]} de chaque bonus`.replace(' bonus', pk.bonus! >= 400 ? '' : ' bonus') : ''].filter(Boolean).join(' · ');
         add(text(this, 132, y + 14, extra, 15, pk.bonus ? T.green : T.dim, { ...(pk.bonus ? { fontFamily: NUM } : {}), wordWrap: { width: 240 }, align: 'left' }).setOrigin(0, 0.5));
         if (pk.tag) add(text(this, W - 72, top - 10, pk.tag, 13, '#1a1530', { fontFamily: NUM, backgroundColor: '#ffd166', padding: { x: 6, y: 2 }, stroke: undefined, strokeThickness: 0, fontStyle: 'normal' }).setOrigin(1, 0.5));
         if (big) { const ids = Object.keys(pk.items!) as BId[]; ids.forEach((id, i) => add(this.add.image(146 + i * 38, top + 84, 'b_' + id).setScale(0.62))); add(text(this, 146 + ids.length * 38 - 8, top + 84, '×2', 18, T.white, { fontFamily: NUM }).setOrigin(0, 0.5)); }
