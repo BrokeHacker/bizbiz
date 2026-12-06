@@ -9,8 +9,8 @@ import type { MapDef, DoorDef } from '../data/levels';
  */
 export const GAP = 40;
 /** Le moustique vole sous le mur du fond (comme dans un niveau classique). */
-export const TOP = 98;
-export const PAD = 8;
+export const TOP = 140;
+export const PAD = 22;
 
 export interface Rect { x0: number; y0: number; x1: number; y1: number }
 export interface DoorGeo {
@@ -89,7 +89,12 @@ export class Plan {
 
   /** Ramène un point dans une pièce (porte refermée sur le moustique). */
   snap(x: number, y: number, room: number) {
-    const r = this.air[Math.max(0, room)];
-    return { x: Math.min(r.x1, Math.max(r.x0, x)), y: Math.min(r.y1, Math.max(r.y0, y)) };
+    // Le point libre le plus proche, dans n'importe quelle pièce (la porte qui se referme ne téléporte plus au loin).
+    let best = { x, y, d: Infinity };
+    this.air.forEach((r, i) => {
+      const px = Math.min(r.x1, Math.max(r.x0, x)), py = Math.min(r.y1, Math.max(r.y0, y)), d = Math.hypot(px - x, py - y) + (i === room ? 0 : 6);
+      if (d < best.d) best = { x: px, y: py, d };
+    });
+    return { x: best.x, y: best.y };
   }
 }

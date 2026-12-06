@@ -26,7 +26,8 @@ import { SettingsScene } from './scenes/SettingsScene';
 import { ProfileScene } from './scenes/ProfileScene';
 import { OnlineScene } from './scenes/OnlineScene';
 import { initAccount } from './net/account';
-import './data/campaign';
+import { CAMPAIGN } from './data/campaign';
+import { LEVELS } from './data/levels';
 import { ChaptersScene, MapScene } from './scenes/MapScene';
 
 class BootScene extends Phaser.Scene {
@@ -59,7 +60,7 @@ async function start() {
   lockOrientation('landscape');
   setBase(game, true);
   forceLandscape(game);
-  (window as any).__game = game; (window as any).__save = save; (window as any).__item = item; // pratique pour déboguer depuis la console
+  (window as any).__game = game; (window as any).__save = save; (window as any).__item = item; (window as any).__camp = CAMPAIGN; (window as any).__lv = LEVELS; // pratique pour déboguer depuis la console
 }
 
 start();

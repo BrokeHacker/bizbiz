@@ -2,6 +2,8 @@ import { power, type Power } from '../champions';
 import { equipped } from '../cosmetics';
 import { PERKS, perkOf, mkPerk, type PerkState } from '../powers';
 import { W, H } from '../config';
+const TOPY = 140; // le moustique ne vole pas dans le mur du fond (il s'arrête à la plinthe)
+const MARG = 20; // marge entre le centre du moustique et les murs/
 import { Plan, type Rect } from './rooms';
 import { THROW, THROW_SHOUT, VOICE_AIM, VOICE_AIM_OBJ, VOICE_THROW, LINES, type Level, type PersonDef, type GuardDef } from '../data/levels';
 import { rand, clamp, dist, pick, segDist, angDiff } from '../util';
@@ -240,7 +242,7 @@ export class World {
   /* ---------- Entrées ---------- */
   /** Zone où le moustique peut voler (la zone visible, qui dépasse la zone de jeu sur grand écran). */
   bounds = { x0: 0, y0: 0, x1: W, y1: H };
-  setTarget(x: number, y: number) { const b = this.bounds; this.m.tx = clamp(x, b.x0 + 12, b.x1 - 12); this.m.ty = clamp(y, b.y0 + 100, b.y1 - 12); }
+  setTarget(x: number, y: number) { const b = this.bounds; this.m.tx = clamp(x, b.x0 + 12, b.x1 - 12); this.m.ty = clamp(y, Math.max(b.y0 + 100, TOPY), b.y1 - 12); }
 
   /* ---------- Plusieurs moustiques (en ligne) ---------- */
   /** Rend le moustique i « courant » (toutes les règles s'appliquent à this.m). */
@@ -363,6 +365,13 @@ export class World {
   }
   /** Déplace le moustique en glissant le long des murs. */
   moveMos(nx: number, ny: number) {
+    const m = this.m, pl = this.plan;
+    // Pas de téléportation à travers un mur fin (gros dt, élan d'une rafale ou d'un dash) : on avance par petits pas.
+    const dx = nx - m.x, dy = ny - m.y, n = Math.min(40, Math.ceil(Math.hypot(dx, dy) / 8));
+    if (n > 1) { const x0 = m.x, y0 = m.y; for (let i = 1; i <= n; i++) this.moveMos1(x0 + dx * i / n, y0 + dy * i / n); return; }
+    this.moveMos1(nx, ny);
+  }
+  private moveMos1(nx: number, ny: number) {
     const m = this.m, pl = this.plan;
     if (!pl) { m.x = nx; m.y = ny; return; }
     const o = this.doorOpen;
@@ -707,12 +716,12 @@ export class World {
     if (this.brawl && m.dead > 0 && !this.puppet) { m.respawn -= dt; if (m.respawn <= 0) { this.spawnAt(m.spawn); return; } }
     if (m.stun > 0 && m.dead <= 0) {
       m.stun -= dt; m.vx *= Math.pow(0.02, dt); m.vy *= Math.pow(0.02, dt); m.ang += dt * 14;
-      this.moveMos(clamp(m.x + m.vx * dt, this.bounds.x0 + 8, this.bounds.x1 - 8), clamp(m.y + m.vy * dt, this.bounds.y0 + 98, this.bounds.y1 - 8));
+      this.moveMos(clamp(m.x + m.vx * dt, this.bounds.x0 + MARG, this.bounds.x1 - MARG), clamp(m.y + m.vy * dt, Math.max(this.bounds.y0 + 98, TOPY), Math.min(this.bounds.y1, this.plan ? 1e9 : H) - MARG));
       m.tx = m.x; m.ty = m.y; return;
     }
     if (m.dash > 0 && m.dead <= 0 && !m.bite) {
       m.dash -= dt;
-      this.moveMos(clamp(m.x + m.vx * dt, this.bounds.x0 + 8, this.bounds.x1 - 8), clamp(m.y + m.vy * dt, this.bounds.y0 + 98, this.bounds.y1 - 8));
+      this.moveMos(clamp(m.x + m.vx * dt, this.bounds.x0 + MARG, this.bounds.x1 - MARG), clamp(m.y + m.vy * dt, Math.max(this.bounds.y0 + 98, TOPY), Math.min(this.bounds.y1, this.plan ? 1e9 : H) - MARG));
       if (m.dash <= 0) { m.vx *= 0.3; m.vy *= 0.3; }
       return;
     }
@@ -724,7 +733,7 @@ export class World {
     }
     if (m.blow > 0) {
       m.blow -= dt; m.vx *= Math.pow(0.05, dt); m.vy *= Math.pow(0.05, dt);
-      this.moveMos(clamp(m.x + m.vx * dt, this.bounds.x0 + 8, this.bounds.x1 - 8), clamp(m.y + m.vy * dt, this.bounds.y0 + 98, this.bounds.y1 - 8));
+      this.moveMos(clamp(m.x + m.vx * dt, this.bounds.x0 + MARG, this.bounds.x1 - MARG), clamp(m.y + m.vy * dt, Math.max(this.bounds.y0 + 98, TOPY), Math.min(this.bounds.y1, this.plan ? 1e9 : H) - MARG));
       m.ang += dt * 25; return;
     }
     const spd = this.boost.speed * this.pow.speed, J = m === this.m ? this.joy : null;
@@ -750,7 +759,7 @@ export class World {
       const wt = this.t * 7; m.vx += Math.sin(wt * 1.3) * 380 * wob * dt; m.vy += Math.cos(wt * 1.7) * 380 * wob * dt;
     }
     const sp = Math.hypot(m.vx, m.vy); if (sp > MAX) { m.vx *= MAX / sp; m.vy *= MAX / sp; }
-    this.moveMos(clamp(m.x + m.vx * dt, this.bounds.x0 + 8, this.bounds.x1 - 8), clamp(m.y + m.vy * dt, this.bounds.y0 + 98, this.bounds.y1 - 8));
+    this.moveMos(clamp(m.x + m.vx * dt, this.bounds.x0 + MARG, this.bounds.x1 - MARG), clamp(m.y + m.vy * dt, Math.max(this.bounds.y0 + 98, TOPY), Math.min(this.bounds.y1, this.plan ? 1e9 : H) - MARG));
     // Ninja : immobile assez longtemps → disparaît ; bouger le révèle.
     if (pk?.id === 'ninja') {
       if (im < (J ? 0.15 : 0.3)) { pk.still += dt; if (!pk.hid && pk.still >= PERKS.ninja.val[pk.tier]) { pk.hid = true; this.onSfx('vanish'); this.burst(m.x, m.y, 12, [0x2a2240, 0x6b5a9a, 0xb69cff], [30, 110], 0.6, [4, 7]); } }
