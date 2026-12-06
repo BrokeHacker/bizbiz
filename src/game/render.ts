@@ -863,9 +863,7 @@ export class Renderer {
       else if (b.mode === 'roi') this.pointAt(KING.x, KING.y, 0xffd166, 'LIT DU ROI');
       return;
     }
-    const c = w.chest; if (!c || c.open > 0) return;
-    if (c.win <= 0) return;
-    this.pointAt(c.x, c.y, 0xffd166, '');
+    // Pas de flèche vers le coffre : ses étoiles suffisent.
   }
   private pointAt(x: number, y: number, col: number, label: string) {
     const w = this.w, c = { x, y };
