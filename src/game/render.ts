@@ -823,10 +823,37 @@ export class Renderer {
       G.ring(x, y, 62, 5, 0x1a1530, 0.6); G.ring(x, y, 62, 5, f > 0.34 ? gl : 0xff5d73, 1, 0, -Math.PI / 2, Math.PI * 2 * f);
       return;
     }
-    // Chaînes en croix + cadenas
-    G.line(x - 34, y - 18, x + 34, y + 22, 5, 0x5a5466, 0.95); G.line(x + 34, y - 18, x - 34, y + 22, 5, 0x5a5466, 0.95);
-    G.line(x - 34, y - 18, x + 34, y + 22, 2, 0xa9a3b8, 0.9); G.line(x + 34, y - 18, x - 34, y + 22, 2, 0xa9a3b8, 0.9);
-    G.rect(x - 11, y - 2, 22, 18, 0x1a1530); G.rect(x - 9, y, 18, 14, 0xffcc33); G.ring(x, y - 3, 7, 3, 0x1a1530); G.rect(x - 1, y + 4, 2, 6, 0x1a1530);
+    // Chaîne horizontale qui ceinture le coffre + cadenas détaillé (maillons, anse, corps doré, trou de serrure, rivets, éclat)
+    const X = Math.round(x / 2) * 2, Y = Math.round(y / 2) * 2, R = (dx: number, dy: number, w: number, h: number, c: number, a = 1) => G.rect(X + dx, Y + dy, w, h, c, a);
+    const INK = 0x1a1530, ST = 0x8f8aa3, HI = 0xe4e0f2, DK = 0x5a5466;
+    const linkH = (cx: number, cy: number) => {      // maillon de face (ovale, trou au centre)
+      R(cx - 6, cy - 4, 12, 10, INK); R(cx - 8, cy - 2, 16, 6, INK);
+      R(cx - 6, cy - 2, 12, 6, ST); R(cx - 6, cy - 2, 12, 2, HI); R(cx - 6, cy + 2, 12, 2, DK);
+      R(cx - 4, cy, 8, 2, INK);
+    };
+    const linkV = (cx: number, cy: number) => {      // maillon vu par la tranche
+      R(cx - 4, cy - 4, 8, 10, INK); R(cx - 2, cy - 2, 4, 6, ST); R(cx - 2, cy - 2, 2, 6, HI); R(cx, cy - 2, 2, 6, DK);
+    };
+    for (const sd of [-1, 1]) {
+      R(sd * 40 - 4, -8, 8, 16, INK); R(sd * 40 - 2, -6, 4, 12, DK); R(sd * 40 - 2, -6, 2, 12, ST);   // platine rivetée sur le flanc
+      R(sd * 40 - 2, -4, 2, 2, HI); R(sd * 40 - 2, 2, 2, 2, HI);
+      linkV(sd * 31, -1); linkH(sd * 22, 0); linkV(sd * 13, 1);
+    }
+    // ombre portée du cadenas sur le coffre
+    R(-12, 24, 24, 4, 0x000000, 0.3);
+    // anse (U en acier) : contour d'encre puis acier, reflet à gauche
+    R(-8, -14, 16, 6, INK); R(-8, -14, 6, 18, INK); R(2, -14, 6, 18, INK);
+    R(-6, -12, 12, 2, HI); R(-6, -12, 2, 14, HI); R(4, -12, 2, 14, DK); R(-6, -10, 12, 0, ST);
+    // corps : contour, or, reflets, ombres
+    R(-12, 2, 24, 20, INK); R(-10, 0, 20, 2, INK); R(-10, 22, 20, 2, INK);
+    R(-10, 2, 20, 20, 0xffcc33); R(-10, 2, 20, 2, 0xfff0a8); R(-10, 4, 2, 16, 0xffe27a); R(-10, 20, 20, 2, 0xc98b1a); R(8, 4, 2, 16, 0xd9a020);
+    R(-6, 4, 10, 2, 0xffe9a0, 0.7);
+    for (const [rx, ry] of [[-8, 4], [6, 4], [-8, 18], [6, 18]]) R(rx, ry, 2, 2, 0x7a4f00);
+    // trou de serrure : disque + fente
+    R(-2, 6, 4, 2, INK); R(-4, 8, 8, 4, INK); R(-2, 12, 4, 2, INK); R(-2, 14, 4, 4, INK); R(-2, 8, 2, 2, 0x4a4468);
+    // éclat qui balaie le cadenas toutes les ~2,5 s
+    const sw = (w.t * 0.4) % 1; if (sw < 0.35) { const k = sw / 0.35, gx = Math.round((-8 + k * 16) / 2) * 2, a = Math.sin(k * Math.PI);
+      R(gx, 4, 2, 16, 0xffffff, 0.5 * a); R(gx - 2, 10, 6, 2, 0xffffff, 0.8 * a); R(gx, 8, 2, 6, 0xffffff, 0.8 * a); }
     if (nx === null) { this.overTxt.get('Refermé', x, y - 60, 14, '#9a94b8'); return; }
     // Aucun compte à rebours : le moment d'ouverture reste invisible, seules les étoiles et l'anneau le signalent.
   }
