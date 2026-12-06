@@ -465,16 +465,69 @@ export class EndScene extends Phaser.Scene {
       } });
     };
 
-    // 5 · récapitulatif : tout le butin au centre, en grand
+    // 5 · récapitulatif « Jackpot » : rayons, bannière de rareté, gros total de Bzz, puces de butin qui jaillissent.
     const finish = () => {
-      counter.setText('TU AS GAGNÉ').setColor(T.gold).setFontSize(22).setY(v.y0 + 70);
-      this.tweens.add({ targets: st, y: v.y1 + 140, duration: 400, ease: 'Quad.in' });
-      const sc = Math.min(1.35, (v.VW - 80) / (130 * Math.max(1, tray.length)));
-      layoutTray(v.y0 + v.VH * 0.44, sc, 420);
       chestSfx.finish();
-      this.time.delayedCall(450, () => {
-        const b = button(this, CX, v.y1 - 60, 'Super !', () => { ev.remove(); c.destroy(); }, { w: 260, h: 60, size: 24 });
-        c.add(b); this.tweens.add({ targets: b, scale: { from: 0, to: 1 }, duration: 300, ease: 'Back.out' });
+      tray.forEach(t => t.destroy()); counter.destroy(); more.destroy(); cur = null;
+      this.tweens.add({ targets: st, y: v.y1 + 160, rays: 0, duration: 350, ease: 'Quad.in' });
+      const K = Math.max(0.55, Math.min(1.15, v.VH / 540, v.VW / 960)), oy = v.y0 + (v.VH - 540 * K) / 2, Y = (d: number) => oy + d * K;
+      const FONTL = '"Lilita One", sans-serif', jk = this.add.container(0, 0); c.add(jk);
+      // fond : rayons qui tournent + lueur dorée
+      const rg = this.add.graphics({ x: CX, y: Y(250) }); jk.add(rg);
+      for (let i = 0; i < 20; i++) { const a0 = (i / 20) * Math.PI * 2, a1 = a0 + Math.PI / 20; rg.fillStyle(i % 2 ? 0xffffff : col, i % 2 ? 0.06 : 0.22).fillTriangle(0, 0, Math.cos(a0) * 1100, Math.sin(a0) * 1100, Math.cos(a1) * 1100, Math.sin(a1) * 1100); }
+      this.tweens.add({ targets: rg, angle: 360, duration: 60000, repeat: -1 });
+      const gl = this.add.graphics(); jk.add(gl);
+      for (let r = 330 * K; r > 40; r -= 30 * K) gl.fillStyle(0xffd166, 0.05).fillCircle(CX, Y(240), r);
+      // confettis
+      const CF = [col, 0xffd166, 0x5ab4ff, 0xff5d73, 0x9dffbf];
+      for (let i = 0; i < 26; i++) {
+        const cx = v.x0 + Math.random() * v.VW, cy = Y(10 + Math.random() * 330), r = this.add.rectangle(cx, cy, (8 + Math.random() * 8) * K, (12 + Math.random() * 10) * K, CF[i % 5]).setAngle(Math.random() * 180).setAlpha(0);
+        jk.add(r);
+        this.tweens.add({ targets: r, alpha: 1, duration: 200, delay: 200 + Math.random() * 400 });
+        this.tweens.add({ targets: r, y: cy + 40 * K, angle: r.angle + 180, duration: 1800 + Math.random() * 1200, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: Math.random() * 800 });
+      }
+      // bannière de rareté (inclinée) + « BUTIN ! »
+      const ban = this.add.container(CX, Y(52)).setAngle(-3).setScale(0); jk.add(ban);
+      const bt = text(this, 0, 0, info.rar.toUpperCase() + ' !', Math.round(30 * K), '#ffffff', { fontFamily: FONTL, strokeThickness: Math.round(5 * K) });
+      const bw = bt.width + 60 * K, bh = 48 * K, bg2 = this.add.graphics();
+      bg2.fillStyle(0x1a1530, 1).fillRoundedRect(-bw / 2, -bh / 2 + 6 * K, bw, bh, 12 * K).fillStyle(col, 1).fillRoundedRect(-bw / 2, -bh / 2, bw, bh, 12 * K).lineStyle(4 * K, 0x1a1530, 1).strokeRoundedRect(-bw / 2, -bh / 2, bw, bh, 12 * K);
+      ban.add([bg2, bt]); this.tweens.add({ targets: ban, scale: 1, duration: 320, ease: 'Back.out' });
+      const bu = text(this, CX, Y(122), 'BUTIN !', Math.round(84 * K), T.gold, { fontFamily: FONTL, strokeThickness: Math.round(8 * K) }).setScale(2.2).setAlpha(0); jk.add(bu);
+      this.tweens.add({ targets: bu, scale: 1, alpha: 1, duration: 340, delay: 120, ease: 'Back.out', onStart: () => this.cameras.main.shake(140, 0.006) });
+      // total de Bzz, en énorme
+      const total = loot.reduce((n, l) => n + (l.k === 'gems' ? l.n : 0), 0);
+      if (total > 0) {
+        const num = text(this, 0, Y(225), '+' + bz(total), Math.round(120 * K), '#ffffff', { fontFamily: FONTL, strokeThickness: Math.round(8 * K) }).setOrigin(0, 0.5);
+        const coin = this.add.image(0, Y(225), 'globule').setScale(1.7 * K), cw = 100 * K, tw = num.width, x0 = CX - (cw + 16 * K + tw) / 2;
+        coin.setX(x0 + cw / 2); num.setX(x0 + cw + 16 * K); num.setText('+0'); jk.add([coin, num]);
+        coin.setScale(0); num.setAlpha(0);
+        this.tweens.add({ targets: coin, scale: 1.7 * K, duration: 300, delay: 380, ease: 'Back.out' });
+        this.tweens.add({ targets: coin, angle: { from: -6, to: 6 }, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+        this.time.delayedCall(380, () => {
+          num.setAlpha(1); const n = { v: 0 };
+          this.tweens.add({ targets: n, v: total, duration: 900, ease: 'Quad.out', onUpdate: () => { num.setText('+' + bz(Math.round(n.v))); if (Math.random() < 0.5) chestSfx.tick(n.v / total); }, onComplete: () => { num.setText('+' + bz(total)); this.tweens.add({ targets: num, scale: { from: 1.15, to: 1 }, duration: 260, ease: 'Back.out' }); } });
+        });
+      }
+      // puces de butin : stickers inclinés qui jaillissent l'un après l'autre
+      const others = loot.filter(l => l.k !== 'gems'), n = others.length;
+      const sc = Math.min(K, (v.VW - 40) / Math.max(1, n) / 142), tw2 = 132 * sc, th = 112 * sc, gap = 12 * sc;
+      others.forEach((l, i) => {
+        const x = CX + (i - (n - 1) / 2) * (tw2 + gap), special = l.k === 'item', y = Y(378);
+        const t = this.add.container(x, y).setAngle([-4, 3, -2, 4, -3][i % 5]).setScale(0); jk.add(t);
+        const gx = this.add.graphics();
+        gx.fillStyle(0x1a1530, 1).fillRoundedRect(-tw2 / 2, -th / 2 + 5 * sc, tw2, th, 18 * sc);
+        gx.fillStyle(special ? 0x1f4a35 : 0x1d1640, 1).fillRoundedRect(-tw2 / 2, -th / 2, tw2, th, 18 * sc).lineStyle(4 * sc, special ? 0x9dffbf : 0x3d3399, 1).strokeRoundedRect(-tw2 / 2, -th / 2, tw2, th, 18 * sc);
+        if (special) { gx.fillStyle(0x9dffbf, 0.12).fillCircle(0, 0, tw2 * 0.8); }
+        const ic = icon(l, 0.8 * sc / K * K); ic.setPosition(0, -th * 0.2);
+        t.add([gx, ic, text(this, 0, th * 0.18, special ? 'NOUVEAU !' : short(l), Math.round(22 * sc), special ? '#9dffbf' : LCOL(l), { fontFamily: FONTL }),
+          text(this, 0, th * 0.38, special ? l.item.name : KIND(l), Math.round(13 * sc), special ? '#d8ffe6' : T.dim)]);
+        this.tweens.add({ targets: t, scale: 1, duration: 300, delay: 900 + i * 110, ease: 'Back.out', onStart: () => { chestSfx.pop(i, special); } });
+        if (special) this.tweens.add({ targets: t, y: y - 6 * sc, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 1400 });
+      });
+      // bouton
+      this.time.delayedCall(900 + n * 110 + 250, () => {
+        const b = button(this, CX, Y(500), 'SUPER !', () => { ev.remove(); c.destroy(); }, { w: Math.round(300 * K), h: Math.round(68 * K), size: Math.round(34 * K) });
+        c.add(b); this.tweens.add({ targets: b, scale: { from: 0, to: 1 }, duration: 300, ease: 'Back.out', onComplete: () => this.tweens.add({ targets: b, scale: 1.06, duration: 550, yoyo: true, repeat: -1, ease: 'Sine.inOut' }) });
       });
     };
 
