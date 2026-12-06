@@ -19,6 +19,22 @@ export class ImgPool {
   end() { for (let k = this.i; k < this.list.length; k++) this.list[k].setVisible(false); }
 }
 
+/** Images HD des personnages : échelle X/Y, origine et rotation libres. */
+export class HdPool {
+  private list: Phaser.GameObjects.Image[] = [];
+  private i = 0;
+  constructor(private scene: Phaser.Scene, private depth: number, private onNew: (o: Phaser.GameObjects.GameObject) => void) {}
+  begin() { this.i = 0; }
+  get(key: string, x: number, y: number, rot: number, sx: number, sy = sx, alpha = 1, ox = 0.5, oy = 0.5, flipY = false) {
+    let im = this.list[this.i];
+    if (!im) { im = this.scene.add.image(0, 0, key).setDepth(this.depth); this.list.push(im); this.onNew(im); }
+    this.i++;
+    if (im.texture.key !== key) im.setTexture(key);
+    return im.setOrigin(ox, oy).setPosition(x, y).setRotation(rot).setScale(sx, sy).setAlpha(alpha).setFlipY(flipY).setVisible(true);
+  }
+  end() { for (let k = this.i; k < this.list.length; k++) this.list[k].setVisible(false); }
+}
+
 interface TOpts { alpha?: number; ox?: number; oy?: number; stroke?: boolean; wrap?: number }
 
 /** Réserve de textes. Ne met à jour le canvas d'un texte que si son contenu/style change. */

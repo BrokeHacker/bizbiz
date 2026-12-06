@@ -10,7 +10,7 @@ import { Painter } from '../pixel/painter';
 import { THROW } from '../data/levels';
 import { clamp, dist, rand } from '../util';
 import { sfx } from '../audio';
-import { ImgPool, TxtPool } from './pools';
+import { ImgPool, TxtPool, HdPool } from './pools';
 import { INDOOR, bakeBackground, bakeMap, MAP_PAD } from './backgrounds';
 import { GAP } from './rooms';
 import { LIGHTMAPS } from '../data/lightmaps';
@@ -50,7 +50,8 @@ export class Renderer {
 
   private gPeople: Painter; private gDark: Phaser.GameObjects.Graphics; private gStand: Painter;
   private gTorch: Phaser.GameObjects.Graphics; private gOver: Painter; private gMos: Painter; private gThrow: Painter;
-  private gHud: Painter;
+  private gHud: Painter; private gArms: Painter;
+  private hdBody: HdPool; private hdHand: HdPool; private hdHead: HdPool;
   private floorImg: ImgPool; private overImg: ImgPool; private mosImg: ImgPool; private throwImg: ImgPool; private hudImg: ImgPool;
   private overTxt: TxtPool; private fxTxt: TxtPool; private hudTxt: TxtPool;
   private bg: Phaser.GameObjects.RenderTexture | null = null;
@@ -75,6 +76,10 @@ export class Renderer {
     const gfx = (depth: number, add: typeof addW) => { const g = scene.add.graphics().setDepth(depth); add(g); return g; };
     this.floorImg = new ImgPool(scene, 1, addW);
     this.gPeople = new Painter(gfx(2, addW));
+    this.hdBody = new HdPool(scene, 2.2, addW);
+    this.gArms = new Painter(gfx(2.4, addW));
+    this.hdHand = new HdPool(scene, 2.6, addW);
+    this.hdHead = new HdPool(scene, 2.8, addW);
     this.gDark = gfx(3, addW);
     this.gStand = new Painter(gfx(4, addW));
     this.gTorch = gfx(5, addW);
@@ -179,7 +184,8 @@ export class Renderer {
 
     for (const p of [this.floorImg, this.overImg, this.mosImg, this.throwImg, this.hudImg]) p.begin();
     for (const p of [this.overTxt, this.fxTxt, this.hudTxt]) p.begin();
-    for (const g of [this.gPeople, this.gStand, this.gOver, this.gMos, this.gThrow, this.gHud]) g.clear();
+    for (const p of [this.hdBody, this.hdHand, this.hdHead]) p.begin();
+    for (const g of [this.gPeople, this.gArms, this.gStand, this.gOver, this.gMos, this.gThrow, this.gHud]) g.clear();
     this.gDark.clear(); this.gTorch.clear();
 
     for (const f of w.floor) this.item(this.floorImg, f.type, f.x, f.y, f.rot, 30, Math.min(1, f.life / 3) * 0.9);
@@ -269,7 +275,7 @@ export class Renderer {
     }
     this.drawHUD();
 
-    for (const p of [this.floorImg, this.overImg, this.mosImg, this.throwImg, this.hudImg]) p.end();
+    for (const p of [this.floorImg, this.overImg, this.mosImg, this.throwImg, this.hudImg, this.hdBody, this.hdHand, this.hdHead]) p.end();
     for (const p of [this.overTxt, this.fxTxt, this.hudTxt]) p.end();
   }
 
@@ -291,7 +297,81 @@ export class Renderer {
       P.circle(hx0, p.y, 22, 0x000000, 0.25);
       return;
     }
-    this.drawLying(p);
+    if (this.hdKit(p)) this.drawLyingHD(p); else this.drawLying(p);
+  }
+
+  /* ================= Habillage HD (sprites Pixel Lab) sur la physique d'origine ================= */
+  private hdKit(p: Person) { return p.name === 'Mamie Jo' && (p.furn === 'bed' || p.furn === 'couch') && !/[?&]nohd=1/.test(location.search); }
+
+  /** Membre HD : même os que limb() mais contour sombre + ombrage de manche / de peau. */
+  private limbHD(P: Painter, x0: number, y0: number, x1: number, y1: number, x2: number, y2: number, w1: number, w2: number, pj: number) {
+    P.line(x0 + 2, y0 + 4, x1 + 2, y1 + 4, w1 + 2, 0x000000, 0.2); P.line(x1 + 2, y1 + 4, x2 + 2, y2 + 4, w2 + 2, 0x000000, 0.2);
+    P.line(x1, y1, x2, y2, w2 + 3, INK); P.line(x0, y0, x1, y1, w1 + 3, INK); P.circle(x1, y1, w1 / 2 + 1.5, INK);
+    P.line(x1, y1, x2, y2, w2, 0xe0a688); P.line(x1, y1, x2, y2, w2 * 0.55, 0xf1bd96);
+    P.line(x0, y0, x1, y1, w1, 0xbdb4de); P.line(x0, y0, x1, y1, w1 * 0.62, pj); P.circle(x1, y1, w1 / 2, 0xbdb4de); P.circle(x1, y1, w1 * 0.3, pj);
+  }
+
+  /** Main HD : poing au repos, main ouverte quand elle se lève / claque ; grossit avec la hauteur (plus près de la caméra). */
+  private handHD(P: Painter, x: number, y: number, ang: number, lift: number, squash: number, shadow = true) {
+    const sc = 0.45 * (1 + lift * 0.5 + squash * 0.35), open = lift > 0.25 || squash > 0.05;
+    if (shadow && lift > 0.05) { // ombre portée sur la couverture : plus nette et plus sombre à mesure que la main descend
+      const near = 1 - Math.min(1, lift);
+      P.ellipse(x + 4 + lift * 10, y + 6 + lift * 16, 15 * (1 + lift * 0.3), 12 * (1 + lift * 0.3), 0x000000, 0.14 + 0.24 * near);
+    }
+    this.hdHand.get(open ? 'mm_hand_open' : 'mm_hand_fist', x, y - lift * 12, ang, sc, sc, 1, 0.03, 0.5);
+  }
+
+  private drawLyingHD(p: Person) {
+    const P = this.gPeople, A = this.gArms, w = this.w, d = p.dir, g = w.geo(p), B = this.body(p).stepLying(p, w), t = w.t;
+    const ex0 = clamp(p.exposedT / 0.3, 0, 1), pj = 0xe7e2f5, rage = p.state === 'rage';
+    const qx = Math.sin(t * 53) * 2.5 * B.quiver, qy = Math.cos(t * 47) * 2 * B.quiver, lx = B.lean.x * 0.5, ly = B.lean.y * 0.5, br = B.breath;
+    const K = 0.5, rot = -d * Math.PI / 2, cx = g.hx - 2 * d, cy = g.hy;
+
+    // Oreiller et couverture (respire) : sprites ; la tête passe devant.
+    if (p.furn === 'bed') this.hdBody.get('mm_pillow', cx - 6 * d + qx, cy + qy, rot, K * 1.2);
+    this.hdBody.get('mm_blanket', g.hx + 14 * d + ex0 * 80 * d + qx + lx * 0.3, p.y + qy + ly * 0.3, rot, K * (1 + 0.012 * br), 0.66 * (1 + 0.02 * br), 1, 0.5, 0);
+
+    // Bras lointain : ne sort que pour trépigner de rage.
+    if (rage) {
+      const a2 = B.a2, f2 = Math.atan2(a2.hy - a2.ey, a2.hx - a2.ex);
+      this.limbHD(P, B.sh2.x, B.sh2.y, a2.ex, a2.ey, a2.hx, a2.hy, 17, 14, pj);
+      this.handHD(A, a2.hx, a2.hy, f2, 0.3, 0, false);
+    }
+
+    // Bras proche : manche puis avant-bras, la main se lève, vise et s'abat.
+    const a1 = B.a1, f1 = Math.atan2(a1.hy - a1.ey, a1.hx - a1.ex), hand = p.hand, handY = a1.hy - B.lift * 6;
+    this.limbHD(A, B.sh.x, B.sh.y, a1.ex, a1.ey, a1.hx, handY, 18, 14, pj);
+    // Préavis (B) : un anneau rouge se resserre sur le point visé, la main grossit, son ombre se précise.
+    if (hand && hand.phase === 'wind') {
+      const k = clamp(hand.t / hand.wind, 0, 1), r = 46 - 26 * k, pulse = 0.35 + 0.3 * Math.abs(Math.sin(t * 14));
+      A.g.lineStyle(3, 0xff4d4d, pulse * (0.4 + 0.6 * k)).strokeCircle(hand.x, hand.y, r);
+    }
+    this.handHD(A, a1.hx, handY, f1, B.lift, B.squash);
+    if (B.squash > 0.05) { // impact : onde de choc qui s'étend
+      const k = 1 - B.squash; A.g.lineStyle(3, 0xffffff, B.squash * 0.7).strokeCircle(a1.hx, a1.hy, 14 + k * 34);
+    }
+    if (B.scratch2) {
+      const a2 = B.a2, f2 = Math.atan2(a2.hy - a2.ey, a2.hx - a2.ex);
+      this.limbHD(A, B.sh2.x, B.sh2.y, a2.ex, a2.ey, a2.hx, a2.hy, 17, 14, pj); this.handHD(A, a2.hx, a2.hy, f2, 0.12, 0, false);
+    }
+
+    // Tête : sprite, pivote vers le moustique quand elle est réveillée, tressaute quand on la pique.
+    const ox = B.head.x + lx * 0.8, oy = B.head.y + ly * 0.8, hx = cx + ox, hy = cy + oy;
+    A.ellipse(hx + 3, hy + 5, 29, 29, 0x000000, 0.16);
+    let tilt = Math.sin(t * 0.7) * 0.02;
+    if (p.state !== 'sleep') { const m = w.m, a = Math.atan2(m.y - hy, m.x - hx) - rot; tilt = Math.sin(a) * 0.18 * -d; }
+    tilt += B.flinch * Math.sin(t * 55) * 0.07 + (rage ? Math.sin(t * 40) * 0.03 : 0);
+    const key = rage ? 'head_rage' : B.flinch > 0.25 ? 'head_pain' : p.state === 'sleep' ? 'head_sleep' : 'head_open';
+    this.hdHead.get('mm_' + key, hx, hy, rot + tilt, K);
+    if (p.headset > 0) {
+      const tl = p.headset === 1 ? 8 : 0, c2x = hx - 4 * d + tl * d, c2y = hy;
+      for (const s of [-1, 1]) { A.circle(c2x + 4 * d, c2y + s * 24, 11, 0xe53950); A.circle(c2x + 4 * d, c2y + s * 24, 5, 0x222034); }
+      A.line(c2x + 4 * d, c2y - 24, c2x + 4 * d, c2y + 24, 3, 0x222034);
+    }
+    if (p.itch > 0 && !hand) { // rougeur qui pique
+      const ix = p.x + (p.itchX ?? 10 * d), iy = p.y + (p.itchY ?? 4);
+      for (let i = 0; i < 3; i++) A.rect(ix + (-14 + i * 14) * d - 3, iy - 14 + Math.sin(t * 30 + i) * 3, 6, 6, 0xe0525f);
+    }
   }
 
   /** Corps animés (ressorts + IK), un par dormeur — voir body.ts. */
