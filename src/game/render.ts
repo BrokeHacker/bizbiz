@@ -16,7 +16,7 @@ import { GAP } from './rooms';
 import { LIGHTMAPS } from '../data/lightmaps';
 import { view, type View } from '../view';
 import type { World, Person } from './world';
-import { BodySim, ik2, clampReach } from './body';
+import { BodySim, ik2, clampReach, ARM1, ARM2 } from './body';
 import { LIVE, isUnlocked, count, type BId } from '../boosters';
 import { NESTS, KING, TEAM_COL, TEAM_CSS, TEAM_NAME } from '../data/brawl';
 import { PERKS } from '../powers';
@@ -301,6 +301,7 @@ export class Renderer {
   }
 
   /* ================= Habillage HD (sprites Pixel Lab) sur la physique d'origine ================= */
+  private lastSlap = new WeakMap<Person, { x: number; y: number }>();
   private hdKit(p: Person) { return p.name === 'Mamie Jo' && (p.furn === 'bed' || p.furn === 'couch') && !/[?&]nohd=1/.test(location.search); }
 
   /** Membre HD : même os que limb() mais contour sombre + ombrage de manche / de peau. */
@@ -338,21 +339,36 @@ export class Renderer {
       this.handHD(A, a2.hx, a2.hy, f2, 0.3, 0, false);
     }
 
-    // Bras proche : manche puis avant-bras, la main se lève, vise et s'abat.
-    const a1 = B.a1, f1 = Math.atan2(a1.hy - a1.ey, a1.hx - a1.ex), hand = p.hand, handY = a1.hy - B.lift * 6;
-    this.limbHD(A, B.sh.x, B.sh.y, a1.ex, a1.ey, a1.hx, handY, 18, 14, pj);
-    // Préavis (B) : un anneau rouge se resserre sur le point visé, la main grossit, son ombre se précise.
-    if (hand && hand.phase === 'wind') {
-      const k = clamp(hand.t / hand.wind, 0, 1), r = 46 - 26 * k, pulse = 0.35 + 0.3 * Math.abs(Math.sin(t * 14));
-      A.g.lineStyle(3, 0xff4d4d, pulse * (0.4 + 0.6 * k)).strokeCircle(hand.x, hand.y, r);
+    // Bras proche : il reste ALLONGÉ le long du corps (jamais tendu vers la cible). Il ne bouge que pour se gratter ou en rage.
+    const hand = p.hand, iz = p.itch > 0 && !hand && p.state === 'sleep' && !B.scratch2;
+    let a1 = B.a1;
+    if (!(iz || rage || p.throwing)) {
+      const rx = p.x + 26 * d + lx * 0.4, ry = p.y + 34 + 0.8 * br + ly * 0.4;
+      a1 = ik2(B.sh.x, B.sh.y, rx, ry, ARM1, ARM2, B.sh.x + 60 * d, B.sh.y + 40);
     }
-    this.handHD(A, a1.hx, handY, f1, B.lift, B.squash);
-    if (B.squash > 0.05) { // impact : onde de choc qui s'étend
-      const k = 1 - B.squash; A.g.lineStyle(3, 0xffffff, B.squash * 0.7).strokeCircle(a1.hx, a1.hy, 14 + k * 34);
-    }
-    if (B.scratch2) {
+    const f1 = Math.atan2(a1.hy - a1.ey, a1.hx - a1.ex), restLift = iz || rage || p.throwing ? B.lift : 0;
+    this.limbHD(A, B.sh.x, B.sh.y, a1.ex, a1.ey, a1.hx, a1.hy, 18, 14, pj);
+    this.handHD(A, a1.hx, a1.hy, f1, restLift, 0, restLift > 0.05);
+    if (B.scratch2) { // l'autre bras sort de sous la couverture, passe en travers du torse et frotte le bras piqué
       const a2 = B.a2, f2 = Math.atan2(a2.hy - a2.ey, a2.hx - a2.ex);
-      this.limbHD(A, B.sh2.x, B.sh2.y, a2.ex, a2.ey, a2.hx, a2.hy, 17, 14, pj); this.handHD(A, a2.hx, a2.hy, f2, 0.12, 0, false);
+      this.limbHD(A, B.sh2.x, B.sh2.y, a2.ex, a2.ey, a2.hx, a2.hy, 17, 14, pj); this.handHD(A, a2.hx - Math.cos(f2) * 13, a2.hy - Math.sin(f2) * 13, f2, 0.1, 0, false);
+    }
+
+    // Claque (zone de claque, comme aux premières versions) : une main vue de dessus descend sur la cible, sans bras tendu.
+    // Préavis : elle plane en grand, son ombre et un anneau rouge se resserrent ; puis elle s'abat.
+    if (hand) this.lastSlap.set(p, { x: hand.x, y: hand.y });
+    const ls = this.lastSlap.get(p);
+    if (ls && (hand || B.squash > 0.05)) {
+      const ang = Math.atan2(ls.y - B.sh.y, ls.x - B.sh.x), k = hand && hand.phase === 'wind' ? clamp(hand.t / hand.wind, 0, 1) : 1;
+      const lift = hand ? (hand.phase === 'wind' ? 0.55 + 0.45 * (1 - k * 0.35) : B.lift) : 0;
+      if (hand && hand.phase === 'wind') A.g.lineStyle(3, 0xff4d4d, (0.35 + 0.3 * Math.abs(Math.sin(t * 14))) * (0.4 + 0.6 * k)).strokeCircle(ls.x, ls.y, 46 - 26 * k);
+      const ca = Math.cos(ang), sa = Math.sin(ang), fade = hand && hand.phase === 'wind' ? Math.min(1, hand.t / 0.12) : 1;
+      // poignet qui revient vers l'épaule : manche + avant-bras vus de dessus, coupés quand le bras sort du cadre
+      A.line(ls.x - ca * 6, ls.y - sa * 6 - lift * 12, ls.x - ca * 26, ls.y - sa * 26 - lift * 12, 14, INK, 0.9 * fade);
+      A.line(ls.x - ca * 6, ls.y - sa * 6 - lift * 12, ls.x - ca * 24, ls.y - sa * 24 - lift * 12, 11, 0xf1bd96, fade);
+      A.line(ls.x - ca * 24, ls.y - sa * 24 - lift * 12, ls.x - ca * 44, ls.y - sa * 44 - lift * 12, 18, 0xbdb4de, 0.85 * fade);
+      this.handHD(A, ls.x, ls.y, ang, lift, B.squash);
+      if (B.squash > 0.05) A.g.lineStyle(3, 0xffffff, B.squash * 0.7).strokeCircle(ls.x, ls.y, 14 + (1 - B.squash) * 34);
     }
 
     // Tête : sprite, pivote vers le moustique quand elle est réveillée, tressaute quand on la pique.
