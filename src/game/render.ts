@@ -437,9 +437,9 @@ export class Renderer {
       this.overTxt.get(Math.ceil(p.hsOffT) + 's', bx + BW + 34, by + 7, 17, p.hsOffT < 4 ? T.rose : T.sky, { ox: 0 });
     }
     if (p.bubT > 0 && p.bubble) {
-      const rageB = p.state === 'rage';
+      const rageB = p.state === 'rage' || !!p.throwing; // le cri du lanceur ressort en rouge
       const t = this.overTxt.get(p.bubble, 0, 0, 16, rageB ? '#ffffff' : '#1a1530', { stroke: false, alpha: Math.min(1, p.bubT * 3), ox: 0 });
-      const bb = w.box(p), bw = t.width + 20, x = clamp(g.hx - bw / 2 + 20 * d, bb.x0 + 6, bb.x1 - bw - 6), y = g.hy < 300 ? g.hy + 40 : g.hy - 82;
+      const bb = w.box(p), bw = t.width + 20, x = clamp(g.hx - bw / 2 + 20 * d, bb.x0 + 6, bb.x1 - bw - 6), y = (g.hy < 300 ? g.hy + 40 : g.hy - 82) - (p.throwing ? Math.abs(Math.sin(w.t * 14)) * 4 : 0);
       t.setPosition(Math.round(x + 10), Math.round(y + 15));
       O.box(x, y, bw, 30, 9, rageB ? C.pink : 0xfffdf5, INK, Math.min(1, p.bubT * 3));
     }
@@ -614,7 +614,10 @@ export class Renderer {
     for (const p of w.people) {
       const th = p.throwing; if (!th) continue;
       const g = w.geo(p), TD = THROW[th.type], k = th.t / th.wind, ang = Math.atan2(th.ay - g.hy, th.ax - g.hx);
-      G.dashed(g.hx, g.hy, g.hx + Math.cos(ang) * 900, g.hy + Math.sin(ang) * 900, 3 + Math.round(3 * k), 0xff5064, 0.3 + 0.6 * k, 12, -w.t * 60);
+      // Ligne de visée : s'arrête à la vraie portée, contour sombre pour rester lisible sur tous les décors
+      const reach = Math.hypot(th.ax - g.hx, th.ay - g.hy) + (TD.cloud ? 0 : 220), ex = g.hx + Math.cos(ang) * reach, ey = g.hy + Math.sin(ang) * reach;
+      G.dashed(g.hx, g.hy, ex, ey, 6 + Math.round(3 * k), 0x14112a, 0.35 + 0.4 * k, 12, -w.t * 60);
+      G.dashed(g.hx, g.hy, ex, ey, 3 + Math.round(2 * k), 0xff5064, 0.5 + 0.5 * k, 12, -w.t * 60);
       if (TD.cloud) G.ring(th.ax, th.ay, TD.cloud, 3, 0xa0ffaa, 0.3 + 0.5 * k);
       else G.ring(th.ax, th.ay, TD.r + 4, 3, 0xff5064, 0.4 + 0.6 * k);
       this.item(this.throwImg, th.type, g.hx - Math.cos(ang) * 12 * k, g.hy - Math.sin(ang) * 12 * k - 18, -0.6 * k * p.dir, 34);

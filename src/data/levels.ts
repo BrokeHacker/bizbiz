@@ -35,6 +35,30 @@ export const THROW: Record<string, ThrowDef> = {
   spray:   { name: 'Spray', speed: 520, r: 16, wind: 0.75, cloud: 78, cloudT: 2.6, hit: 'ASPHYXIÉ !' },
 };
 
+/** Cri du lanceur pendant la visée, selon l'objet (une réplique tirée au hasard). */
+export const THROW_SHOUT: Record<string, string[]> = {
+  slipper: ['Goûte ma savate !', 'Pantoufle guidée !'],
+  phone: ['Appel entrant !', 'Ne quitte pas…'],
+  sock: ['Chaussette sale, GO !', 'Sens-moi ça !'],
+  pad: ['Combo ultime !', 'Headshot !'],
+  boot: ['Taille 45 !', 'Coup de pompe !'],
+  can: ['Petits pois express !', 'Livraison en boîte !'],
+  book: ['Chapitre final !', 'Lis ça !'],
+  teddy: ['Nounours, attaque !', 'Câlin mortel !'],
+  pillow: ["Bataille d'oreiller !", 'Plume fatale !'],
+  napkin: ['Service !', 'Serviette volante !'],
+  bread: ['Bien cuite !', 'Coup de baguette !'],
+  paper: ['Panier à 3 points !', 'Boulette !'],
+  eraser: ['Je te gomme !', 'Effacé !'],
+  popcorn: ['Pop pop POP !', 'Avec du beurre !'],
+  tong: ['Flip-flop-PAF !', 'Tong express !'],
+  ball: ['Tir cadré !', 'BUUUT !'],
+  mag: ['À la une : TOI !', 'Numéro spécial !'],
+  cup: ['Cul sec !', 'Café bouillant !'],
+  pen: ['Point final !', 'Signe ici !'],
+  spray: ['Pschiiit !', 'Insecticide !'],
+};
+
 /* ---------- Dormeurs ---------- */
 export interface PersonDef {
   name: string;
@@ -273,6 +297,7 @@ export const LINES = {
   rageWhisper: ['(chuchoté) JE VAIS LE TUER', '(chuchoté) RAAAH…', '(chuchoté) PITIÉ…'],
   hit: ['Eh eh. Bonne nuit.', "Ha ! Je t'ai eu !", 'Enfin la paix…', 'Et de un.'],
   throw: ['Prends ça !', 'Tiens !', 'ATTRAPE !', 'Ça va voler !'],
+  release: ['HIYA !', 'PAF !', 'YAAAH !', 'HOP-LÀ !', 'BIM !', 'ET VLAN !'],
   getUp: ['Bon, je me lève !', 'Tu vas voir…', 'Cette fois je te chope !', 'RAAH, debout !'],
   backToBed: ['…zzz', 'Bon. Dodo.', 'Je laisse tomber…'],
   torch: ['Y a un truc…', 'Attends, je regarde.', "Marco, t'entends ?"],

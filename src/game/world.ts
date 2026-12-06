@@ -3,7 +3,7 @@ import { equipped } from '../cosmetics';
 import { PERKS, perkOf, mkPerk, type PerkState } from '../powers';
 import { W, H } from '../config';
 import { Plan, type Rect } from './rooms';
-import { THROW, LINES, type Level, type PersonDef, type GuardDef } from '../data/levels';
+import { THROW, THROW_SHOUT, LINES, type Level, type PersonDef, type GuardDef } from '../data/levels';
 import { rand, clamp, dist, pick, segDist, angDiff } from '../util';
 import { type Dz, dzFromId, dzName, dzCss, mutate, SECRETS } from '../data/diseases';
 import { NESTS, KING, FESTIN_GOAL, ROI_GOAL, TEAM_NAME, TEAM_CSS, TEAM_COL, REVEAL } from '../data/brawl';
@@ -524,7 +524,7 @@ export class World {
     const T = THROW[p.nextType!];
     p.throwing = { t: 0, type: p.nextType!, wind: T.wind * Math.max(0.7, 1 - (p.lvl - 1) * 0.06), ax: this.m.x, ay: this.m.y };
     if (p.pose === 'lying') p.exposedT = p.throwing.wind + 3.5;
-    this.say(p, pick(LINES.throw), 1.2);
+    this.say(p, pick(THROW_SHOUT[p.nextType!] ?? LINES.throw), p.throwing.wind + 0.3);
   }
   updThrow(p: Person, dt: number) {
     const th = p.throwing!, m = this.m; th.t += dt;
@@ -535,6 +535,7 @@ export class World {
     let dx = tx - g.hx, dy = ty - g.hy; const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
     if (this.has(p, 'hoquet')) { const a = Math.atan2(dy, dx) + rand(-0.55, 0.55); dx = Math.cos(a); dy = Math.sin(a); this.float(g.hx, g.hy - 40, 'HIC !', '#ffc777'); }
     this.proj.push({ x: g.hx + dx * 20, y: g.hy + dy * 20, vx: dx * T.speed, vy: dy * T.speed, type: th.type, rot: 0, spin: rand(8, 14) * (Math.random() < 0.5 ? -1 : 1), trav: 0, range: T.cloud ? len : len + 220, owner: p });
+    this.say(p, pick(LINES.release), 0.8);
     this.onSfx('throw'); p.ammo--; p.slaps--; p.throwing = null; p.nextType = pick(this.L.throws); this.resetAtk(p, 0.7, 1.4);
   }
   updProj(dt: number) {
