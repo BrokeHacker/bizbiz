@@ -830,7 +830,7 @@ export class Renderer {
     if (nx === null) { this.overTxt.get('Refermé', x, y - 60, 14, '#9a94b8'); return; }
     const left = Math.max(0, nx - w.t), mm = Math.floor(left / 60), ss = Math.ceil(left % 60) === 60 ? 59 : Math.ceil(left % 60);
     if (warn) this.overTxt.get(String(Math.ceil(left)), x, y - 66, 26 + Math.round((1 - (left % 1)) * 10), '#ffd166');
-    else { this.overTxt.get(`S'ouvre dans ${mm}:${ss < 10 ? '0' : ''}${ss}`, x, y - 66, 14, '#ffe27a'); this.overTxt.get(c.wins.length > 1 ? '2 chances de 3 s' : 'dernière chance', x, y - 49, 11, '#d9d3ff'); }
+    else { this.overTxt.get(`S'ouvre dans ${mm}:${ss < 10 ? '0' : ''}${ss}`, x, y - 66, 14, '#ffe27a'); this.overTxt.get(c.missed === 0 ? 'fenêtre courte, sois prêt' : c.missed === 1 ? '2 chances restantes' : 'dernière chance', x, y - 49, 11, '#d9d3ff'); }
   }
 
   /** Étoiles autour du coffre fermé : six qui scintillent sur place, d'autres qui s'envolent. Au-dessus de la nuit. */

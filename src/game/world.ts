@@ -70,6 +70,13 @@ export interface Mos {
 }
 const mkMos = (): Mos => ({ x: 470, y: 700, vx: 0, vy: 0, tx: 470, ty: 700, lives: 3, blood: 70, bite: null, inv: 0, wing: 0, dead: 0, ang: 0, germ: null, blow: 0, id: '', name: '', skin: '', team: 0, room: 0, stun: 0, dash: 0, dashCd: 0, dashHit: false, respawn: 0, spawn: 0, dep: 0 });
 
+/** Coffre : % de chances d'apparaître dans les 7 premières secondes (sinon forcé avant 30 s). */
+const CHEST_EARLY = 0.4;
+/** Durée de chaque fenêtre d'ouverture (s) : elle raccourcit à chaque ratage, 3 chances au total. */
+const CHEST_LEN = [3.5, 3, 2.5];
+/** Délai (s) avant le retour du coffre après le 1er, puis le 2e ratage. */
+const CHEST_RETURN: [number, number][] = [[9, 13], [14, 19]];
+
 export class World {
   L: Level; t = 0; dur: number; score = 0; combo = 1; comboT = 0; light = 0; shake = 0;
   over = false; result: string | null = null; endT = 0; pending: string | null = null; winT = -1;
@@ -265,9 +272,10 @@ export class World {
     if (!cands.length) cands.push({ x: r.x0 + W / 2, y: r.y0 + 560 });
     const ok = cands.filter(c => far(c) > 190);
     const c = ok.length ? ok[(seed >>> 0) % ok.length] : cands.sort((a, b) => far(b) - far(a))[0];
-    // Deux fenêtres de 3 s pendant la mission (vers 30 % puis 65 % du temps) : on ne peut ouvrir le coffre que là.
-    const D = isFinite(this.dur) ? this.dur : 120;
-    this.chest = { x: c.x, y: c.y, room, tier, t: 0, opening: false, open: 0, at: 0, items: [], wins: [Math.round(D * 0.3), Math.round(D * 0.65)], win: 0, missed: 0 };
+    // Apparition pondérée (indépendante de la durée de la mission, certaines se jouent en 20 s) :
+    // CHEST_EARLY % de chances d'apparaître dans les 7 premières secondes ; sinon, forcément dans les 23 suivantes.
+    const first = Math.random() < CHEST_EARLY ? rand(1.5, 7) : rand(7, 30);
+    this.chest = { x: c.x, y: c.y, room, tier, t: 0, opening: false, open: 0, at: 0, items: [], wins: [first], win: 0, missed: 0 };
   }
   /** Début de la prochaine fenêtre d'ouverture du coffre (null s'il n'y en a plus). */
   chestNext() { const c = this.chest; return c && c.wins.length ? c.wins[0] : null; }
@@ -1022,8 +1030,14 @@ export class World {
         const nx = this.chestNext();
         if (c.win > 0) {
           c.win -= dt;
-          if (c.win <= 0 && !c.opening) { c.win = 0; c.missed++; this.onSfx('miss'); this.float(c.x, c.y + 50, nx === null ? 'Coffre refermé pour de bon !' : 'Refermé ! Encore une chance', '#ff8a9a', true); }
-        } else if (nx !== null && this.t >= nx) { c.win = 3; c.wins.shift(); this.onSfx('power'); this.shake = Math.max(this.shake, 5); this.float(c.x, c.y + 52, 'COFFRE OUVERT !', '#ffd166', true); }
+          if (c.win <= 0 && !c.opening) {
+            // Raté : il se referme et revient plus tard, avec une fenêtre plus courte. Après la 3e, c'est fini.
+            c.win = 0; c.missed++; this.onSfx('miss');
+            const last = c.missed >= CHEST_LEN.length;
+            if (!last) c.wins.push(this.t + rand(CHEST_RETURN[c.missed - 1][0], CHEST_RETURN[c.missed - 1][1]));
+            this.float(c.x, c.y + 50, last ? 'Coffre refermé pour de bon !' : 'Refermé ! Il reviendra…', '#ff8a9a', true);
+          }
+        } else if (nx !== null && this.t >= nx) { c.win = CHEST_LEN[Math.min(c.missed, CHEST_LEN.length - 1)]; c.wins.shift(); this.onSfx('power'); this.shake = Math.max(this.shake, 5); this.float(c.x, c.y + 52, 'COFFRE OUVERT !', '#ffd166', true); }
         else if (nx !== null && nx - this.t < 2 && Math.floor((nx - this.t) * 2) !== Math.floor((nx - this.t + dt) * 2)) this.onSfx('tick');
       }
       if (c.opening) {
