@@ -3,6 +3,7 @@ sharpTexts();
 import Phaser from 'phaser';
 import { lockOrientation, setBase, forceLandscape } from './orient';
 import { save, restoreNative } from './save';
+import './fonts/bzzpx.css';
 import '@fontsource/pixelify-sans/400.css';
 import '@fontsource/pixelify-sans/700.css';
 import '@fontsource/lilita-one/400.css';
@@ -44,7 +45,7 @@ async function start() {
   // Reprend la session du joueur (sans bloquer plus d'1,5 s si le réseau traîne).
   await Promise.race([initAccount(), new Promise(r => setTimeout(r, 1500))]);
   // La police pixel doit être prête avant que Phaser ne dessine du texte.
-  try { await Promise.all([document.fonts.load('400 20px "Pixelify Sans"'), document.fonts.load('700 20px "Pixelify Sans"'), document.fonts.load('400 20px "Lilita One"'), document.fonts.load('800 20px "Nunito"'), document.fonts.load('900 20px "Nunito"')]); } catch { /* police de secours */ }
+  try { await Promise.all([document.fonts.load('400 20px "Pixelify Sans"'), document.fonts.load('400 20px "BzzPx"'), document.fonts.load('700 20px "Pixelify Sans"'), document.fonts.load('400 20px "Lilita One"'), document.fonts.load('800 20px "Nunito"'), document.fonts.load('900 20px "Nunito"')]); } catch { /* police de secours */ }
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',

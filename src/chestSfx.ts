@@ -23,8 +23,11 @@ let started = -1;
 function playFile(rank: number, from: number) {
   const buf = ready.get(rank), ac = sfx.ctx;
   if (!buf || !ac || !fxOn() || ovr) return false;
-  const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf; g.gain.value = 0.9;
-  s.connect(g); g.connect(ac.destination); s.start(ac.currentTime, Math.max(0, from)); return true;
+  const s = ac.createBufferSource(), g = ac.createGain(), t0 = ac.currentTime, off = Math.max(0, from); s.buffer = buf; g.gain.value = 0.9;
+  // Le fichier garde un long grésillement après l'impact : on le coupe en fondu ~1,2 s après l'éclatement.
+  const hit = FILE[rank].hit, end = Math.max(0.3, hit - off + 1.2);
+  g.gain.setValueAtTime(0.9, t0 + end - 0.5); g.gain.linearRampToValueAtTime(0, t0 + end);
+  s.connect(g); g.connect(ac.destination); s.start(t0, off); s.stop(t0 + end + 0.05); return true;
 }
 
 /**
@@ -34,6 +37,7 @@ function playFile(rank: number, from: number) {
  */
 
 let mix: Mix | null = null;
+let lastTick = -1;
 let ovr: { m: Mix; t: number } | null = null;
 function M() {
   if (ovr) return { m: ovr.m, t: ovr.t };
@@ -135,6 +139,7 @@ export const chestSfx = {
   /** Compteur de Bzz qui défile : petit tic dont la note monte avec la progression (0 → 1). */
   tick(k: number) {
     const x = M(); if (!x) return; const { m, t } = x;
+    if (t - lastTick < 0.09) return; lastTick = t;
     m.bell(t, PENTA[Math.min(PENTA.length - 1, 4 + Math.floor(k * 8))], 0.035, { dec: 0.15, ch: 'arp', ratio: 2 });
   },
   /** Récapitulatif : « ta-da ! » (fa → do), paillettes. */
