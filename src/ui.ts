@@ -22,6 +22,19 @@ export function text(scene: Phaser.Scene, x: number, y: number, s: string, size 
   return scene.add.text(x, y, small ? s : noLig(s), st).setOrigin(0.5).setResolution(TEXT_RES);
 }
 
+/** Texte 100 % pixel : police Pixelify Sans, rendue en basse résolution puis agrandie sans lissage. */
+export function pxText(scene: Phaser.Scene, x: number, y: number, s: string, size = 18, color = T.white, opts: Partial<Phaser.Types.GameObjects.Text.TextStyle> = {}) {
+  const ps = size >= 56 ? 4 : size >= 34 ? 3 : size >= 26 ? 2 : 1;
+  const st: Phaser.Types.GameObjects.Text.TextStyle = {
+    fontFamily: FONT, fontSize: `${size}px`, color, stroke: '#1a1530', strokeThickness: size < 34 ? 1 : Math.max(2, Math.round(size / 7)), align: 'center',
+    shadow: { offsetX: 0, offsetY: Math.max(2, Math.round(size / 9)), color: '#1a1530', blur: 0, stroke: true, fill: true }, fontStyle: size >= 34 ? 'bold' : 'normal', ...opts,
+  };
+  const t = scene.add.text(x, y, noLig(s), st).setOrigin(0.5).setResolution(1 / ps);
+  t.texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
+  const st0 = t.setText.bind(t); t.setText = (v: any) => { st0(v); t.texture.setFilter(Phaser.Textures.FilterMode.NEAREST); return t; };
+  return t;
+}
+
 /** Panneau pixel (fond + contour), dessiné dans un Graphics dédié. */
 const OUTC = 0x14112a;
 const dk = (c: number, k: number) => Phaser.Display.Color.IntegerToColor(c).darken(k).color;
