@@ -294,7 +294,7 @@ export class World {
     if (c && c.open <= 0 && !c.opening && dist(m.x, m.y, c.x, c.y - 6) < 72) {
       if (c.win > 0) { c.opening = true; c.t = 0; this.onSfx('click'); return; }
       const nx = this.chestNext(); this.onSfx('miss');
-      this.float(c.x, c.y + 46, nx === null ? 'Verrouillé pour de bon…' : `Verrouillé · s'ouvre dans ${Math.ceil(nx - this.t)} s`, '#ffd166'); return;
+      this.float(c.x, c.y + 46, nx === null ? 'Verrouillé pour de bon…' : 'Verrouillé…', '#ffd166'); return;
     }
     if (c?.opening) return;
     if (this.baby) { const bh = this.babyHead(); if (dist(m.x, m.y, bh.x, bh.y) < 45) { this.float(m.x, m.y - 24, 'Pas le bébé, malheureux !', '#9be7ff'); return; } }
@@ -1038,7 +1038,6 @@ export class World {
             this.float(c.x, c.y + 50, last ? 'Coffre refermé pour de bon !' : 'Refermé ! Il reviendra…', '#ff8a9a', true);
           }
         } else if (nx !== null && this.t >= nx) { c.win = CHEST_LEN[Math.min(c.missed, CHEST_LEN.length - 1)]; c.wins.shift(); this.onSfx('power'); this.shake = Math.max(this.shake, 5); this.float(c.x, c.y + 52, 'COFFRE OUVERT !', '#ffd166', true); }
-        else if (nx !== null && nx - this.t < 2 && Math.floor((nx - this.t) * 2) !== Math.floor((nx - this.t + dt) * 2)) this.onSfx('tick');
       }
       if (c.opening) {
         if (m.dead > 0 || m.inv > 0 || dist(m.x, m.y, c.x, c.y - 6) > 80) { c.opening = false; this.float(c.x, c.y - 40, 'Ouverture ratée !', '#ffb3c0'); }

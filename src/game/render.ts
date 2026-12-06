@@ -187,7 +187,7 @@ export class Renderer {
     const ch = w.chest, chSkin = equipped('chest');
     if (ch) {
       // Préavis : le coffre tremble ; ouvert : il sautille un peu.
-      const nx = w.chestNext(), warn = ch.win <= 0 && nx !== null && nx - w.t < 2.5, jig = warn ? Math.sin(w.t * 40) * 2 : ch.win > 0 ? Math.abs(Math.sin(w.t * 9)) * -3 : 0;
+      const nx = w.chestNext(), warn = false, jig = ch.win > 0 ? Math.abs(Math.sin(w.t * 9)) * -3 : 0;
       drawChest(this.gPeople.g, ch.x + (warn ? jig : 0), ch.y + (ch.win > 0 ? jig : 0), 1.6, chSkin, ch.tier as Tier, ch.open, w.t);
       if (ch.open <= 0) this.drawChestLock(ch, nx, warn);
     }
@@ -828,9 +828,7 @@ export class Renderer {
     G.line(x - 34, y - 18, x + 34, y + 22, 2, 0xa9a3b8, 0.9); G.line(x + 34, y - 18, x - 34, y + 22, 2, 0xa9a3b8, 0.9);
     G.rect(x - 11, y - 2, 22, 18, 0x1a1530); G.rect(x - 9, y, 18, 14, 0xffcc33); G.ring(x, y - 3, 7, 3, 0x1a1530); G.rect(x - 1, y + 4, 2, 6, 0x1a1530);
     if (nx === null) { this.overTxt.get('Refermé', x, y - 60, 14, '#9a94b8'); return; }
-    const left = Math.max(0, nx - w.t), mm = Math.floor(left / 60), ss = Math.ceil(left % 60) === 60 ? 59 : Math.ceil(left % 60);
-    if (warn) this.overTxt.get(String(Math.ceil(left)), x, y - 66, 26 + Math.round((1 - (left % 1)) * 10), '#ffd166');
-    else { this.overTxt.get(`S'ouvre dans ${mm}:${ss < 10 ? '0' : ''}${ss}`, x, y - 66, 14, '#ffe27a'); this.overTxt.get(c.missed === 0 ? 'fenêtre courte, sois prêt' : c.missed === 1 ? '2 chances restantes' : 'dernière chance', x, y - 49, 11, '#d9d3ff'); }
+    // Aucun compte à rebours : le moment d'ouverture reste invisible, seules les étoiles et l'anneau le signalent.
   }
 
   /** Étoiles autour du coffre fermé : six qui scintillent sur place, d'autres qui s'envolent. Au-dessus de la nuit. */
@@ -866,7 +864,7 @@ export class Renderer {
       return;
     }
     const c = w.chest; if (!c || c.open > 0) return;
-    const nx = w.chestNext(); if (c.win <= 0 && (nx === null || nx - w.t > 6)) return;
+    if (c.win <= 0) return;
     this.pointAt(c.x, c.y, 0xffd166, c.win > 0 ? 'COFFRE OUVERT !' : 'COFFRE BIENTÔT');
   }
   private pointAt(x: number, y: number, col: number, label: string) {
