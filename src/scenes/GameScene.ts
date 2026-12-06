@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import '../voice';
 import { loseLife } from '../lives';
 import { resolveLevel, mulberry, type LvData } from '../data/levels';
 import { World } from '../game/world';

@@ -94,10 +94,12 @@ class Sfx {
   }
 
   /** Sons composés ailleurs (ex. coffres), appelés par leur nom. */
-  extra: Record<string, () => void> = {};
+  /** Sons ajoutés par d'autres modules ; « nom:arg » passe arg (ex. la voix d'un dormeur). */
+  extra: Record<string, (arg?: string) => void> = {};
   play(name: string) {
     if (!this.ac || !fxOn()) return;
-    if (this.extra[name]) { this.extra[name](); return; }
+    const ci = name.indexOf(':'), key = ci < 0 ? name : name.slice(0, ci);
+    if (this.extra[key]) { this.extra[key](ci < 0 ? undefined : name.slice(ci + 1)); return; }
     try {
       switch (name) {
         case 'slap': this.noise(0.2, 0.55); break;
