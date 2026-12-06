@@ -28,6 +28,8 @@ export interface Person extends Omit<PersonDef, 'dz'> {
   ammo: number; nextType: string | null;
   throwing: { t: number; type: string; wind: number; ax: number; ay: number } | null;
   pose: Pose; poseT: number; sx: number; sy: number; upT: number; face: number; walk: number; exposedT: number;
+  /** Vitesse de marche lissée (accélère / freine au lieu de démarrer pile). */
+  vx: number; vy: number; chase: boolean;
   /** Maladie (null = en bonne santé), incubation restante, minuteurs des symptômes. */
   dz: Dz | null; dzInc: number; dzCd: Record<string, number>;
   sw: number; swX: number; swY: number; sneezeT: number;
@@ -51,6 +53,8 @@ const ZONES: Record<string, { pts: number; an: number; al: number; bl: number; l
 };
 
 let textId = 0;
+/** Tourne un angle vers une cible d'au plus `max` radians (chemin le plus court). */
+const turnTo = (a: number, b: number, max: number) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + Math.max(-max, Math.min(max, d)); };
 
 export interface Mos {
   x: number; y: number; vx: number; vy: number; tx: number; ty: number; lives: number; blood: number;
@@ -119,7 +123,7 @@ export class World {
   constructor(L: Level) {
     this.L = L; this.dur = L.dur; this.pow = power(undefined, !!L.brawl);
     this.people = L.people.map(d => ({
-      pose: 'lying', poseT: 0, sx: 0, sy: 0, upT: 0, face: 0, walk: 0, exposedT: 0,
+      pose: 'lying', poseT: 0, sx: 0, sy: 0, upT: 0, face: 0, walk: 0, exposedT: 0, vx: 0, vy: 0, chase: false,
       ammo: L.ammo || 0, throwing: null, nextType: L.throws.length ? pick(L.throws) : null, wantThrow: false,
       annoy: 0, alert: 0, state: 'sleep', st: 0, itch: 0, hand: null, lvl: 1, bubble: '', bubT: 0, zt: Math.random() * 3,
       slaps: 0, pause: 0.25, cracked: 0, headsetBack: 0, hsOffT: 0, alertMul: 1, hsHint: 0,
@@ -514,8 +518,7 @@ export class World {
     p.sw -= dt;
     if (p.sw <= 0) { p.pose = 'returning'; return; }
     if (dist(p.sx, p.sy, p.swX, p.swY) < 10) { const b = this.box(p); p.swX = clamp(p.sx + rand(-220, 220), b.x0 + 50, b.x1 - 50); p.swY = clamp(p.y + rand(-200, 200), b.y0 + 190, b.y1 - 40); }
-    const dx = p.swX - p.sx, dy = p.swY - p.sy, L = Math.hypot(dx, dy) || 1, st = Math.min(L, 60 * dt);
-    p.sx += dx / L * st; p.sy += dy / L * st; p.walk += dt * 6; p.face = Math.atan2(dy, dx);
+    this.stepWalk(p, p.swX, p.swY, 60, dt); p.walk -= dt * 2; // pas traînants
     for (const q of this.people) if (q !== p && !q.dz) { const b = this.bodyPos(q); if (dist(p.sx, p.sy, b.x, b.y) < 100) this.infect(q, p.dz!, 'CONTACT'); }
   }
 
@@ -574,6 +577,17 @@ export class World {
     p.pose = 'rising'; p.poseT = 0; const s = this.upSpot(p); p.sx = s.x; p.sy = s.y; p.upT = 0; if (!p.exposed) p.exposedT = 0;
     this.say(p, pick(LINES.getUp), 1.4); this.onSfx('wake');
   }
+  /** Marche lissée vers (gx,gy) : accélération, freinage à l'arrivée, pas proportionnels à la vitesse, demi-tours progressifs. */
+  stepWalk(p: Person, gx: number | null, gy: number, spd: number, dt: number, turn = true) {
+    let tx = 0, ty = 0, L = 0;
+    if (gx !== null) { const dx = gx - p.sx, dy = gy - p.sy; L = Math.hypot(dx, dy); if (L > 3) { const v = spd * Math.min(1, L / 60); tx = dx / L * v; ty = dy / L * v; } }
+    const a = Math.min(1, dt * 7); p.vx += (tx - p.vx) * a; p.vy += (ty - p.vy) * a;
+    const sp = Math.hypot(p.vx, p.vy);
+    p.sx += p.vx * dt; p.sy += p.vy * dt; p.walk += dt * (sp / 105) * 10;
+    if (turn && sp > 20) p.face = turnTo(p.face, Math.atan2(p.vy, p.vx), dt * 9);
+    return { L, sp };
+  }
+
   updPose(p: Person, dt: number) {
     const m = this.m;
     if (p.pose === 'rising') { p.poseT += dt; if (p.sw <= 0) p.face = Math.atan2(m.y - p.sy, m.x - p.sx); if (p.poseT >= 0.45) { p.pose = 'standing'; p.upT = 0; } return; }
@@ -581,26 +595,23 @@ export class World {
     if (p.pose === 'lowering') { p.poseT += dt; if (p.poseT >= 0.45) { if (p.seat !== undefined) { p.pose = 'seated'; p.sx = p.x; p.sy = p.y; p.face = p.seat; } else { p.pose = 'lying'; p.exposedT = p.exposed ? 1e9 : 0; } } return; }
     if (p.pose !== 'standing' && p.pose !== 'returning') return;
     p.upT += dt;
-    let gx: number, gy: number, spd = 105 + p.lvl * 12;
+    let gx: number | null = null, gy = 0, spd = 105 + p.lvl * 12, turn = true;
     if (p.pose === 'returning') { const s = this.upSpot(p); gx = s.x; gy = s.y; spd = 160; }
     else {
-      if (p.state !== 'rage') p.face = Math.atan2(m.y - p.sy, m.x - p.sx);
+      if (p.state !== 'rage') { p.face = turnTo(p.face, Math.atan2(m.y - p.sy, m.x - p.sx), dt * 10); turn = false; }
       if (p.upT > 9 && p.state !== 'rage') { p.pose = 'returning'; this.say(p, p.seat !== undefined ? 'Bon, je me rassois.' : 'Bon, je retourne me coucher.'); return; }
-      if (p.state === 'rage' || p.hand || p.throwing || m.dead > 0 || !this.here(p)) return;
-      const d = dist(m.x, m.y, p.sx, p.sy); if (d < 115) return;
-      gx = m.x + (p.sx - m.x) / d * 105; gy = m.y + (p.sy - m.y) / d * 105;
+      const d = dist(m.x, m.y, p.sx, p.sy);
+      // Hystérésis : il repart quand le moustique s'éloigne vraiment, au lieu de piétiner sur place.
+      p.chase = p.chase ? d > 112 : d > 150;
+      if (!(p.state === 'rage' || p.hand || p.throwing || m.dead > 0 || !this.here(p)) && p.chase) { gx = m.x + (p.sx - m.x) / d * 105; gy = m.y + (p.sy - m.y) / d * 105; }
     }
-    const dx = gx - p.sx, dy = gy - p.sy, L = Math.hypot(dx, dy);
-    if (L > 3) {
-      const st = Math.min(L, spd * dt); p.sx += dx / L * st; p.sy += dy / L * st; p.walk += dt * 11;
-      if (p.pose === 'returning') p.face = Math.atan2(dy, dx);
-      if (this.baby && !this.baby.cry && dist(p.sx, p.sy, this.baby.x, this.baby.y) < 160) {
-        this.baby.alert += 14 * dt;
-        if (Math.random() < dt * 0.8) this.float(this.baby.x, this.baby.y - 70, 'Chut, les pas…', '#9be7ff');
-      }
+    const { L } = this.stepWalk(p, gx, gy, spd, dt, turn);
+    if (gx !== null && L > 3 && this.baby && !this.baby.cry && dist(p.sx, p.sy, this.baby.x, this.baby.y) < 160) {
+      this.baby.alert += 14 * dt;
+      if (Math.random() < dt * 0.8) this.float(this.baby.x, this.baby.y - 70, 'Chut, les pas…', '#9be7ff');
     }
     this.clampStand(p);
-    if (p.pose === 'returning' && L < 6) { p.pose = 'lowering'; p.poseT = 0; p.sw = 0; }
+    if (p.pose === 'returning' && L < 6) { p.pose = 'lowering'; p.poseT = 0; p.sw = 0; p.vx = p.vy = 0; }
   }
   clampStand(p: Person) { if (p.leaving) return; const b = this.box(p); p.sx = clamp(p.sx, b.x0 + 40, b.x1 - 40); p.sy = clamp(p.sy, b.y0 + 175, b.y1 - 30); }
 
@@ -812,7 +823,7 @@ export class World {
     const e0 = this.L.exit || { x: 300, y: H + 60 }, bx = this.box(p), e = { x: e0.x + bx.x0, y: e0.y + bx.y0 };
     const dx = e.x - p.sx, dy = e.y - p.sy, L = Math.hypot(dx, dy);
     if (L < 16) { p.out = true; return; }
-    const st = Math.min(L, 170 * dt); p.sx += dx / L * st; p.sy += dy / L * st; p.walk += dt * 13; p.face = Math.atan2(dy, dx);
+    this.stepWalk(p, e.x, e.y, 170, dt);
     p.bubT -= dt;
   }
 

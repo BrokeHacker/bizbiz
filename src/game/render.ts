@@ -298,23 +298,22 @@ export class Renderer {
   private bodies = new WeakMap<Person, BodySim>();
   private body(p: Person) { let b = this.bodies.get(p); if (!b) this.bodies.set(p, b = new BodySim(p)); return b; }
 
-  /** Membre avec contour : os 1 (manche) puis os 2 (peau). */
+  /** Membre : ombre douce puis os 1 (manche) et os 2 (peau), sans contour (même style que le reste du corps). */
   private limb(P: Painter, x0: number, y0: number, x1: number, y1: number, x2: number, y2: number, w1: number, w2: number, c1: number, c2: number) {
-    P.line(x0, y0, x1, y1, w1 + 4, INK); P.line(x1, y1, x2, y2, w2 + 4, INK);
-    P.line(x0, y0, x1, y1, w1, c1); P.line(x1, y1, x2, y2, w2, c2);
+    P.line(x0 + 2, y0 + 3, x1 + 2, y1 + 3, w1, 0x000000, 0.18); P.line(x1 + 2, y1 + 3, x2 + 2, y2 + 3, w2, 0x000000, 0.18);
+    P.line(x1, y1, x2, y2, w2, c2); P.line(x0, y0, x1, y1, w1, c1);
+    P.circle(x1, y1, w1 / 2, c1);
   }
-  /** Main vue de dessus : paume + 4 doigts orientés selon l'avant-bras. Plus grosse quand elle est levée. */
+  /** Main vue de dessus : un poing au repos ; levée, elle grossit (plus près de la caméra) et ouvre les doigts. */
   private palm(P: Painter, x: number, y: number, ang: number, r: number, skin: number, lift: number, squash: number, shadow = true) {
-    if (shadow && lift > 0.05) P.ellipse(x + 4, y + 10 * lift + 4, r * (1 + lift * 0.2), r * 0.8, 0x000000, 0.22 * Math.min(1, lift * 2));
-    if (lift < 0.05 && squash < 0.05 && r < 8.5) { P.circle(x, y, r + 2, INK); P.circle(x, y, r, skin); return; } // main au repos : simple poing (perfs)
-    const yy = y - lift * 12, s = 1 + lift * 0.55 + squash * 0.35, R = r * s, ca = Math.cos(ang), sa = Math.sin(ang);
-    const fing = (draw: (fx: number, fy: number, fr: number) => void) => {
-      for (const o of [-0.55, -0.18, 0.18, 0.55]) draw(x + ca * R * 1.05 - sa * R * o * 1.25, yy + sa * R * 1.05 + ca * R * o * 1.25, R * 0.36);
-      draw(x + ca * R * 0.2 + sa * R * 1.0, yy + sa * R * 0.2 - ca * R * 1.0, R * 0.34); // pouce
-    };
-    fing((fx, fy, fr) => P.circle(fx, fy, fr + 2, INK)); P.circle(x, yy, R + 2, INK);
-    fing((fx, fy, fr) => P.circle(fx, fy, fr, skin)); P.circle(x, yy, R, skin);
-    P.circle(x - ca * R * 0.3, yy - sa * R * 0.3 - R * 0.25, R * 0.35, 0xffffff, 0.12);
+    if (shadow && lift > 0.05) P.ellipse(x + 4, y + 10 * lift + 4, r * (1 + lift * 0.2), r * 0.8, 0x000000, 0.2 * Math.min(1, lift * 2));
+    const yy = y - lift * 12, s = 1 + lift * 0.5 + squash * 0.35, R = r * s;
+    P.circle(x, yy, R, skin);
+    if (lift < 0.2 && squash < 0.05) return;
+    const ca = Math.cos(ang), sa = Math.sin(ang), open = Math.min(1, Math.max(squash, (lift - 0.2) * 2));
+    for (const o of [-0.5, 0, 0.5]) P.circle(x + ca * R * (0.7 + 0.35 * open) - sa * R * o, yy + sa * R * (0.7 + 0.35 * open) + ca * R * o, R * 0.4, skin);
+    P.circle(x + sa * R * 0.85, yy - ca * R * 0.85, R * 0.36, skin);
+    P.circle(x - ca * R * 0.2, yy - sa * R * 0.2 - R * 0.3, R * 0.35, 0xffffff, 0.12);
   }
 
   private drawLying(p: Person) {
@@ -324,9 +323,12 @@ export class Renderer {
     const br = B.breath, chest = p.state === 'sleep' ? 3.5 : 2;
 
     // --- Bras lointain (côté −y) : dessiné AVANT la couverture, seule la main dépasse au repos.
-    const a2 = B.a2, f2 = Math.atan2(a2.hy - a2.ey, a2.hx - a2.ex);
-    this.limb(P, B.sh2.x, B.sh2.y, a2.ex, a2.ey, a2.hx, a2.hy, 14, 12, pj, p.skin);
-    this.palm(P, a2.hx, a2.hy, f2, 8, p.skin, rage ? 0.3 : 0, 0, false);
+    // Bras lointain : reste sous la couverture, ne sort que pour s'agiter en rage.
+    if (rage) {
+      const a2 = B.a2, f2 = Math.atan2(a2.hy - a2.ey, a2.hx - a2.ex);
+      this.limb(P, B.sh2.x, B.sh2.y, a2.ex, a2.ey, a2.hx, a2.hy, 15, 14, pj, p.skin);
+      this.palm(P, a2.hx, a2.hy, f2, 8, p.skin, 0.3, 0, false);
+    }
 
     // --- Torse découvert (canicule, lancer…) : haut de pyjama + ventre, qui gonfle avec la respiration.
     if (ex0 > 0) {
@@ -365,7 +367,7 @@ export class Renderer {
 
     // --- Bras proche : manche de pyjama puis avant-bras, main qui se lève, vise et s'abat.
     const a1 = B.a1, f1 = Math.atan2(a1.hy - a1.ey, a1.hx - a1.ex), hand = p.hand;
-    this.limb(P, B.sh.x, B.sh.y, a1.ex, a1.ey, a1.hx, a1.hy - B.lift * 6, 15, 13, pj, p.skin);
+    this.limb(P, B.sh.x, B.sh.y, a1.ex, a1.ey, a1.hx, a1.hy - B.lift * 6, 16, 15, pj, p.skin);
     this.palm(P, a1.hx, a1.hy, f1, 9, p.skin, B.lift, B.squash);
     if (p.itch > 0 && !hand) for (let i = 0; i < 3; i++) P.rect(p.x + (-6 + i * 14) * d - 3, p.y + 2 + Math.sin(t * 30 + i) * 3, 6, 6, 0xe0525f);
     if (hand && hand.phase === 'wind') { // traînée de vitesse quand la main s'emballe
@@ -406,32 +408,37 @@ export class Renderer {
   /* ================= Dormeurs debout (vue de dessus) ================= */
   private standSims = new WeakMap<object, BodySim>();
   private drawStanding(p: Person, key: object = p) {
-    const S = this.gStand, f = p.face || 0, rage = p.state === 'rage', cf = Math.cos(f), sf = Math.sin(f);
+    const S = this.gStand, rage = p.state === 'rage';
     let sim = this.standSims.get(key); if (!sim) this.standSims.set(key, sim = new BodySim(p));
-    const B = sim.stepStanding(p, this.w), t = this.w.t;
+    const B = sim.stepStanding(p, this.w), t = this.w.t, f = B.face;
     let k = 1;
     if (p.pose === 'rising') k = 0.75 + 0.25 * Math.min(1, p.poseT / 0.45);
     if (p.pose === 'lowering') k = 1 - 0.25 * Math.min(1, p.poseT / 0.45);
-    const shk = rage ? Math.sin(t * 45) * 2 : 0, lean = B.squash * 6;
-    const L = (lx: number, ly: number): [number, number] => [p.sx + shk + ((lx + lean) * cf - ly * sf) * k, p.sy + ((lx + lean) * sf + ly * cf) * k];
-    const sw = Math.sin(p.walk) * 9, bw = 1 + B.breath * 0.04;
+    const shk = rage ? Math.sin(t * 45) * 2 : 0, lean = B.squash * 6 + B.move * 3;
+    // Repère du bassin (jambes) et repère du buste, qui se tord légèrement à chaque pas (balancier épaules/hanches).
+    const mk = (ang: number, sc: number) => { const c = Math.cos(ang), s2 = Math.sin(ang); return (lx: number, ly: number): [number, number] => [p.sx + shk + ((lx + lean) * c - ly * s2) * k * sc, p.sy + ((lx + lean) * s2 + ly * c) * k * sc]; };
+    const Lh = mk(f - B.sway * 0.6, 1), L = mk(f + B.sway, 1 + B.bob * 0.035);
+    const step = Math.sin(p.walk) * 14 * B.move, bw = 1 + B.breath * 0.04;
     S.ellipse(p.sx + 5, p.sy + 8, 44 * k, 34 * k, 0x000000, 0.3);
-    for (const s of [1, -1]) { const [x, y] = L(sw * s + 2, 12 * s); S.ellipse(x, y, 13 * k, 9 * k, INK, 1, f); S.ellipse(x, y, 11 * k, 7 * k, p.skin, 1, f); }
+    for (const s of [1, -1]) {
+      const fwd = step * s, up = Math.max(0, Math.cos(p.walk) * s) * B.move; // le pied qui avance se lève (un peu plus gros, plus clair)
+      const [x, y] = Lh(fwd + 4, 13 * s); S.ellipse(x, y, (11 + up * 2) * k, (7 + up) * k, p.skin, 1, f - B.sway * 0.6);
+      if (up > 0.3) S.ellipse(x, y, 6 * k, 4 * k, 0xffffff, 0.15, f);
+    }
     const [cx, cy] = L(0, 0);
-    S.ellipse(cx, cy, 21 * k * bw, 41 * k * bw, INK, 1, f);
-    S.ellipse(cx, cy, 19 * k * bw, 39 * k * bw, p.pj || 0xe7e2f5, 1, f);
-    S.ellipse(...L(-4, -10), 9 * k, 22 * k, 0xffffff, 0.1, f);
-    // Bras : épaule → coude → main, mains à ressort (repère local du corps).
+    S.ellipse(cx, cy, 20 * k * bw, 40 * k * bw, p.pj || 0xe7e2f5, 1, f + B.sway);
+    S.ellipse(...L(-4, -10), 9 * k, 22 * k, 0xffffff, 0.1, f + B.sway);
+    // Bras : épaule → coude → main, mains à ressort (repère local du buste).
     for (const [s, hs] of [[1, sim.hl], [-1, sim.hr]] as const) {
       const [shx, shy] = L(0, 28 * s), [tx, ty] = L(hs.x, hs.y);
       const a = ik2(shx, shy, tx, ty, 24 * k, 24 * k, s > 0 ? 1 : -1, 1.5);
-      this.limb(S, shx, shy, a.ex, a.ey, a.hx, a.hy, 11 * k, 10 * k, p.pj || 0xe7e2f5, p.skin);
+      this.limb(S, shx, shy, a.ex, a.ey, a.hx, a.hy, 11 * k, 11 * k, p.pj || 0xe7e2f5, p.skin);
       const big = s === 1 && p.hand ? (p.hand.phase === 'wind' ? 0.6 : 0) : 0;
-      this.palm(S, a.hx, a.hy, Math.atan2(a.hy - a.ey, a.hx - a.ex), 6.5 * k, p.skin, big, s === 1 ? B.squash : 0);
+      this.palm(S, a.hx, a.hy, Math.atan2(a.hy - a.ey, a.hx - a.ex), 7 * k, p.skin, big, s === 1 ? B.squash : 0);
     }
-    const [e1x, e1y] = L(0, 20), [e2x, e2y] = L(0, -20), [hx, hy] = L(-3, 0), [fx, fy] = L(9, 0);
+    const Hd = mk(f + B.sway * 0.4, 1), n = B.nod, [e1x, e1y] = Hd(n, 20), [e2x, e2y] = Hd(n, -20), [hx, hy] = Hd(n - 3, 0), [fx, fy] = Hd(n + 9, 0);
     S.circle(e1x, e1y, 7 * k, p.skin); S.circle(e2x, e2y, 7 * k, p.skin);
-    S.circle(hx, hy, 23 * k, INK); S.circle(hx, hy, 21 * k, p.hair);
+    S.circle(hx, hy, 21 * k, p.hair);
     S.ellipse(fx, fy, 10 * k, 15 * k, rage ? 0xe8726a : p.skin, 1, f);
     if (p.headset > 0) for (const [x, y] of [[e1x, e1y], [e2x, e2y]]) S.circle(x, y, 9, 0xe53950);
     this.overTxt.get(p.name, p.sx, p.sy - 50, 14, '#e8e4ff');

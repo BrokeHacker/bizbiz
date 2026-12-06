@@ -127,8 +127,8 @@ export class BodySim {
     this.hand2.step(bx, by, dt);
 
     const L1 = 50, L2 = 50;
-    const a1 = ik2(sh.x, sh.y, this.hand.x, this.hand.y, L1, L2, -d, 1.7);
-    const a2 = ik2(sh2.x, sh2.y, this.hand2.x, this.hand2.y, L1, L2, d, 1.2);
+    const a1 = ik2(sh.x, sh.y, this.hand.x, this.hand.y, L1, L2, d, 1.7);
+    const a2 = ik2(sh2.x, sh2.y, this.hand2.x, this.hand2.y, L1, L2, -d, 1.2);
     return { sh, sh2, a1, a2, lift: Math.max(0, this.lift.x), head: this.head, lean: this.lean, breath: this.breath, flinch: this.flinch, quiver: this.quiver, squash: this.squash, armOut: awake || rage || !!h || p.itch > 0 };
   }
 
@@ -141,15 +141,23 @@ export class BodySim {
 
   /** Personnages debout / assis (vue de dessus). Mains en coordonnées locales (repère du corps). */
   hl = new Spring2(36, 30, 180, 16); hr = new Spring2(36, -30, 180, 16); bob = 0;
+  /** Orientation affichée (lissée), quantité de marche (0..1), dernière phase de pas, balancier de la tête. */
+  face = NaN; move = 0; lastWalk = NaN; nod = new Spring1(0, 90, 10);
   stepStanding(p: Person, w: World) {
     const t = w.t, dt = this.last < 0 ? 1 / 60 : Math.min(1 / 20, Math.max(0, t - this.last)); this.last = t;
+    const f = p.face || 0;
+    if (this.face !== this.face) this.face = f;
+    { let d = f - this.face; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; this.face += d * Math.min(1, dt * 12); }
+    const dw = this.lastWalk === this.lastWalk && dt > 0 ? (p.walk - this.lastWalk) / dt : 0; this.lastWalk = p.walk;
+    this.move += (Math.min(1, Math.abs(dw) / 9) - this.move) * Math.min(1, dt * 8);
+    this.nod.step(Math.sin(p.walk * 2) * 2.5 * this.move, dt);
     const rage = p.state === 'rage', sleep = p.state === 'sleep';
     this.breath = Math.sin(t * (sleep ? 1.35 : rage ? 7 : 3) + this.seed) * (sleep ? 1 : 0.5);
     const ph = p.hand?.phase || '';
     if (ph === 'slap' && this.prevPhase !== 'slap') this.squash = 1;
     this.prevPhase = ph; this.squash = Math.max(0, this.squash - dt * 5);
-    const sw = Math.sin(p.walk) * 9;
-    let lx = 36 - sw * 0.6, ly = 30, rx = 36 + sw * 0.6, ry = -30, k = 180, c = 16;
+    const sw = Math.sin(p.walk) * 12 * this.move;
+    let lx = 30 - sw, ly = 32, rx = 30 + sw, ry = -32, k = 180, c = 16;
     if (p.throwing) { const kk = p.throwing.t / p.throwing.wind; lx = -14 - 18 * kk; ly = 36; }
     if (p.hand) {
       if (p.hand.phase === 'wind') { const kk = Math.min(1, p.hand.t / p.hand.wind); lx = 30 - 20 * kk; ly = 44 + 6 * kk; }
@@ -158,7 +166,7 @@ export class BodySim {
     if (rage) { lx = 30 + Math.sin(t * 19) * 22; ly = 34 + Math.cos(t * 23) * 14; rx = 30 + Math.cos(t * 17) * 22; ry = -34 + Math.sin(t * 21) * 14; k = 500; }
     if (sleep && p.sw > 0) { lx = 52; ly = 24; rx = 52; ry = -24; } // somnambule : bras tendus devant
     this.hl.step(lx, ly, dt, k, c); this.hr.step(rx, ry, dt);
-    this.bob = Math.abs(Math.sin(p.walk)) * 2;
-    return { breath: this.breath, squash: this.squash, rage };
+    this.bob = Math.abs(Math.sin(p.walk)) * this.move;
+    return { breath: this.breath, squash: this.squash, rage, face: this.face, move: this.move, sway: Math.sin(p.walk) * 0.09 * this.move, bob: this.bob, nod: this.nod.x };
   }
 }
