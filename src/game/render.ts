@@ -865,7 +865,7 @@ export class Renderer {
     }
     const c = w.chest; if (!c || c.open > 0) return;
     if (c.win <= 0) return;
-    this.pointAt(c.x, c.y, 0xffd166, c.win > 0 ? 'COFFRE OUVERT !' : 'COFFRE BIENTÔT');
+    this.pointAt(c.x, c.y, 0xffd166, '');
   }
   private pointAt(x: number, y: number, col: number, label: string) {
     const w = this.w, c = { x, y };
@@ -876,7 +876,7 @@ export class Renderer {
     let ax = clamp(sx, 40, v.VW - 40), ay = clamp(sy, top + 20, bot - 20);
     const ang = Math.atan2(sy - ay, sx - ax); ax -= Math.cos(ang) * bob; ay -= Math.sin(ang) * bob;
     this.arrow(ax, ay, ang, col);
-    this.hudTxt.get(label, clamp(ax - Math.cos(ang) * 64, 50, v.VW - 50), clamp(ay - Math.sin(ang) * 64, top + 10, bot), 15, '#' + col.toString(16).padStart(6, '0'));
+    if (label) this.hudTxt.get(label, clamp(ax - Math.cos(ang) * 64, 50, v.VW - 50), clamp(ay - Math.sin(ang) * 64, top + 10, bot), 15, '#' + col.toString(16).padStart(6, '0'));
   }
 
   /* ================= HUD paysage (Bzzrawl!) ================= */

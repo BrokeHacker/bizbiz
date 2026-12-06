@@ -1037,7 +1037,7 @@ export class World {
             if (!last) c.wins.push(this.t + rand(CHEST_RETURN[c.missed - 1][0], CHEST_RETURN[c.missed - 1][1]));
             this.float(c.x, c.y + 50, last ? 'Coffre refermé pour de bon !' : 'Refermé ! Il reviendra…', '#ff8a9a', true);
           }
-        } else if (nx !== null && this.t >= nx) { c.win = CHEST_LEN[Math.min(c.missed, CHEST_LEN.length - 1)]; c.wins.shift(); this.onSfx('power'); this.shake = Math.max(this.shake, 5); this.float(c.x, c.y + 52, 'COFFRE OUVERT !', '#ffd166', true); }
+        } else if (nx !== null && this.t >= nx) { c.win = CHEST_LEN[Math.min(c.missed, CHEST_LEN.length - 1)]; c.wins.shift(); this.onSfx('power'); this.shake = Math.max(this.shake, 5); }
       }
       if (c.opening) {
         if (m.dead > 0 || m.inv > 0 || dist(m.x, m.y, c.x, c.y - 6) > 80) { c.opening = false; this.float(c.x, c.y - 40, 'Ouverture ratée !', '#ffb3c0'); }
