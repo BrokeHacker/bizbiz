@@ -460,7 +460,7 @@ export class EndScene extends Phaser.Scene {
         this.tweens.add({ targets: big, scale: { from: 1.6, to: 1 }, duration: 320, ease: 'Back.out' });
         st.ring = 0;
         for (let k = 0; k < (special ? 36 : 18); k++) { const a = (k / (special ? 36 : 18)) * Math.PI * 2, sp = 200 + Math.random() * 200; parts.push({ x: CX, y: MY, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 80, life: 0, max: 0.7, size: 2, col: special ? 0x9dffbf : [col, 0xffffff, 0xffd166][k % 3], kind: l.k === 'gems' && k % 3 === 0 ? 1 : 0 }); }
-        if (l.k === 'gems') { const n = { v: 0 }; this.tweens.add({ targets: n, v: l.n, duration: 700, ease: 'Quad.out', onUpdate: () => { big.setText('+' + bz(Math.round(n.v))); if (Math.random() < 0.4) chestSfx.tick(n.v / l.n); } }); }
+        if (l.k === 'gems') { const n = { v: 0 }; this.tweens.add({ targets: n, v: l.n, duration: 700, ease: 'Quad.out', onUpdate: () => { if (!big.active) return; big.setText('+' + bz(Math.round(n.v))); if (Math.random() < 0.4) chestSfx.tick(n.v / l.n); } }); }
         this.time.delayedCall(300, () => { ready = true; this.tweens.add({ targets: more, alpha: { from: 0, to: 1 }, duration: 300 }); this.tweens.add({ targets: more, alpha: 0.35, duration: 650, yoyo: true, repeat: -1, delay: 300 }); });
       } });
     };
@@ -505,7 +505,7 @@ export class EndScene extends Phaser.Scene {
         this.tweens.add({ targets: coin, angle: { from: -6, to: 6 }, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
         this.time.delayedCall(380, () => {
           num.setAlpha(1); const n = { v: 0 };
-          this.tweens.add({ targets: n, v: total, duration: 900, ease: 'Quad.out', onUpdate: () => { num.setText('+' + bz(Math.round(n.v))); if (Math.random() < 0.5) chestSfx.tick(n.v / total); }, onComplete: () => { num.setText('+' + bz(total)); this.tweens.add({ targets: num, scale: { from: 1.15, to: 1 }, duration: 260, ease: 'Back.out' }); } });
+          this.tweens.add({ targets: n, v: total, duration: 900, ease: 'Quad.out', onUpdate: () => { if (!num.active) return; num.setText('+' + bz(Math.round(n.v))); if (Math.random() < 0.5) chestSfx.tick(n.v / total); }, onComplete: () => { if (!num.active) return; num.setText('+' + bz(total)); this.tweens.add({ targets: num, scale: { from: 1.15, to: 1 }, duration: 260, ease: 'Back.out' }); } });
         });
       }
       // puces de butin : stickers inclinés qui jaillissent l'un après l'autre
