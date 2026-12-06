@@ -24,7 +24,7 @@ export function text(scene: Phaser.Scene, x: number, y: number, s: string, size 
 
 /** Texte 100 % pixel : police Pixelify Sans, rendue en basse résolution puis agrandie sans lissage. */
 export function pxText(scene: Phaser.Scene, x: number, y: number, s: string, size = 18, color = T.white, opts: Partial<Phaser.Types.GameObjects.Text.TextStyle> = {}) {
-  const ps = size >= 56 ? 3 : size >= 34 ? 2 : 1;
+  const ps = size >= 90 ? 2 : 1;
   const st: Phaser.Types.GameObjects.Text.TextStyle = {
     fontFamily: FONT, fontSize: `${size}px`, color, stroke: '#1a1530', strokeThickness: size < 34 ? 1 : Math.max(2, Math.round(size / 7)), align: 'center',
     shadow: { offsetX: 0, offsetY: Math.max(2, Math.round(size / 9)), color: '#1a1530', blur: 0, stroke: true, fill: true }, fontStyle: size >= 34 ? 'bold' : 'normal', ...opts,
