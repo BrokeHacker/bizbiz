@@ -14,7 +14,7 @@ const REST = 80, RAISED = -48;
 export class SleeperTestScene extends Phaser.Scene {
   landscapeReady = true;
   private root!: Phaser.GameObjects.Container; private rig!: Phaser.GameObjects.Container;
-  private head!: Phaser.GameObjects.Image; private blanket!: Phaser.GameObjects.Image; private pillow!: Phaser.GameObjects.Image;
+  private head!: Phaser.GameObjects.Image; private shadow!: Phaser.GameObjects.Ellipse; private blanket!: Phaser.GameObjects.Image; private pillow!: Phaser.GameObjects.Image;
   private arm!: Phaser.GameObjects.Image; private arm2!: Phaser.GameObjects.Image;
   private mood: Mood = 'sleep'; private busy = false; private tint = 0; private zoom = 2; private upright = false;
   private shake = 0; private armBase = REST; private armBaseScale = 0.6;
@@ -32,12 +32,13 @@ export class SleeperTestScene extends Phaser.Scene {
     this.root = this.add.container(cx, cy - 40);
     this.rig = this.add.container(0, -94); this.root.add(this.rig);
     this.pillow = this.add.image(0, 0, 'mm_pillow').setScale(1.2);
+    this.shadow = this.add.ellipse(5, 10, 104, 108, 0x1a1530, 0.28);
     // bras lointain (rage seulement) : sous la couverture, côté droit
-    this.arm2 = this.add.image(62, 60, 'mm_arm_fist').setOrigin(0.04, 0.5).setScale(0.6, -0.6).setAngle(REST).setVisible(false);
-    this.blanket = this.add.image(0, 46, 'mm_blanket').setOrigin(0.5, 0);
-    this.arm = this.add.image(-62, 60, 'mm_arm_fist').setOrigin(0.04, 0.5).setScale(0.6).setAngle(REST);
-    this.head = this.add.image(0, -4, 'mm_head_sleep');
-    this.rig.add([this.pillow, this.arm2, this.blanket, this.arm, this.head]);
+    this.arm2 = this.add.image(62, 56, 'mm_arm_fist').setOrigin(0.145, 0.5).setScale(0.6).setFlipY(true).setAngle(180 - REST).setVisible(false);
+    this.blanket = this.add.image(0, 58, 'mm_blanket').setOrigin(0.5, 0);
+    this.arm = this.add.image(-62, 56, 'mm_arm_fist').setOrigin(0.145, 0.5).setScale(0.6).setAngle(REST);
+    this.head = this.add.image(0, 0, 'mm_head_sleep').setOrigin(0.5, 0.9);
+    this.rig.add([this.pillow, this.shadow, this.arm2, this.blanket, this.arm, this.head]);
     this.apply();
 
     this.makeButtons(v);
@@ -80,7 +81,7 @@ export class SleeperTestScene extends Phaser.Scene {
   private sting() {
     if (this.busy) return; this.busy = true; const prev = this.mood;
     this.head.setTexture('mm_head_pain');
-    this.tweens.add({ targets: this.head, x: { from: -3, to: 3 }, duration: 45, yoyo: true, repeat: 5, onComplete: () => this.head.setX(0) });
+    this.tweens.add({ targets: this.head, angle: { from: -6, to: 6 }, duration: 55, yoyo: true, repeat: 5, onComplete: () => this.head.setAngle(0) });
     this.tweens.add({ targets: this.blanket, scaleY: 1.03, duration: 120, yoyo: true });
     this.time.delayedCall(650, () => { this.busy = false; this.head.setTexture('mm_head_' + (prev === 'pain' ? 'sleep' : prev)); });
   }
@@ -94,9 +95,10 @@ export class SleeperTestScene extends Phaser.Scene {
     this.tweens.chain({
       targets: o,
       tweens: [
+        { a: REST + 14, s: 0.58, duration: 140, ease: 'Sine.easeOut', onUpdate: upd },
         { a: RAISED, s: 0.78, duration: 260, ease: 'Sine.easeOut', onUpdate: upd },
         { a: RAISED, s: 0.8, duration: 160, onUpdate: upd },
-        { a: -22, s: 0.64, duration: 90, ease: 'Quad.easeIn', onUpdate: upd, onComplete: () => { this.cameras.main.shake(110, 0.004); this.head.setTexture('mm_head_pain'); this.tweens.add({ targets: this.head, x: { from: -4, to: 4 }, duration: 40, yoyo: true, repeat: 3, onComplete: () => this.head.setX(0) }); } },
+        { a: -22, s: 0.64, duration: 90, ease: 'Quad.easeIn', onUpdate: upd, onComplete: () => { this.cameras.main.shake(110, 0.004); this.head.setTexture('mm_head_pain'); this.head.setAngle(14); this.tweens.add({ targets: this.head, angle: 0, duration: 420, ease: 'Back.easeOut' }); } },
         { a: -22, s: 0.6, duration: 220, onUpdate: upd },
         { a: REST, s: 0.6, duration: 380, ease: 'Sine.easeInOut', onUpdate: upd, onComplete: () => { this.arm.setTexture('mm_arm_fist'); this.busy = false; this.head.setTexture('mm_head_' + (prev === 'pain' ? 'sleep' : prev === 'sleep' ? 'groggy' : prev)); this.mood = prev === 'sleep' ? 'groggy' : prev; } },
       ],
@@ -106,15 +108,17 @@ export class SleeperTestScene extends Phaser.Scene {
   update(t: number) {
     const s = t / 1000, br = Math.sin(s * 1.9);
     const amp = this.mood === 'sleep' ? 1 : this.mood === 'rage' ? 2.4 : 1.4;
-    this.blanket.setScale(1 + 0.007 * br * amp, 1 + 0.011 * br * amp);
-    this.pillow.setScale(1.2, 1.2 * (1 + 0.002 * br));
-    if (!this.busy) {
-      this.head.setY(-4 + (this.mood === 'sleep' ? 0.8 : 0.5) * br);
-      if (this.mood === 'rage') { this.head.setX(Math.sin(s * 60) * 1.8); this.head.setAngle(Math.sin(s * 47) * 2); }
-      else if (!this.busy) { this.head.setX(0).setAngle(this.mood === 'sleep' ? Math.sin(s * 0.7) * 0.8 : 0); }
-      const rr = this.mood === 'rage';
-      this.arm.setAngle(rr ? -78 + Math.sin(s * 22) * 10 : REST + 0.6 * br).setScale(rr ? 0.62 : 0.6);
-      if (rr) this.arm2.setAngle(78 + Math.sin(s * 19) * 10).setScale(0.62, 0.62).setFlipY(true).setAngle(-78 + Math.sin(s * 19) * 10);
-    }
+    this.blanket.setScale(1 + 0.006 * br * amp, 1 + 0.01 * br * amp);
+    if (this.busy) return;
+    const rr = this.mood === 'rage';
+    // la tête pivote autour du cou (origine basse) : elle ne flotte plus
+    this.head.setPosition(0, 44).setAngle(rr ? Math.sin(s * 40) * 1.6 : this.mood === 'sleep' ? Math.sin(s * 0.7) * 0.6 : 0);
+    if (rr) {
+      // trépigne : chaque poing se lève puis s'abat sur la couverture, en alternance
+      const hit = (ph: number) => { const k = Math.max(0, Math.sin(s * 11 + ph)); return k * k; };
+      const a = hit(0), b = hit(Math.PI);
+      this.arm.setAngle(70 - 100 * a).setScale(0.6 + 0.08 * a);
+      this.arm2.setAngle(180 - (70 - 100 * b)).setScale(0.6 + 0.08 * b);
+    } else this.arm.setAngle(REST + 0.6 * br).setScale(0.6);
   }
 }
