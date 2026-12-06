@@ -133,8 +133,13 @@ export class GameScene extends Phaser.Scene {
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       const mouse = isMouse(p);
+      // Doigt toujours posé mais « perdu » (sortie de l'écran, touchcancel iOS…) : on le reprend au vol au lieu de figer le moustique.
+      if (!mouse && this.steer === null && p.isDown && !overHud(p) && !inBiteZone(p)) {
+        this.steer = p.id;
+        if (view(this).wide && opt().pilot === 'joy') { JOY.on = true; if (opt().joy !== 'fixed') { JOY.ox = p.x; JOY.oy = p.y; JOY.dx = JOY.dy = 0; } }
+      }
       if (this.steer === p.id && !mouse) {
-        if (!p.isDown) { this.steer = null; return; } // doigt levé sans « pointerup » (appel, notification…)
+        if (!p.isDown) { release(p); return; } // doigt levé sans « pointerup » (appel, notification…)
         if (JOY.on) { joyMove(p); return; }
         aim(p); // le doigt qui pilote peut glisser partout, même sur PIQUER : sinon le coin bas-droit est inatteignable (coffres)
         return;
@@ -144,7 +149,8 @@ export class GameScene extends Phaser.Scene {
     });
     this.input.on('pointerup', release);
     this.input.on('pointerupoutside', release);
-    this.input.on('gameout', () => release());
+    // Le pouce qui déborde du jeu ne doit pas lâcher le joystick : seule la souris est concernée par « gameout ».
+    this.input.on('gameout', () => { if (!touchSeen) release(); });
     const cancel = () => release();
     this.game.canvas.addEventListener('touchcancel', cancel);
     this.events.once('shutdown', () => this.game.canvas.removeEventListener('touchcancel', cancel));

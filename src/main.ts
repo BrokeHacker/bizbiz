@@ -51,7 +51,7 @@ async function start() {
     backgroundColor: '#0b0d1a',
     pixelArt: true,
     scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.CENTER_BOTH },
-    input: { activePointers: 3 },
+    input: { activePointers: 5 },
     scene: [BootScene, LandingScene, MenuScene, ChampionsScene, BriefScene, GameScene, EndScene, DexScene, ChaptersScene, MapScene, ShopScene, ContinueScene, PauseScene, WheelScene, LivesScene, PassScene, AuthScene, ProfileScene, OnlineScene, SettingsScene],
   });
   // Paysage partout (façon Brawl Stars). Écran tenu en portrait : le jeu s'affiche déjà tourné.

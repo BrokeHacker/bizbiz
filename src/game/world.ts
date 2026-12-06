@@ -362,7 +362,18 @@ export class World {
     else if (pl.free(nx, m.y, o)) { m.x = nx; m.vy *= 0.5; }
     else if (pl.free(m.x, ny, o)) { m.y = ny; m.vx *= 0.5; }
     else { m.vx *= -0.3; m.vy *= -0.3; }
-    if (!pl.free(m.x, m.y, o)) { const s = pl.snap(m.x, m.y, this.mRoom); m.x = s.x; m.y = s.y; m.vx = 0; m.vy = 0; }
+    if (!pl.free(m.x, m.y, o)) {
+      // Coincé (porte refermée, meuble, rafale…) : on ressort au point libre le plus proche, sans tuer l'élan —
+      // avant, le moustique pouvait rester figé indéfiniment s'il atterrissait dans un meuble.
+      let s = pl.snap(m.x, m.y, this.mRoom);
+      if (!pl.free(s.x, s.y, o)) {
+        found: for (let r = 10; r <= 260; r += 10) for (let i = 0; i < 24; i++) {
+          const a = i / 24 * Math.PI * 2, x = m.x + Math.cos(a) * r, y = m.y + Math.sin(a) * r;
+          if (pl.free(x, y, o)) { s = { x, y }; break found; }
+        }
+      }
+      m.x = s.x; m.y = s.y; m.vx *= 0.3; m.vy *= 0.3;
+    }
     const r = pl.roomAt(m.x, m.y); if (r >= 0 && pl.air[r] && m.y >= pl.air[r].y0) this.mRoom = m.room = r;
   }
 
