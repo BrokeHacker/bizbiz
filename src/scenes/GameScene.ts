@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import '../voice';
+import { preloadVoices } from '../voice';
 import { loseLife } from '../lives';
 import { resolveLevel, mulberry, type LvData } from '../data/levels';
 import { World } from '../game/world';
@@ -76,7 +76,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.room && this.world.chest) this.world.placeChest(this.world.chest.tier);
     this.steer = null; this.ended = false;
     // Bzzrawl! se joue en musique ; les autres modes restent silencieux (on doit entendre les dormeurs).
-    sfx.unlock(); if (this.world.brawl) music.play('brawl'); else music.stop();
+    sfx.unlock(); if (this.world.brawl) music.play('brawl'); else music.stop(); preloadVoices();
     this.cameras.main.fadeIn(180, 11, 13, 26);
 
     // Le doigt cache le moustique : sur tactile, on vise un peu au-dessus du doigt.

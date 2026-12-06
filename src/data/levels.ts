@@ -35,6 +35,29 @@ export const THROW: Record<string, ThrowDef> = {
   spray:   { name: 'Spray', speed: 520, r: 16, wind: 0.75, cloud: 78, cloudT: 2.6, hit: 'ASPHYXIÉ !' },
 };
 
+/**
+ * Répliques parlées des lanceurs. Chaque réplique a un id : si un fichier
+ * src/assets/voices/<voix>-<id>.mp3 existe (voix = homme | femme), on le joue ; sinon voix synthétique.
+ */
+export interface VLine { id: string; t: string }
+export const VOICE_AIM: VLine[] = [
+  { id: 'tiens', t: 'Tiens, prends ça !' },
+  { id: 'avoir', t: "J'vais t'avoir !" },
+  { id: 'reviens', t: 'Reviens ici, toi !' },
+  { id: 'bouge', t: 'Bouge pas !' },
+  { id: 'voler', t: 'Ça va voler !' },
+  { id: 'prieres', t: 'Fais tes prières !' },
+];
+export const VOICE_AIM_OBJ: Record<string, VLine[]> = {
+  slipper: [{ id: 'savate', t: 'Prends ma savate !' }],
+  boot: [{ id: 'pompe', t: 'Coup de pompe !' }],
+  pillow: [{ id: 'oreiller', t: "Bataille d'oreiller !" }],
+  spray: [{ id: 'spray', t: 'Pschiiit ! Insecticide !' }],
+};
+export const VOICE_THROW: VLine[] = [
+  { id: 'hiya', t: 'HIYA !' }, { id: 'vlan', t: 'ET VLAN !' }, { id: 'paf', t: 'PAF !' }, { id: 'hop', t: 'HOP !' },
+];
+
 /** Cri du lanceur pendant la visée, selon l'objet (une réplique tirée au hasard). */
 export const THROW_SHOUT: Record<string, string[]> = {
   slipper: ['Goûte ma savate !', 'Pantoufle guidée !'],
