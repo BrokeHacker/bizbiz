@@ -67,7 +67,7 @@ export class LandingScene extends Phaser.Scene {
     logo(this, RX, Y0 + 196, 9);
     text(this, RX, Y0 + 262, 'Tu es un moustique. Ils veulent dormir.', 19, T.dim, { wordWrap: { width: v.VW * 0.4 } });
     // Son : actif dès le premier contact n'importe où sur l'écran
-    const hint = text(this, RX, Y0 + 420, 'Touche l\'écran pour le son', 17, T.gold);
+    const hint = text(this, RX, Y0 + 492, 'Touche l\'écran pour le son', 17, T.gold);
     this.tweens.add({ targets: hint, alpha: 0.3, duration: 600, yoyo: true, repeat: -1 });
     const mute = this.add.image(v.x1 - 36, v.y0 + 36, sfx.muted ? 'speaker_off' : 'speaker').setScale(1.4).setDepth(5).setInteractive({ useHandCursor: true });
     const sound = () => { sfx.unlock(); music.play(); hint.destroy(); };
@@ -85,6 +85,7 @@ export class LandingScene extends Phaser.Scene {
     };
     const btn = button(this, RX, Y0 + 336, 'ENTRER', go, { w: 280, h: 70, size: 30 });
     this.tweens.add({ targets: btn, scale: 1.06, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    button(this, RX, Y0 + 430, 'TEST MAMIE JO', () => { sfx.unlock(); this.scene.start('SleeperTest'); }, { w: 280, h: 56, size: 22 });
     this.input.keyboard?.once('keydown-ENTER', go);
     this.input.keyboard?.once('keydown-SPACE', go);
   }

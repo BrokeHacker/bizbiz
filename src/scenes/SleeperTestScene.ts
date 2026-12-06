@@ -62,6 +62,7 @@ export class SleeperTestScene extends Phaser.Scene {
       ['Couleur', () => { this.tint = (this.tint + 1) % TINTS.length; this.blanket.setTint(TINTS[this.tint]); }],
       ['Taille', () => { this.zoom = this.zoom === 2 ? 3 : this.zoom === 3 ? 0.5 : this.zoom === 0.5 ? 1 : 2; this.apply(); }],
       ['Vue', () => { this.upright = !this.upright; this.apply(); }],
+      ['Retour', () => this.scene.start('Landing')],
     ];
     const gap = 14; let x = v.x0 + 20;
     const ts = items.map(([l, cb]) => this.btn(0, v.y1 - 16, l, cb));
