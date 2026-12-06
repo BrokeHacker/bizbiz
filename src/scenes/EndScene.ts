@@ -262,6 +262,7 @@ export class EndScene extends Phaser.Scene {
       this.tweens.add({ targets: b, scale: 1, duration: 300, delay: 900, ease: 'Back.out' });
       this.tweens.add({ targets: b, alpha: 0, duration: 400, delay: 4200 });
     }
+    if (d.chest) chestSfx.prepare(TIER_ORDER.indexOf(d.chest.tier as Tier));
     if (d.chest) this.time.delayedCall(1100, () => this.reveal(d.chest!.tier as Tier, d.chest!.loot));
   }
 
@@ -282,6 +283,7 @@ export class EndScene extends Phaser.Scene {
   private reveal(tier: Tier, loot: Loot[]) {
     const v = view(this), c = this.add.container(0, 0).setDepth(40);
     const info = TIERS_INFO[tier], rank = TIER_ORDER.indexOf(tier), col = info.glow;
+    chestSfx.prepare(rank);
     const CX = W / 2, CY = v.y0 + v.VH * 0.56, skin = equipped('chest');
     const bg = this.add.graphics().fillStyle(0x05040c, 1).fillRect(v.x0, v.y0, v.VW, v.VH); c.add(bg);
     c.add(this.add.zone(v.x0, v.y0, v.VW, v.VH).setOrigin(0).setInteractive());

@@ -1,6 +1,17 @@
 import { sfx } from './audio';
 import { fxOn } from './settings';
 import { Mix, hz, midi } from './music2';
+import orUrl from './assets/sfx/chest_or.mp3?url';
+
+/** Bruitages enregistrés par rareté (rang 0 bois … 3 or) : remplacent l'explosion synthétisée. */
+const BURST_FILE: Record<number, string> = { 3: orUrl };
+const files = new Map<number, Promise<AudioBuffer | null>>();
+function fileFor(rank: number) {
+  const ac = sfx.ctx, url = BURST_FILE[rank]; if (!ac || !url) return null;
+  if (!files.has(rank)) files.set(rank, fetch(url).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).catch(() => null));
+  return files.get(rank)!;
+}
+const ready = new Map<number, AudioBuffer>();
 
 /**
  * Sons de l'ouverture des coffres : tout est en do majeur pentatonique, pour que chaque son « tombe juste »
@@ -61,8 +72,15 @@ export const chestSfx = {
     // nappe de suspense (sol7 sus) qui gonfle et se résoudra dans l'explosion
     m.pad(t, ['G3', 'C4', 'D4', 'F4'].map(n), sec, 0.035, 1600);
   },
-  /** Explosion : boum, accord majeur éclatant, cascade de cloches ; fanfare pour les coffres en or. */
+  /** À appeler dès que le coffre apparaît : charge à l'avance le bruitage enregistré de sa rareté. */
+  prepare(rank: number) { fileFor(rank)?.then(b => { if (b) ready.set(rank, b); }); },
+  /** Explosion : bruitage enregistré s'il existe, sinon version synthétisée (boum, accord, cascade, fanfare). */
   burst(rank: number) {
+    const buf = ready.get(rank), ac = sfx.ctx;
+    if (buf && ac && fxOn() && !ovr) {
+      const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf; g.gain.value = 0.9;
+      s.connect(g); g.connect(ac.destination); s.start(); return;
+    }
     const x = M(); if (!x) return; const { m, t } = x;
     m.kick(t, 1, 0); m.tom(t, 70, 0.5); m.crash(t, 0.07 + rank * 0.02); 
     const hold = 1.1 + rank * 0.35;
