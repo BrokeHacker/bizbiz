@@ -16,6 +16,7 @@ import { GAP } from './rooms';
 import { LIGHTMAPS } from '../data/lightmaps';
 import { view, type View } from '../view';
 import type { World, Person } from './world';
+import { BodySim, ik2 } from './body';
 import { LIVE, isUnlocked, count, type BId } from '../boosters';
 import { NESTS, KING, TEAM_COL, TEAM_CSS, TEAM_NAME } from '../data/brawl';
 import { PERKS } from '../powers';
@@ -290,73 +291,147 @@ export class Renderer {
       P.circle(hx0, p.y, 22, 0x000000, 0.25);
       return;
     }
-    const ex0 = clamp(p.exposedT / 0.3, 0, 1), pj = p.pj || 0xe7e2f5;
+    this.drawLying(p);
+  }
+
+  /** Corps animés (ressorts + IK), un par dormeur — voir body.ts. */
+  private bodies = new WeakMap<Person, BodySim>();
+  private body(p: Person) { let b = this.bodies.get(p); if (!b) this.bodies.set(p, b = new BodySim(p)); return b; }
+
+  /** Membre avec contour : os 1 (manche) puis os 2 (peau). */
+  private limb(P: Painter, x0: number, y0: number, x1: number, y1: number, x2: number, y2: number, w1: number, w2: number, c1: number, c2: number) {
+    P.line(x0, y0, x1, y1, w1 + 4, INK); P.line(x1, y1, x2, y2, w2 + 4, INK);
+    P.line(x0, y0, x1, y1, w1, c1); P.line(x1, y1, x2, y2, w2, c2);
+  }
+  /** Main vue de dessus : paume + 4 doigts orientés selon l'avant-bras. Plus grosse quand elle est levée. */
+  private palm(P: Painter, x: number, y: number, ang: number, r: number, skin: number, lift: number, squash: number, shadow = true) {
+    if (shadow && lift > 0.05) P.ellipse(x + 4, y + 10 * lift + 4, r * (1 + lift * 0.2), r * 0.8, 0x000000, 0.22 * Math.min(1, lift * 2));
+    if (lift < 0.05 && squash < 0.05 && r < 8.5) { P.circle(x, y, r + 2, INK); P.circle(x, y, r, skin); return; } // main au repos : simple poing (perfs)
+    const yy = y - lift * 12, s = 1 + lift * 0.55 + squash * 0.35, R = r * s, ca = Math.cos(ang), sa = Math.sin(ang);
+    const fing = (draw: (fx: number, fy: number, fr: number) => void) => {
+      for (const o of [-0.55, -0.18, 0.18, 0.55]) draw(x + ca * R * 1.05 - sa * R * o * 1.25, yy + sa * R * 1.05 + ca * R * o * 1.25, R * 0.36);
+      draw(x + ca * R * 0.2 + sa * R * 1.0, yy + sa * R * 0.2 - ca * R * 1.0, R * 0.34); // pouce
+    };
+    fing((fx, fy, fr) => P.circle(fx, fy, fr + 2, INK)); P.circle(x, yy, R + 2, INK);
+    fing((fx, fy, fr) => P.circle(fx, fy, fr, skin)); P.circle(x, yy, R, skin);
+    P.circle(x - ca * R * 0.3, yy - sa * R * 0.3 - R * 0.25, R * 0.35, 0xffffff, 0.12);
+  }
+
+  private drawLying(p: Person) {
+    const P = this.gPeople, w = this.w, d = p.dir, g = w.geo(p), B = this.body(p).stepLying(p, w), t = w.t;
+    const ex0 = clamp(p.exposedT / 0.3, 0, 1), pj = p.pj || 0xe7e2f5, rage = p.state === 'rage';
+    const qx = Math.sin(t * 53) * 2.5 * B.quiver, qy = Math.cos(t * 47) * 2 * B.quiver, lx = B.lean.x * 0.5, ly = B.lean.y * 0.5;
+    const br = B.breath, chest = p.state === 'sleep' ? 3.5 : 2;
+
+    // --- Bras lointain (côté −y) : dessiné AVANT la couverture, seule la main dépasse au repos.
+    const a2 = B.a2, f2 = Math.atan2(a2.hy - a2.ey, a2.hx - a2.ex);
+    this.limb(P, B.sh2.x, B.sh2.y, a2.ex, a2.ey, a2.hx, a2.hy, 14, 12, pj, p.skin);
+    this.palm(P, a2.hx, a2.hy, f2, 8, p.skin, rage ? 0.3 : 0, 0, false);
+
+    // --- Torse découvert (canicule, lancer…) : haut de pyjama + ventre, qui gonfle avec la respiration.
     if (ex0 > 0) {
-      const t1 = g.hx + 18 * d, t2 = p.x + 84 * d;
-      P.box(Math.min(t1, t2), p.y - 40, Math.abs(t2 - t1), 80, 18, pj);
-      const b1 = p.x - 48 * d, b2 = p.x + 60 * d;
-      P.rrect(Math.min(b1, b2), p.y - 22, Math.abs(b2 - b1), 28, 12, p.skin);
-      P.rect(p.x + 8 * d - 2, p.y - 10, 3, 3, 0x000000, 0.35);
+      const t1 = g.hx + 18 * d + lx, t2 = p.x + 84 * d + lx;
+      P.box(Math.min(t1, t2), p.y - 40 - br * chest * 0.5 + ly, Math.abs(t2 - t1), 80 + br * chest, 18, pj);
+      const b1 = p.x - 48 * d + lx, b2 = p.x + 60 * d + lx, bh = 28 + br * chest;
+      P.ellipse((b1 + b2) / 2, p.y - 8 + ly, Math.abs(b2 - b1) / 2, bh / 2 + 2, p.skin);
+      P.rect(p.x + 8 * d - 2 + lx, p.y - 10 + ly, 3, 3, 0x000000, 0.35);
     }
-    const bx1 = g.hx + 22 * d + ex0 * 136 * d, bx2 = p.x + 116 * d, bl = Math.min(bx1, bx2), bw = Math.abs(bx2 - bx1);
-    const br = p.state === 'sleep' ? Math.round(Math.sin(w.t * 2 + p.x)) * 3 : 0;
-    P.box(bl, p.y - 46 - br, bw, 92 + br * 2, p.furn === 'bag' ? 36 : 14, p.blanket);
+
+    // --- Couverture : volume du buste (respire), bosses des pieds, plis qui bougent.
+    const bx1 = g.hx + 22 * d + ex0 * 136 * d + qx, bx2 = p.x + 116 * d + qx, bl = Math.min(bx1, bx2), bw = Math.abs(bx2 - bx1);
+    const top = p.y - 46 + qy, hgt = 92, bag = p.furn === 'bag';
+    const lumpX = bx1 + 40 * d, lumpRY = 51 + br * chest * 1.4, footX = p.x + 114 * d + qx;
+    const showLump = ex0 < 0.5, showFeet = bw > 90;
+    // contour
+    P.rrect(bl - 2, top - 2, bw + 4, hgt + 4, (bag ? 36 : 14) + 2, INK);
+    if (showLump) P.ellipse(lumpX + lx * 0.6, p.y + qy + ly * 0.4, 36, lumpRY + 2, INK);
+    if (showFeet) for (const s of [-1, 1]) P.ellipse(footX, p.y + 18 * s + qy, 12, 16, INK);
+    // remplissage
+    P.rrect(bl, top, bw, hgt, bag ? 36 : 14, p.blanket);
+    if (showLump) P.ellipse(lumpX + lx * 0.6, p.y + qy + ly * 0.4, 34, lumpRY, p.blanket);
+    if (showFeet) for (const s of [-1, 1]) P.ellipse(footX, p.y + 18 * s + qy, 10, 14, p.blanket);
+    // plis (ondulent légèrement avec le souffle)
+    for (const [o, k] of [[-24, 0.5], [4, 0.35], [26, 0.6]] as const) {
+      const xa = p.x - 10 * d + qx, xb = p.x + 40 * d + qx, xc = p.x + 84 * d + qx, yo = p.y + o + qy, wv = br * 2 * k;
+      if ((xa - bl) * d < 0 && ex0 > 0) continue;
+      P.line(xa, yo + wv, xb, yo - 5 + wv, 3, 0x000000, 0.16); P.line(xb, yo - 5 + wv, xc, yo + 2 - wv, 3, 0x000000, 0.13);
+    }
+    if (showLump) { P.ellipse(lumpX - 8 * d + lx * 0.6, p.y - 20 + qy, 13, 20, 0xffffff, 0.16); P.ellipse(lumpX + 12 * d + lx * 0.6, p.y + 24 + qy, 16, 14, 0x000000, 0.1); }
+    P.rect(d > 0 ? bl + 6 : bl + bw - 18, top + 6, 12, 80, 0xffffff, 0.13);
+    P.rect(bl + 6, top + 76, bw - 12, 6, 0x000000, 0.15);
+    // revers du drap près du cou
+    if (ex0 < 1) { P.rrect(Math.min(bx1, bx1 + 14 * d), top + 2, 14, hgt - 4, 6, 0xffffff, 0.22); }
     if (ex0 > 0) { P.line(bx1, p.y - 42, bx1 + 9 * d, p.y, 3, 0x000000, 0.22); P.line(bx1 + 9 * d, p.y, bx1, p.y + 42, 3, 0x000000, 0.22); }
-    P.rect(d > 0 ? bl + 6 : bl + bw - 18, p.y - 40, 12, 80, 0xffffff, 0.16);
-    P.rect(bl + 6, p.y + 30 - br, bw - 12, 6, 0x000000, 0.15);
 
-    const wig = p.itch > 0 ? Math.sin(w.t * 32) * 5 : 0;
-    P.line(g.ax1!, g.ay1! + wig, g.ax2!, g.ay2! - wig, 15, p.skin);
-    P.circle(g.ax2! + 4 * d, g.ay2! - wig, 9, p.skin);
-    if (p.itch > 0) for (let i = 0; i < 3; i++) P.rect(g.ax1! + (14 + i * 20) * d - 3, g.ay1! + wig * 0.5 - 5, 6, 6, 0xe0525f);
+    // --- Bras proche : manche de pyjama puis avant-bras, main qui se lève, vise et s'abat.
+    const a1 = B.a1, f1 = Math.atan2(a1.hy - a1.ey, a1.hx - a1.ex), hand = p.hand;
+    this.limb(P, B.sh.x, B.sh.y, a1.ex, a1.ey, a1.hx, a1.hy - B.lift * 6, 15, 13, pj, p.skin);
+    this.palm(P, a1.hx, a1.hy, f1, 9, p.skin, B.lift, B.squash);
+    if (p.itch > 0 && !hand) for (let i = 0; i < 3; i++) P.rect(p.x + (-6 + i * 14) * d - 3, p.y + 2 + Math.sin(t * 30 + i) * 3, 6, 6, 0xe0525f);
+    if (hand && hand.phase === 'wind') { // traînée de vitesse quand la main s'emballe
+      const v = Math.hypot(this.body(p).hand.vx, this.body(p).hand.vy);
+      if (v > 260) for (let k = 1; k <= 3; k++) P.circle(a1.hx - this.body(p).hand.vx * 0.012 * k, a1.hy - B.lift * 12 - this.body(p).hand.vy * 0.012 * k, 10 - k * 2, 0xffffff, 0.18);
+    }
 
-    const rage = p.state === 'rage';
-    P.circle(g.e1x, g.e1y, 7, p.skin); P.circle(g.e2x, g.e2y, 7, p.skin);
-    P.circle(g.hx - 8 * d, g.hy, 26, p.hair);
-    P.circle(g.hx + 3 * d, g.hy, 22, rage ? 0xe8726a : p.skin);
-    const ex = g.hx;
+    // --- Tête : roule, sursaute, regarde le moustique.
+    const ox = B.head.x + lx * 0.8, oy = B.head.y + ly * 0.8, hx = g.hx + ox, hy = g.hy + oy, e1y = g.e1y + oy, e2y = g.e2y + oy, eX = g.e1x + ox;
+    P.circle(eX, e1y, 9, INK); P.circle(eX, e2y, 9, INK);
+    P.circle(eX, e1y, 7, p.skin); P.circle(eX, e2y, 7, p.skin);
+    P.circle(hx - 8 * d, hy, 28, INK); P.circle(hx - 8 * d, hy, 26, p.hair);
+    P.circle(hx + 3 * d, hy, 22, rage ? 0xe8726a : p.skin);
+    P.circle(hx + 6 * d, hy - 9, 6, 0xffffff, 0.12);
+    const ex = hx;
     if (p.state === 'sleep') {
-      for (const s of [-8, 8]) { P.rect(ex - 1, g.hy + s - 4, 3, 9, 0x3a2a25); P.rect(ex + 2 * d - 1, g.hy + s - 4, 3, 3, 0x3a2a25); P.rect(ex + 2 * d - 1, g.hy + s + 3, 3, 3, 0x3a2a25); }
-      P.rect(g.hx + 14 * d - 2, g.hy - 2, 5, 5, 0x9a5a50);
+      if (B.flinch > 0.25) for (const s of [-8, 8]) { P.line(ex - 3 * d, hy + s - 4, ex + 3 * d, hy + s, 3, 0x3a2a25); P.line(ex + 3 * d, hy + s, ex - 3 * d, hy + s + 4, 3, 0x3a2a25); }
+      else for (const s of [-8, 8]) { P.rect(ex - 1, hy + s - 4, 3, 9, 0x3a2a25); P.rect(ex + 2 * d - 1, hy + s - 4, 3, 3, 0x3a2a25); P.rect(ex + 2 * d - 1, hy + s + 3, 3, 3, 0x3a2a25); }
+      const mo = 2.5 + Math.max(0, br) * 1.5 + B.flinch * 3;
+      P.ellipse(hx + 14 * d, hy, mo * 0.8, mo, 0x9a5a50);
     } else {
-      const m = w.m;
+      const m = w.m, wide = 6 + B.flinch * 2;
       for (const s of [-8, 8]) {
-        P.circle(ex, g.hy + s, 6, 0xffffff);
-        const a = Math.atan2(m.y - (g.hy + s), m.x - ex);
-        P.rect(ex + Math.cos(a) * 2.5 - 2, g.hy + s + Math.sin(a) * 2.5 - 2, 5, 5, 0x111111);
+        P.circle(ex, hy + s, wide, 0xffffff);
+        const a = Math.atan2(m.y - (hy + s), m.x - ex);
+        P.rect(ex + Math.cos(a) * 2.5 - 2, hy + s + Math.sin(a) * 2.5 - 2, 5, 5, 0x111111);
       }
-      if (rage || p.hand) for (const s of [-8, 8]) P.line(ex - 8 * d, g.hy + s - 6 * Math.sign(s), ex - 6 * d, g.hy + s + 5 * Math.sign(s), 3, 0x2a1a16);
-      P.ellipse(g.hx + 14 * d, g.hy, rage ? 6 : 3, rage ? 8 : 5, 0x5a2020);
+      if (rage || hand) for (const s of [-8, 8]) P.line(ex - 8 * d, hy + s - 6 * Math.sign(s), ex - 6 * d, hy + s + 5 * Math.sign(s), 3, 0x2a1a16);
+      P.ellipse(hx + 14 * d, hy, rage ? 6 : 3 + B.flinch * 2, rage ? 8 : 5 + B.flinch * 2, 0x5a2020);
     }
     if (p.headset > 0) {
-      const tilt = p.headset === 1 ? 8 : 0, cx = g.hx - 4 * d + tilt * d, cy = g.hy;
+      const tilt = p.headset === 1 ? 8 : 0, cx = hx - 4 * d + tilt * d, cy = hy;
       P.shape(cx - 31, cy - 31, cx + 31, cy + 31, (x, y) => { const r = Math.hypot(x - cx, y - cy); return r >= 24 && r <= 30 && (x - cx) * d <= 0; }, 0x222034);
-      for (const [ex2, ey2] of [[g.e1x, g.e1y - 2], [g.e2x, g.e2y + 2]]) { P.circle(ex2 + tilt * d, ey2, 11, 0xe53950); P.circle(ex2 + tilt * d, ey2, 5, 0x222034); }
+      for (const [ex2, ey2] of [[eX, e1y - 2], [eX, e2y + 2]]) { P.circle(ex2 + tilt * d, ey2, 11, 0xe53950); P.circle(ex2 + tilt * d, ey2, 5, 0x222034); }
     }
   }
 
   /* ================= Dormeurs debout (vue de dessus) ================= */
-  private drawStanding(p: Person) {
+  private standSims = new WeakMap<object, BodySim>();
+  private drawStanding(p: Person, key: object = p) {
     const S = this.gStand, f = p.face || 0, rage = p.state === 'rage', cf = Math.cos(f), sf = Math.sin(f);
+    let sim = this.standSims.get(key); if (!sim) this.standSims.set(key, sim = new BodySim(p));
+    const B = sim.stepStanding(p, this.w), t = this.w.t;
     let k = 1;
     if (p.pose === 'rising') k = 0.75 + 0.25 * Math.min(1, p.poseT / 0.45);
     if (p.pose === 'lowering') k = 1 - 0.25 * Math.min(1, p.poseT / 0.45);
-    const L = (lx: number, ly: number): [number, number] => [p.sx + (lx * cf - ly * sf) * k, p.sy + (lx * sf + ly * cf) * k];
-    const sw = Math.sin(p.walk) * 9;
+    const shk = rage ? Math.sin(t * 45) * 2 : 0, lean = B.squash * 6;
+    const L = (lx: number, ly: number): [number, number] => [p.sx + shk + ((lx + lean) * cf - ly * sf) * k, p.sy + ((lx + lean) * sf + ly * cf) * k];
+    const sw = Math.sin(p.walk) * 9, bw = 1 + B.breath * 0.04;
     S.ellipse(p.sx + 5, p.sy + 8, 44 * k, 34 * k, 0x000000, 0.3);
-    for (const s of [1, -1]) { const [x, y] = L(sw * s + 2, 12 * s); S.ellipse(x, y, 11 * k, 7 * k, p.skin, 1, f); }
-    S.ellipse(p.sx, p.sy, 21 * k, 40 * k, INK, 1, f);
-    S.ellipse(p.sx, p.sy, 19 * k, 38 * k, p.pj || 0xe7e2f5, 1, f);
-    for (const s of [1, -1]) {
-      let hx = 36 - sw * s * 0.6, hy = 30 * s;
-      if (p.throwing && s === 1) { const kk = p.throwing.t / p.throwing.wind; hx = -14 - 12 * kk; hy = 34; }
-      if (p.hand && s === 1) { hx = 48; hy = 18; }
-      const [x0, y0] = L(0, 30 * s), [x1, y1] = L(hx, hy);
-      S.line(x0, y0, x1, y1, 11 * k, p.skin); S.circle(x1, y1, 7.5 * k, p.skin);
+    for (const s of [1, -1]) { const [x, y] = L(sw * s + 2, 12 * s); S.ellipse(x, y, 13 * k, 9 * k, INK, 1, f); S.ellipse(x, y, 11 * k, 7 * k, p.skin, 1, f); }
+    const [cx, cy] = L(0, 0);
+    S.ellipse(cx, cy, 21 * k * bw, 41 * k * bw, INK, 1, f);
+    S.ellipse(cx, cy, 19 * k * bw, 39 * k * bw, p.pj || 0xe7e2f5, 1, f);
+    S.ellipse(...L(-4, -10), 9 * k, 22 * k, 0xffffff, 0.1, f);
+    // Bras : épaule → coude → main, mains à ressort (repère local du corps).
+    for (const [s, hs] of [[1, sim.hl], [-1, sim.hr]] as const) {
+      const [shx, shy] = L(0, 28 * s), [tx, ty] = L(hs.x, hs.y);
+      const a = ik2(shx, shy, tx, ty, 24 * k, 24 * k, s > 0 ? 1 : -1, 1.5);
+      this.limb(S, shx, shy, a.ex, a.ey, a.hx, a.hy, 11 * k, 10 * k, p.pj || 0xe7e2f5, p.skin);
+      const big = s === 1 && p.hand ? (p.hand.phase === 'wind' ? 0.6 : 0) : 0;
+      this.palm(S, a.hx, a.hy, Math.atan2(a.hy - a.ey, a.hx - a.ex), 6.5 * k, p.skin, big, s === 1 ? B.squash : 0);
     }
     const [e1x, e1y] = L(0, 20), [e2x, e2y] = L(0, -20), [hx, hy] = L(-3, 0), [fx, fy] = L(9, 0);
     S.circle(e1x, e1y, 7 * k, p.skin); S.circle(e2x, e2y, 7 * k, p.skin);
-    S.circle(hx, hy, 21 * k, p.hair);
+    S.circle(hx, hy, 23 * k, INK); S.circle(hx, hy, 21 * k, p.hair);
     S.ellipse(fx, fy, 10 * k, 15 * k, rage ? 0xe8726a : p.skin, 1, f);
     if (p.headset > 0) for (const [x, y] of [[e1x, e1y], [e2x, e2y]]) S.circle(x, y, 9, 0xe53950);
     this.overTxt.get(p.name, p.sx, p.sy - 50, 14, '#e8e4ff');
@@ -384,16 +459,18 @@ export class Renderer {
     }
 
     const h = p.hand;
+    // Couché : le vrai bras atteint la cible (IK étirable) → plus besoin de la main fantôme.
+    const real = !!h && p.pose === 'lying' && dist(h.x, h.y, p.x - 58 * d, p.y + 30) < 165;
     if (h) {
       if (h.phase === 'wind') {
         const k = h.t / h.wind;
         O.circle(h.x, h.y, 46, 0xff3c50, 0.08 + 0.22 * k);
         O.ring(h.x, h.y, 46, 3, 0xff5a6e, 0.4 + 0.6 * k, 9, w.t * 30);
         O.ring(h.x, h.y, 46 * (1 - k) + 6, 2, 0xffc8c8, 0.7);
-        this.overImg.get('hand', h.x, h.y - 30 * (1 - k), 0.8 + 0.4 * k, 0, 0.35 + 0.4 * k);
+        if (!real) this.overImg.get('hand', h.x, h.y - 30 * (1 - k), 0.8 + 0.4 * k, 0, 0.35 + 0.4 * k);
       } else {
         const a = 1 - h.t / 0.35;
-        this.overImg.get('hand', h.x, h.y, 1.3, 0, a);
+        if (!real) this.overImg.get('hand', h.x, h.y, 1.3, 0, a);
         for (let i = 0; i < 8; i++) { const an = i * 0.785; O.line(h.x + Math.cos(an) * 50, h.y + Math.sin(an) * 50, h.x + Math.cos(an) * 66, h.y + Math.sin(an) * 66, 3, 0xfff3c4, a); }
       }
     }
@@ -486,7 +563,7 @@ export class Renderer {
     for (const gd of w.guards) {
       const c = gd.d.cone ?? 250;
       for (const [R, al] of [[c, 0.08], [c * 0.7, 0.09], [c * 0.4, 0.11]] as const) { G.fillStyle(0xfff3b0, al); G.slice(gd.x, gd.y, R, gd.ang - 0.42, gd.ang + 0.42, false); G.fillPath(); }
-      this.drawStanding({ sx: gd.x, sy: gd.y, face: gd.ang, walk: gd.walk, pj: gd.d.pj, skin: gd.d.skin, hair: gd.d.hair, pose: 'standing', state: 'awake', name: gd.d.name, headset: 0, hand: null, throwing: null } as unknown as Person);
+      this.drawStanding({ sx: gd.x, sy: gd.y, face: gd.ang, walk: gd.walk, pj: gd.d.pj, skin: gd.d.skin, hair: gd.d.hair, pose: 'standing', state: 'awake', name: gd.d.name, headset: 0, hand: null, throwing: null, x: gd.x, y: gd.y, sw: 0 } as unknown as Person, gd);
       if (gd.bubT > 0 && gd.bubble) {
         const t = this.overTxt.get(gd.bubble, 0, 0, 15, '#1a1530', { stroke: false, ox: 0 });
         const bw = t.width + 18, x = clamp(gd.x - bw / 2, v.x0 + 6, v.x1 - bw - 6), y = gd.y - 86;
