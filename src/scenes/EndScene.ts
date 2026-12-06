@@ -22,7 +22,7 @@ import { sfx } from '../audio';
 import { chestSfx } from '../chestSfx';
 import { view } from '../view';
 import { passTier, passState, XP_PER_TIER, TIERS } from '../cosmetics';
-import { bz, text, panel, button, starfield, fadeIn, keys, SECONDARY } from '../ui';
+import { bz, text, panel, button, pxRect, starfield, fadeIn, keys, SECONDARY } from '../ui';
 import { Painter } from '../pixel/painter';
 
 interface EndData extends LvData { infected: number; mutations: number; strain: string; result: string; score: number; gemsWon?: number; lifeLost?: boolean; record: boolean; stars: boolean[]; t: number; cracks: number; bites: number; livesLost: number; passXP?: number; passUp?: boolean; unlockedNow?: string[]; chest?: { tier: string; loot: Loot[] } | null; chestLost?: boolean; net?: boolean; bs?: number[]; team?: number }
@@ -473,24 +473,30 @@ export class EndScene extends Phaser.Scene {
       const K = Math.max(0.55, Math.min(1.15, v.VH / 540, v.VW / 960)), oy = v.y0 + (v.VH - 540 * K) / 2, Y = (d: number) => oy + d * K;
       const FONTL = '"Lilita One", sans-serif', jk = this.add.container(0, 0); c.add(jk);
       // fond : rayons qui tournent + lueur dorée
-      const rg = this.add.graphics({ x: CX, y: Y(250) }); jk.add(rg);
-      for (let i = 0; i < 20; i++) { const a0 = (i / 20) * Math.PI * 2, a1 = a0 + Math.PI / 20; rg.fillStyle(i % 2 ? 0xffffff : col, i % 2 ? 0.06 : 0.22).fillTriangle(0, 0, Math.cos(a0) * 1100, Math.sin(a0) * 1100, Math.cos(a1) * 1100, Math.sin(a1) * 1100); }
-      this.tweens.add({ targets: rg, angle: 360, duration: 60000, repeat: -1 });
+      const RK = 'jrays' + col; if (this.textures.exists(RK)) this.textures.remove(RK);
+      { const ct = this.textures.createCanvas(RK, 384, 384)!, cx2 = ct.getContext(); cx2.translate(192, 192);
+        for (let i = 0; i < 20; i++) { const a0 = (i / 20) * Math.PI * 2, a1 = a0 + Math.PI / 20; cx2.fillStyle = i % 2 ? 'rgba(255,255,255,0.07)' : 'rgba(' + ((col >> 16) & 255) + ',' + ((col >> 8) & 255) + ',' + (col & 255) + ',0.24)'; cx2.beginPath(); cx2.moveTo(0, 0); cx2.lineTo(Math.cos(a0) * 300, Math.sin(a0) * 300); cx2.lineTo(Math.cos(a1) * 300, Math.sin(a1) * 300); cx2.closePath(); cx2.fill(); }
+        ct.refresh(); ct.setFilter(Phaser.Textures.FilterMode.NEAREST); }
+      const rg = this.add.image(CX, Y(250), RK).setScale(Math.max(v.VW, v.VH) * 1.6 / 384 * 1.15); jk.add(rg);
+      this.time.addEvent({ delay: 140, loop: true, callback: () => { if (rg.active) rg.angle += 3; } });
       const gl = this.add.graphics(); jk.add(gl);
       for (let r = 330 * K; r > 40; r -= 30 * K) gl.fillStyle(0xffd166, 0.05).fillCircle(CX, Y(240), r);
       // confettis
       const CF = [col, 0xffd166, 0x5ab4ff, 0xff5d73, 0x9dffbf];
-      for (let i = 0; i < 26; i++) {
-        const cx = v.x0 + Math.random() * v.VW, cy = Y(10 + Math.random() * 330), r = this.add.rectangle(cx, cy, (8 + Math.random() * 8) * K, (12 + Math.random() * 10) * K, CF[i % 5]).setAngle(Math.random() * 180).setAlpha(0);
-        jk.add(r);
+      const PX = Math.max(3, Math.round(4 * K));
+      for (let i = 0; i < 30; i++) {
+        const sz = PX * (2 + Math.floor(Math.random() * 3)), cx = Math.round((v.x0 + Math.random() * v.VW) / PX) * PX, cy = Math.round(Y(10 + Math.random() * 330) / PX) * PX;
+        const r = this.add.rectangle(cx, cy, sz, i % 3 === 0 ? sz : sz * 1.5, CF[i % 5]).setAlpha(0); jk.add(r);
         this.tweens.add({ targets: r, alpha: 1, duration: 200, delay: 200 + Math.random() * 400 });
-        this.tweens.add({ targets: r, y: cy + 40 * K, angle: r.angle + 180, duration: 1800 + Math.random() * 1200, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: Math.random() * 800 });
+        this.tweens.add({ targets: r, y: cy + 10 * PX, duration: 1800 + Math.random() * 1200, yoyo: true, repeat: -1, ease: 'Stepped', easeParams: [8], delay: Math.random() * 800 });
       }
       // bannière de rareté (inclinée) + « BUTIN ! »
-      const ban = this.add.container(CX, Y(52)).setAngle(-3).setScale(0); jk.add(ban);
+      const ban = this.add.container(CX, Y(52)).setScale(0); jk.add(ban);
       const bt = text(this, 0, 0, info.rar.toUpperCase() + ' !', Math.round(30 * K), '#ffffff', { fontFamily: FONTL, strokeThickness: Math.round(5 * K) });
       const bw = bt.width + 60 * K, bh = 48 * K, bg2 = this.add.graphics();
-      bg2.fillStyle(0x1a1530, 1).fillRoundedRect(-bw / 2, -bh / 2 + 6 * K, bw, bh, 12 * K).fillStyle(col, 1).fillRoundedRect(-bw / 2, -bh / 2, bw, bh, 12 * K).lineStyle(4 * K, 0x1a1530, 1).strokeRoundedRect(-bw / 2, -bh / 2, bw, bh, 12 * K);
+      bg2.fillStyle(0x1a1530, 1); pxRect(bg2, -bw / 2 - PX, -bh / 2 - PX + PX * 2, bw + 2 * PX, bh + 2 * PX, PX); bg2.fillStyle(0x000000, 0.35); pxRect(bg2, -bw / 2, -bh / 2 + PX * 2, bw, bh, PX);
+      bg2.fillStyle(0x1a1530, 1); pxRect(bg2, -bw / 2 - PX, -bh / 2 - PX, bw + 2 * PX, bh + 2 * PX, PX); bg2.fillStyle(col, 1); pxRect(bg2, -bw / 2, -bh / 2, bw, bh, PX);
+      bg2.fillStyle(0xffffff, 0.45).fillRect(-bw / 2 + 3 * PX, -bh / 2 + PX, bw - 6 * PX, PX).fillStyle(0x000000, 0.18).fillRect(-bw / 2 + 2 * PX, bh / 2 - 2 * PX, bw - 4 * PX, PX);
       ban.add([bg2, bt]); this.tweens.add({ targets: ban, scale: 1, duration: 320, ease: 'Back.out' });
       const bu = text(this, CX, Y(122), 'BUTIN !', Math.round(84 * K), T.gold, { fontFamily: FONTL, strokeThickness: Math.round(8 * K) }).setScale(2.2).setAlpha(0); jk.add(bu);
       this.tweens.add({ targets: bu, scale: 1, alpha: 1, duration: 340, delay: 120, ease: 'Back.out', onStart: () => this.cameras.main.shake(140, 0.006) });
@@ -502,7 +508,7 @@ export class EndScene extends Phaser.Scene {
         coin.setX(x0 + cw / 2); num.setX(x0 + cw + 16 * K); num.setText('+0'); jk.add([coin, num]);
         coin.setScale(0); num.setAlpha(0);
         this.tweens.add({ targets: coin, scale: 1.7 * K, duration: 300, delay: 380, ease: 'Back.out' });
-        this.tweens.add({ targets: coin, angle: { from: -6, to: 6 }, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+        this.tweens.add({ targets: coin, y: coin.y - 3 * PX, duration: 700, yoyo: true, repeat: -1, ease: 'Stepped', easeParams: [3] });
         this.time.delayedCall(380, () => {
           num.setAlpha(1); const n = { v: 0 };
           this.tweens.add({ targets: n, v: total, duration: 900, ease: 'Quad.out', onUpdate: () => { if (!num.active) return; num.setText('+' + bz(Math.round(n.v))); if (Math.random() < 0.5) chestSfx.tick(n.v / total); }, onComplete: () => { if (!num.active) return; num.setText('+' + bz(total)); this.tweens.add({ targets: num, scale: { from: 1.15, to: 1 }, duration: 260, ease: 'Back.out' }); } });
@@ -513,20 +519,24 @@ export class EndScene extends Phaser.Scene {
       const sc = Math.min(K, (v.VW - 40) / Math.max(1, n) / 142), tw2 = 132 * sc, th = 112 * sc, gap = 12 * sc;
       others.forEach((l, i) => {
         const x = CX + (i - (n - 1) / 2) * (tw2 + gap), special = l.k === 'item', y = Y(378);
-        const t = this.add.container(x, y).setAngle([-4, 3, -2, 4, -3][i % 5]).setScale(0); jk.add(t);
+        const t = this.add.container(x, y).setScale(0); jk.add(t);
         const gx = this.add.graphics();
-        gx.fillStyle(0x1a1530, 1).fillRoundedRect(-tw2 / 2, -th / 2 + 5 * sc, tw2, th, 18 * sc);
-        gx.fillStyle(special ? 0x1f4a35 : 0x1d1640, 1).fillRoundedRect(-tw2 / 2, -th / 2, tw2, th, 18 * sc).lineStyle(4 * sc, special ? 0x9dffbf : 0x3d3399, 1).strokeRoundedRect(-tw2 / 2, -th / 2, tw2, th, 18 * sc);
-        if (special) { gx.fillStyle(0x9dffbf, 0.12).fillCircle(0, 0, tw2 * 0.8); }
+        const p = Math.max(3, Math.round(4 * sc)), W = Math.round(tw2 / p) * p, H = Math.round(th / p) * p, X0 = -W / 2, Y0 = -H / 2, bd = special ? 0x9dffbf : 0x4b3fc4, fc = special ? 0x1f4a35 : 0x1d1640;
+        gx.fillStyle(0x000000, 0.4); pxRect(gx, X0, Y0 + 2 * p, W, H, p);
+        gx.fillStyle(0x1a1530, 1); pxRect(gx, X0 - p, Y0 - p, W + 2 * p, H + 2 * p, p);
+        gx.fillStyle(bd, 1); pxRect(gx, X0, Y0, W, H, p);
+        gx.fillStyle(fc, 1); pxRect(gx, X0 + p, Y0 + p, W - 2 * p, H - 2 * p, p);
+        gx.fillStyle(0xffffff, 0.14).fillRect(X0 + 3 * p, Y0 + p, W - 6 * p, p).fillStyle(0xffffff, 0.08).fillRect(X0 + p, Y0 + 3 * p, p, H - 6 * p);
+        if (special) for (const [dx, dy] of [[-0.38, -0.32], [0.4, -0.2], [-0.3, 0.3], [0.34, 0.34]]) gx.fillStyle(0x9dffbf, 0.8).fillRect(Math.round(dx * W / p) * p, Math.round(dy * H / p) * p, p, p);
         const ic = icon(l, 0.8 * sc / K * K); ic.setPosition(0, -th * 0.2);
         t.add([gx, ic, text(this, 0, th * 0.18, special ? 'NOUVEAU !' : short(l), Math.round(22 * sc), special ? '#9dffbf' : LCOL(l), { fontFamily: FONTL }),
           text(this, 0, th * 0.38, special ? l.item.name : KIND(l), Math.round(13 * sc), special ? '#d8ffe6' : T.dim)]);
         this.tweens.add({ targets: t, scale: 1, duration: 300, delay: 900 + i * 110, ease: 'Back.out', onStart: () => { chestSfx.pop(i, special); } });
-        if (special) this.tweens.add({ targets: t, y: y - 6 * sc, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 1400 });
+        if (special) this.tweens.add({ targets: t, y: y - 6 * sc, duration: 900, yoyo: true, repeat: -1, ease: 'Stepped', easeParams: [3], delay: 1400 });
       });
       // bouton
       this.time.delayedCall(900 + n * 110 + 250, () => {
-        const b = button(this, CX, Y(500), 'SUPER !', () => { ev.remove(); c.destroy(); }, { w: Math.round(300 * K), h: Math.round(68 * K), size: Math.round(34 * K) });
+        const b = button(this, CX, Y(500), 'SUPER !', () => { ev.remove(); c.destroy(); }, { w: Math.round(300 * K), h: Math.round(68 * K), size: Math.round(34 * K), pixel: true });
         c.add(b); this.tweens.add({ targets: b, scale: { from: 0, to: 1 }, duration: 300, ease: 'Back.out', onComplete: () => this.tweens.add({ targets: b, scale: 1.06, duration: 550, yoyo: true, repeat: -1, ease: 'Sine.inOut' }) });
       });
     };

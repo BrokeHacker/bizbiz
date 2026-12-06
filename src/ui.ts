@@ -42,7 +42,12 @@ export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: n
   return g;
 }
 
-export interface ButtonOpts { w?: number; h?: number; size?: number; fill?: number; color?: string; shadow?: number; icon?: string; iconScale?: number; font?: string }
+/** Rectangle pixel-art à coins en escalier (n = taille d'un pixel). */
+export function pxRect(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, n: number) {
+  g.fillRect(x + 2 * n, y, w - 4 * n, h).fillRect(x + n, y + n, w - 2 * n, h - 2 * n).fillRect(x, y + 2 * n, w, h - 4 * n);
+}
+
+export interface ButtonOpts { pixel?: boolean; w?: number; h?: number; size?: number; fill?: number; color?: string; shadow?: number; icon?: string; iconScale?: number; font?: string }
 
 /** Bouton biseauté (vert par défaut, bleu en secondaire) avec effet d'appui. */
 export function button(scene: Phaser.Scene, x: number, y: number, label: string, onClick: () => void, o: ButtonOpts = {}) {
@@ -65,6 +70,15 @@ export function button(scene: Phaser.Scene, x: number, y: number, label: string,
   const g = scene.add.graphics();
   const draw = (pressed: boolean) => {
     g.clear(); const dy = pressed ? 5 : 0, L = pressed ? 2 : 7, top = -h / 2 - 3;
+    if (o.pixel) {
+      const n = Math.max(2, Math.round(h / 18)), sn = (v: number) => Math.round(v / n) * n;
+      g.fillStyle(OUTC); pxRect(g, -w / 2 - n, top + dy - n, w + 2 * n, h + L + 2 * n, n);
+      g.fillStyle(lip); pxRect(g, -w / 2, top + dy, w, h + L, n);
+      g.fillStyle(face); pxRect(g, -w / 2, top + dy, w, h, n);
+      g.fillStyle(hi, 0.8).fillRect(-w / 2 + 3 * n, top + dy + n, w - 6 * n, n).fillRect(-w / 2 + n, top + dy + 3 * n, n, sn(h * 0.3));
+      g.fillStyle(0xffffff, 0.9).fillRect(-w / 2 + 4 * n, top + dy + 3 * n, 2 * n, n);
+      t.y = dy - 4; if (icon) icon.y = dy - 3; return;
+    }
     g.fillStyle(OUTC).fillRoundedRect(-w / 2 - 3, top + dy - 3, w + 6, h + L + 6, r + 3);
     g.fillStyle(lip).fillRoundedRect(-w / 2, top + dy, w, h + L, r);
     g.fillStyle(face).fillRoundedRect(-w / 2, top + dy, w, h, r);
