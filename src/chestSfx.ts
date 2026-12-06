@@ -2,16 +2,28 @@ import { sfx } from './audio';
 import { fxOn } from './settings';
 import { Mix, hz, midi } from './music2';
 import orUrl from './assets/sfx/chest_or.mp3?url';
+import magUrl from './assets/sfx/chest_magique.mp3?url';
 
-/** Bruitages enregistrés par rareté (rang 0 bois … 3 or) : remplacent l'explosion synthétisée. */
-const BURST_FILE: Record<number, string> = { 3: orUrl };
+/**
+ * Bruitages enregistrés par rareté (rang 0 bois … 3 or) : remplacent la charge et l'explosion synthétisées.
+ * hit = instant de l'impact dans le fichier (s) : il est calé sur l'éclatement du coffre à l'écran.
+ */
+const FILE: Record<number, { url: string; hit: number }> = { 2: { url: magUrl, hit: 1.3 }, 3: { url: orUrl, hit: 0.05 } };
 const files = new Map<number, Promise<AudioBuffer | null>>();
 function fileFor(rank: number) {
-  const ac = sfx.ctx, url = BURST_FILE[rank]; if (!ac || !url) return null;
+  const ac = sfx.ctx, url = FILE[rank]?.url; if (!ac || !url) return null;
   if (!files.has(rank)) files.set(rank, fetch(url).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).catch(() => null));
   return files.get(rank)!;
 }
 const ready = new Map<number, AudioBuffer>();
+let started = -1;
+/** Lance le fichier de la rareté s'il est prêt, depuis « from » secondes. */
+function playFile(rank: number, from: number) {
+  const buf = ready.get(rank), ac = sfx.ctx;
+  if (!buf || !ac || !fxOn() || ovr) return false;
+  const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf; g.gain.value = 0.9;
+  s.connect(g); g.connect(ac.destination); s.start(ac.currentTime, Math.max(0, from)); return true;
+}
 
 /**
  * Sons de l'ouverture des coffres : tout est en do majeur pentatonique, pour que chaque son « tombe juste »
@@ -62,6 +74,9 @@ export const chestSfx = {
   },
   /** Charge : souffle qui monte + arpège de cloches qui accélère vers l'aigu. */
   charge(sec: number, rank: number) {
+    started = -1;
+    // fichier avec une montée : il démarre ici, pour que son impact tombe à l'éclatement
+    const F = FILE[rank]; if (F && F.hit > sec * 0.5 && playFile(rank, F.hit - sec)) { started = rank; return; }
     const x = M(); if (!x) return; const { m, t } = x;
     m.riser(t, sec, 0.16);
     const cnt = 8 + rank * 4;
@@ -76,11 +91,8 @@ export const chestSfx = {
   prepare(rank: number) { fileFor(rank)?.then(b => { if (b) ready.set(rank, b); }); },
   /** Explosion : bruitage enregistré s'il existe, sinon version synthétisée (boum, accord, cascade, fanfare). */
   burst(rank: number) {
-    const buf = ready.get(rank), ac = sfx.ctx;
-    if (buf && ac && fxOn() && !ovr) {
-      const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf; g.gain.value = 0.9;
-      s.connect(g); g.connect(ac.destination); s.start(); return;
-    }
+    if (started === rank) { started = -1; return; }
+    if (FILE[rank] && playFile(rank, FILE[rank].hit - 0.05)) return;
     const x = M(); if (!x) return; const { m, t } = x;
     m.kick(t, 1, 0); m.tom(t, 70, 0.5); m.crash(t, 0.07 + rank * 0.02); 
     const hold = 1.1 + rank * 0.35;
