@@ -917,7 +917,7 @@ export class WheelScene extends Phaser.Scene {
     const pg = this.add.graphics();
     board(pg, px, py + 14, pw, ph - 14);
     const close = () => { this.scene.stop(); this.scene.resume(d.from); this.scene.get(d.from).events.emit('shopClosed'); };
-    const cb = gbtn(this, px + pw - 12, py + 18, 44, 40, '', PAL.red, close); const xg = this.add.graphics(); ([[OUT, 7], [0xffffff, 4.5]] as const).forEach(([c, w]) => xg.lineStyle(w, c).lineBetween(-8, -11, 8, 5).lineBetween(8, -11, -8, 5)); cb.c.add(xg);
+    closeIn(this, px, py + 14, pw, close);
 
     // ---- La roue
     const R = Math.min(ph * 0.34, 180), cx = px + 40 + R + 14, cy = CY + 16, n = WHEEL.length, seg = Math.PI * 2 / n;
@@ -969,35 +969,58 @@ export class WheelScene extends Phaser.Scene {
     pt.fillStyle(0x1a1530).fillCircle(0, -14, 11); pt.fillStyle(0xd0142f).fillCircle(0, -14, 8); pt.fillStyle(0xffffff, 0.6).fillCircle(-3, -17, 3);
     ptr.add(pt);
 
-    // ---- Colonne droite
+    // ---- Colonne droite : carte des lots + action (même grammaire que les autres fenêtres)
     const rx0 = cx + R + 62, rw = px + pw - 36 - rx0, RX = rx0 + rw / 2;
     ribbon(this, CX, py + 14, Math.min(360, pw - 200), 52, PAL.yellow, 'Roue du jour', 30);
-    hd(this, RX, py + 78, 'Un tour gratuit par jour !', 18, '#ffffff');
-    const info = this.add.container(0, 0);
-    const jack = tag(this, info, 0, 0, 'Gros lot : 5 000 Bzz', { icon: 'globule', bg: C.gold, ba: 0.16, color: T.gold, h: 30, size: 13 });
-    info.setPosition(RX - jack / 2, py + 112);
-    const card = this.add.container(RX, CY + 30).setVisible(false);
+    const bh = 52, btnY = py + ph - 40, cardY = py + 80, cardH = btnY - bh / 2 - 22 - cardY;
+    const side = this.add.container(0, 0), sg = this.add.graphics(); side.add(sg);
+    card3(sg, rx0, cardY, rw, cardH, PAL.purple, { face: 0x3d3399 });
+    side.add(cap(this, RX, cardY + 20, '1 tour gratuit par jour', '#c8c0ff', 13).setOrigin(0.5));
+    // Gros lot : creux doré sous le titre
+    const jy = cardY + 36, jh = 38;
+    well(sg, rx0 + 12, jy, rw - 24, jh, 12, 0x2a2270);
+    sg.lineStyle(2, 0xffcc33, 0.55).strokeRoundedRect(rx0 + 12, jy, rw - 24, jh, 12);
+    const jc = fit(this.add.image(0, jy + jh / 2, 'globule'), 28);
+    const jl = cap(this, 0, jy + jh / 2, 'Gros lot', '#c8c0ff', 13).setOrigin(0, 0.5);
+    const jv = hd(this, 0, jy + jh / 2 - 1, `${bz(Math.max(...WHEEL.map(w => w.gems ?? 0)))} Bzz`, 19, '#ffd166').setOrigin(0, 0.5);
+    const jW = jc.displayWidth + 8 + jl.width + 8 + jv.width; let jx = RX - jW / 2;
+    jc.x = jx + jc.displayWidth / 2; jx += jc.displayWidth + 8; jl.x = jx; jx += jl.width + 8; jv.x = jx;
+    side.add([jc, jl, jv]);
+    this.tweens.add({ targets: jc, angle: { from: -10, to: 10 }, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    const cols = 4, gap = 7, gx0 = rx0 + 12, tw = (rw - 24 - gap * (cols - 1)) / cols, gy0 = jy + jh + 14;
+    const avail = cardY + cardH - 14 - gy0, th = Math.min(tw * 1.1, (avail - gap) / 2);
+    const gy = gy0 + (avail - (th * 2 + gap)) / 2;
+    const tiles: Phaser.GameObjects.Graphics[] = [];
+    const jackI = WHEEL.reduce((m, s, i) => ((s.gems ?? 0) > (WHEEL[m].gems ?? 0) ? i : m), 0);
+    WHEEL.forEach((s, i) => {
+      const x = gx0 + (i % cols) * (tw + gap), y = gy + Math.floor(i / cols) * (th + gap), lg = this.add.graphics();
+      const dk = Phaser.Display.Color.IntegerToColor(s.c).darken(25).color, lt = Phaser.Display.Color.IntegerToColor(s.c).lighten(18).color;
+      if (i === jackI) { const gl = glowAt(this, x + tw / 2, y + th / 2, tw * 1.9, th * 1.9, 0xffcc33, 0.55); side.add(gl); this.tweens.add({ targets: gl, alpha: 0.2, duration: 800, yoyo: true, repeat: -1 }); }
+      bevel(lg, x, y, tw, th - 4, 11, [s.c, dk, lt], 4); tiles.push(lg);
+      const im = fit(this.add.image(x + tw / 2, y + th * 0.38, s.id ? 'b_' + s.id : 'globule'), Math.min(tw, th) * 0.52);
+      const lb = hd(this, x + tw / 2, y + th * 0.72, s.gems ? bz(s.gems) : `×${s.n ?? 1}`, 15);
+      side.add([lg, im, lb]);
+    });
+
     if (!wheelReady()) {
-      const left = (today() + 1) * 86400000 + new Date().getTimezoneOffset() * 60000 - Date.now();
-      const cg = this.add.graphics(); glass(cg, RX - rw / 2, CY - 40, rw, 96, 18, 0x0b0d1a, 0.6);
-      clockIcon(cg, RX, CY - 12, 12, 0xb9b2e0);
-      tx(this, RX, CY + 22, `Prochain tour dans ${Math.floor(left / 3600000)} h ${Math.floor(left / 60000) % 60} min`, 15, T.white, { align: 'center' }).setOrigin(0.5);
-      gbtn(this, RX, py + ph - 58, 220, 56, 'Fermer', PAL.blue, close);
+      // Bouton gris « minuteur » : même place et même taille que TOURNER
+      const left = () => Math.max(0, (today() + 1) * 86400000 + new Date().getTimezoneOffset() * 60000 - Date.now());
+      const f2 = (n: number) => String(Math.floor(n)).padStart(2, '0');
+      const lab = () => { const l = left() / 1000; return `${f2(l / 3600)}:${f2((l / 60) % 60)}:${f2(l % 60)}`; };
+      const wait = gbtn(this, RX, btnY, rw, bh, lab(), PAL.grey, () => {
+        this.tweens.killTweensOf(wait.c); wait.c.x = RX;
+        this.tweens.add({ targets: wait.c, x: RX + 6, duration: 50, yoyo: true, repeat: 3, onComplete: () => (wait.c.x = RX) });
+      }, 22);
+      const ck = chip(this, -rw / 2 + 74, -bh / 2 - 6, 'PROCHAIN TOUR', PAL.blue, 13); wait.c.add([ck.g, ck.t]);
+      const ci = this.add.graphics(); clockIcon(ci, 0, -3, 10, 0xffffff); wait.c.add(ci);
+      const place = () => { ci.x = -wait.t.width / 2 - 18; wait.t.x = 12; };
+      place();
+      this.time.addEvent({ delay: 1000, loop: true, callback: () => { wait.t.setText(lab()); place(); } });
+      wheel.setAlpha(0.85);
       return;
     }
-    // Lots possibles
-    const lots = this.add.container(0, 0), cols = 4, gap = 8, tw = Math.min(78, (rw - gap * (cols - 1)) / cols), th = tw * 0.92;
-    const gx0 = RX - (cols * tw + (cols - 1) * gap) / 2, gy0 = py + 176;
-    lots.add(hd(this, RX, gy0 - 14, 'LOTS POSSIBLES', 14, '#c8c0ff'));
-    WHEEL.forEach((s, i) => {
-      const x = gx0 + (i % cols) * (tw + gap), y = gy0 + Math.floor(i / cols) * (th + gap), lg = this.add.graphics();
-      const dk = Phaser.Display.Color.IntegerToColor(s.c).darken(25).color, lt = Phaser.Display.Color.IntegerToColor(s.c).lighten(18).color; bevel(lg, x, y, tw, th - 4, 12, [s.c, dk, lt], 4);
-      const im = this.add.image(x + tw / 2, y + th * 0.38, s.id ? 'b_' + s.id : 'globule').setScale(s.id ? 0.8 : 1);
-      const lb = hd(this, x + tw / 2, y + th * 0.74, s.gems ? bz(s.gems) : `×${s.n ?? 1}`, 15);
-      lots.add([lg, im, lb]);
-    });
     let spun = false;
-    const spin = gbtn(this, RX, py + ph - 62, Math.min(280, rw), 66, 'TOURNER', PAL.green, () => {
+    const spin = gbtn(this, RX, btnY, rw, bh, 'TOURNER', PAL.green, () => {
       if (spun) return; spun = true; spin.c.setVisible(false);
       const k = pickWheel();
       const end = PR - (k + 0.5) * seg + Math.PI * 2 * 6;
@@ -1014,18 +1037,23 @@ export class WheelScene extends Phaser.Scene {
           let label: string, icon: string;
           if (r.gems) { save.gems += r.gems; persist(); label = `+${bz(r.gems)} Bzz`; icon = 'globule'; }
           else { give(r.id!, r.n); label = `+${r.n} ${BOOSTERS.find(b => b.id === r.id)!.name}`; icon = 'b_' + r.id; }
-          info.setVisible(false); lots.setVisible(false);
-          const cg = this.add.graphics(); glass(cg, -rw / 2, -110, rw, 180, 20, 0x0b0d1a, 0.7, C.gold, 0.5);
-          cg.fillStyle(C.gold, 0.15).fillCircle(0, -50, 46);
-          const im = this.add.image(0, -50, icon).setScale(0);
-          const t = tx(this, 0, 24, label, 24, T.green, { align: 'center' }).setOrigin(0.5);
-          card.add([cg, im, cap(this, 0, -96, 'Tu gagnes', '#ffd166').setOrigin(0.5), t]).setVisible(true).setScale(0.6).setAlpha(0);
+          side.setVisible(false);
+          // Carte « gain » : même emplacement que la carte des lots
+          const card = this.add.container(RX, cardY + cardH / 2), cg = this.add.graphics();
+          card3(cg, -rw / 2, -cardH / 2, rw, cardH, PAL.yellow, { face: 0x3d3399 });
+          const gl = glowAt(this, 0, -6, rw * 0.9, cardH * 0.9, 0xffcc33, 0.5);
+          const im = fit(this.add.image(0, -4, icon), Math.min(110, cardH * 0.5)), s0 = im.scale; im.setScale(0);
+          const t = hd(this, 0, cardH / 2 - 30, label, 24, '#7dffa8');
+          if (t.width > rw - 30) t.setScale((rw - 30) / t.width);
+          card.add([cg, gl, im, hd(this, 0, -cardH / 2 + 24, 'TU GAGNES !', 22, '#ffd166'), t]).setScale(0.6).setAlpha(0);
           this.tweens.add({ targets: card, scale: 1, alpha: 1, duration: 360, ease: 'Back.out' });
-          this.tweens.add({ targets: im, scale: r.gems ? 2.4 : 2, duration: 500, delay: 150, ease: 'Back.out' });
-          this.confetti(RX, CY - 20);
-          gbtn(this, RX, py + ph - 58, 240, 60, 'Super !', PAL.green, close);
+          this.tweens.add({ targets: im, scale: s0, duration: 500, delay: 150, ease: 'Back.out' });
+          this.tweens.add({ targets: gl, alpha: 0.25, duration: 700, yoyo: true, repeat: -1 });
+          this.confetti(RX, cardY + cardH / 2);
+          gbtn(this, RX, btnY, rw, bh, 'Super !', PAL.green, close);
         } });
-    }, 32);
+    }, 26);
+    const gk = chip(this, rw / 2 - 48, -bh / 2 - 6, 'GRATUIT', PAL.red, 13); spin.c.add([gk.g, gk.t]);
     this.tweens.add({ targets: spin.c, scale: 1.05, duration: 550, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
   }
 
