@@ -22,19 +22,29 @@ export class Spring1 {
 }
 
 /**
- * IK à deux os : épaule (sx,sy) → main visée (tx,ty). Le bras peut s'étirer jusqu'à `stretch` × sa longueur
- * (style cartoon). `bend` = ±1 choisit de quel côté plie le coude.
+ * IK à deux os : épaule (sx,sy) → main visée (tx,ty). Os de longueur fixe (léger jeu `stretch` seulement).
+ * Le coude part du côté du point « pôle » (px,py) — comme un vrai coude qui pointe vers l'extérieur du corps,
+ * sans jamais basculer de l'autre côté d'une image à l'autre.
  */
-export function ik2(sx: number, sy: number, tx: number, ty: number, L1: number, L2: number, bend: number, stretch = 1.25) {
+export function ik2(sx: number, sy: number, tx: number, ty: number, L1: number, L2: number, px: number, py: number, stretch = 1.04) {
   let dx = tx - sx, dy = ty - sy, D = Math.hypot(dx, dy) || 1;
-  const max = (L1 + L2) * stretch;
+  const max = (L1 + L2) * stretch, min = Math.abs(L1 - L2) + 6;
   if (D > max) { dx *= max / D; dy *= max / D; D = max; }
-  const s = Math.max(1, D / (L1 + L2)), l1 = L1 * s, l2 = L2 * s; // étiré : les os s'allongent ensemble
-  const hx = sx + dx, hy = sy + dy;
+  if (D < min) { dx *= min / D; dy *= min / D; D = min; }
+  const s = Math.max(1, D / (L1 + L2)), l1 = L1 * s, l2 = L2 * s;
   const cosA = Math.min(1, Math.max(-1, (l1 * l1 + D * D - l2 * l2) / (2 * l1 * D)));
-  const a = Math.atan2(dy, dx) + bend * Math.acos(cosA);
-  return { ex: sx + Math.cos(a) * l1, ey: sy + Math.sin(a) * l1, hx, hy, reach: D / (L1 + L2) };
+  const base = Math.atan2(dy, dx), A = Math.acos(cosA);
+  // côté du pôle par rapport à la droite épaule→main
+  const side = Math.sign(dx * (py - sy) - dy * (px - sx)) || 1;
+  const a = base + side * A;
+  return { ex: sx + Math.cos(a) * l1, ey: sy + Math.sin(a) * l1, hx: sx + dx, hy: sy + dy, reach: D / (L1 + L2) };
 }
+/** Ramène une cible dans le rayon atteignable autour de l'épaule. */
+export function clampReach(sx: number, sy: number, tx: number, ty: number, R: number) {
+  const dx = tx - sx, dy = ty - sy, D = Math.hypot(dx, dy);
+  return D <= R ? [tx, ty] : [sx + dx / D * R, sy + dy / D * R];
+}
+export const ARM1 = 46, ARM2 = 44;
 
 const hash = (s: string) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
 
@@ -55,6 +65,8 @@ export class BodySim {
   flinch = 0; prevAlert = 0; prevState = ''; prevBite = false; prevPhase = ''; twitchT = 3;
   /** Écrasement de la main au moment de la claque. */
   squash = 0;
+  /** Raccourci du bras proche (1 = à plat, <1 = coude levé vers la caméra). */
+  fore = 1;
 
   constructor(p: Person) { this.seed = hash(p.name + p.x + p.y) % 1000 / 1000 * 6.28; }
 
@@ -98,38 +110,54 @@ export class BodySim {
     this.lean.step(lx, ly, dt);
 
     // --- Bras proche (côté +y) : posé, se gratte, se lève, frappe.
-    const sh = { x: p.x - 58 * d + this.lean.x * 0.6, y: p.y + 30 + this.lean.y * 0.6 };
-    let ax = p.x + 40 * d, ay = p.y + 30, lift = 0, k = 160, c = 15;
-    if (p.itch > 0 && !h) { // grattage : petits cercles rapides sur le ventre
-      ax = p.x + 10 * d + Math.cos(t * 26) * 9; ay = p.y + 4 + Math.sin(t * 26) * 6; lift = 0.15;
+    const sh = { x: p.x - 58 * d + this.lean.x, y: p.y + 30 + this.lean.y };
+    let ax = p.x + 26 * d, ay = p.y + 34, lift = 0, k = 120, c = 20;
+    // Grattage : on gratte là où on a été piqué.
+    const iz = p.itch > 0 && !h && !p.throwing && !rage ? (p.itchZone || 'ventre') : '';
+    const scratch2 = iz === 'bras' && !awake, faceScratch = iz === 'visage';
+    if (iz === 'ventre') { // petits cercles sur le ventre, au point piqué
+      const ix = p.x + (p.itchX ?? 10 * d), iy = p.y + Math.max(-20, Math.min(10, p.itchY ?? 4));
+      ax = ix + Math.cos(t * 26) * 9; ay = iy + Math.sin(t * 26) * 6; lift = 0.15;
     }
+    if (faceScratch) { // la main monte gratter la joue
+      ax = hx0 + 6 * d + this.head.x + Math.cos(t * 24) * 4; ay = hy0 + 20 + this.head.y + Math.sin(t * 24) * 3; lift = 0.35;
+    }
+    if (scratch2) { lift = 0.04 + 0.04 * Math.sin(t * 22); } // le bras piqué reste posé, frémit à peine
     if (awake && !h && !p.throwing) { // main levée, prête, vers le moustique
-      const a = Math.atan2(m.y - sh.y, m.x - sh.x); ax = sh.x + Math.cos(a) * 62; ay = sh.y + Math.sin(a) * 62; lift = 0.35 + 0.08 * Math.sin(t * 5);
+      const a = Math.atan2(m.y - sh.y, m.x - sh.x); ax = sh.x + Math.cos(a) * 58; ay = sh.y + Math.sin(a) * 58; lift = 0.35 + 0.08 * Math.sin(t * 5);
     }
     if (h) {
-      if (h.phase === 'wind') { const kk = Math.min(1, h.t / h.wind); ax = h.x; ay = h.y; lift = 0.5 + 0.5 * kk; k = 70 + 120 * kk; c = 12; }
-      else { ax = h.x; ay = h.y; lift = 0; k = 900; c = 30; }
+      if (h.phase === 'wind') { const kk = Math.min(1, h.t / h.wind); ax = h.x; ay = h.y; lift = 0.5 + 0.5 * kk; k = 90 + 110 * kk; c = 19 + 8 * kk; }
+      else { ax = h.x; ay = h.y; lift = 0; k = 700; c = 46; }
     }
     if (p.throwing) { // armé derrière la tête puis jeté
       const kk = p.throwing.t / p.throwing.wind; ax = hx0 - 30 * d; ay = p.y + 50 - 20 * kk; lift = 0.6;
     }
-    if (rage) { ax = sh.x + Math.cos(t * 17) * 55 + 30 * d; ay = sh.y + 20 + Math.sin(t * 21) * 40; lift = 0.4 + 0.3 * Math.sin(t * 13); k = 400; c = 18; }
+    if (rage) { ax = sh.x + 40 * d + Math.cos(t * 12) * 26; ay = sh.y + 4 + Math.sin(t * 15) * 18; lift = 0.4 + 0.25 * Math.sin(t * 11); k = 260; c = 24; }
+    const R = (ARM1 + ARM2) * 0.97; [ax, ay] = clampReach(sh.x, sh.y, ax, ay, R);
     if (this.hand.x !== this.hand.x) this.hand.snap(ax, ay);
     this.hand.step(ax, ay, dt, k, c);
     this.lift.step(lift, dt);
 
     // --- Bras lointain (côté −y) : sous la couverture, la main dépasse au bord ; sort pour s'agiter en rage.
-    const sh2 = { x: p.x - 58 * d + this.lean.x * 0.6, y: p.y - 30 + this.lean.y * 0.6 };
+    const sh2 = { x: p.x - 58 * d + this.lean.x * 0.7, y: p.y - 30 + this.lean.y * 0.7 };
     let bx = p.x + 6 * d, by = p.y - 44;
     if (awake) { bx = p.x - 4 * d; by = p.y - 52; }
-    if (rage) { bx = sh2.x + Math.cos(t * 19 + 1) * 50 + 30 * d; by = sh2.y - 25 + Math.sin(t * 15) * 35; }
+    if (scratch2) { // l'autre main sort de la couverture et vient frotter le bras piqué
+      const lo = Math.min(-34 * d, 8 * d), hi = Math.max(-34 * d, 8 * d), ix = p.x + Math.max(lo, Math.min(hi, p.itchX ?? 0));
+      bx = ix + Math.cos(t * 22) * 8 * d; by = p.y + 26 - Math.abs(Math.sin(t * 22)) * 3;
+    }
+    if (rage) { bx = sh2.x + 40 * d + Math.cos(t * 13 + 1) * 24; by = sh2.y - 4 + Math.sin(t * 10) * 16; }
+    [bx, by] = clampReach(sh2.x, sh2.y, bx, by, R);
     if (this.hand2.x !== this.hand2.x) this.hand2.snap(bx, by);
-    this.hand2.step(bx, by, dt);
+    this.hand2.step(bx, by, dt, scratch2 ? 200 : 120, scratch2 ? 22 : 18);
 
-    const L1 = 50, L2 = 50;
-    const a1 = ik2(sh.x, sh.y, this.hand.x, this.hand.y, L1, L2, d, 1.7);
-    const a2 = ik2(sh2.x, sh2.y, this.hand2.x, this.hand2.y, L1, L2, -d, 1.2);
-    return { sh, sh2, a1, a2, lift: Math.max(0, this.lift.x), head: this.head, lean: this.lean, breath: this.breath, flinch: this.flinch, quiver: this.quiver, squash: this.squash, armOut: awake || rage || !!h || p.itch > 0 };
+    // Coudes vers l'extérieur du corps (et un peu vers les pieds).
+    // Main sur la joue : le coude se lève vers le plafond → le bras paraît plus court vu de dessus.
+    this.fore += ((faceScratch ? 0.55 : 1) - this.fore) * Math.min(1, dt * 8);
+    const a1 = ik2(sh.x, sh.y, this.hand.x, this.hand.y, ARM1 * this.fore, ARM2 * this.fore, sh.x + 60 * d, sh.y + 40);
+    const a2 = ik2(sh2.x, sh2.y, this.hand2.x, this.hand2.y, ARM1, ARM2, sh2.x + 60 * d, sh2.y - 40);
+    return { sh, sh2, a1, a2, lift: Math.max(0, this.lift.x), head: this.head, lean: this.lean, breath: this.breath, flinch: this.flinch, quiver: this.quiver, squash: this.squash, armOut: awake || rage || !!h || p.itch > 0, scratch2, faceScratch };
   }
 
   /** Sursaut : la tête s'écarte du point touché, la couverture tremble. */
@@ -161,12 +189,20 @@ export class BodySim {
     if (p.throwing) { const kk = p.throwing.t / p.throwing.wind; lx = -14 - 18 * kk; ly = 36; }
     if (p.hand) {
       if (p.hand.phase === 'wind') { const kk = Math.min(1, p.hand.t / p.hand.wind); lx = 30 - 20 * kk; ly = 44 + 6 * kk; }
-      else { lx = 64; ly = 12; k = 1200; c = 34; }
+      else { lx = 54; ly = 14; k = 900; c = 50; }
     }
-    if (rage) { lx = 30 + Math.sin(t * 19) * 22; ly = 34 + Math.cos(t * 23) * 14; rx = 30 + Math.cos(t * 17) * 22; ry = -34 + Math.sin(t * 21) * 14; k = 500; }
+    if (rage) { lx = 34 + Math.sin(t * 12) * 14; ly = 32 + Math.cos(t * 14) * 9; rx = 34 + Math.cos(t * 11) * 14; ry = -32 + Math.sin(t * 13) * 9; k = 300; c = 24; }
     if (sleep && p.sw > 0) { lx = 52; ly = 24; rx = 52; ry = -24; } // somnambule : bras tendus devant
-    this.hl.step(lx, ly, dt, k, c); this.hr.step(rx, ry, dt);
+    // Grattage debout : crâne → une main sur la tête ; bras → l'autre main frotte le bras piqué.
+    let headScratch = 0, kr = 0;
+    if (p.itch > 0 && !p.hand && !p.throwing && !rage && !(sleep && p.sw > 0)) {
+      const ix = Math.max(-4, Math.min(18, p.itchX ?? 10)), sc = Math.cos(t * 24);
+      if (p.itchZone === 'crâne') { headScratch = -1; rx = 4 + sc * 5; ry = -8 + Math.sin(t * 24) * 4; kr = 260; }
+      else if ((p.itchY ?? 1) > 0) { rx = ix + sc * 6; ry = 24; kr = 260; }
+      else { lx = ix + sc * 6; ly = -24; k = 260; }
+    }
+    this.hl.step(lx, ly, dt, k, c); if (kr) this.hr.step(rx, ry, dt, kr, 16); else this.hr.step(rx, ry, dt);
     this.bob = Math.abs(Math.sin(p.walk)) * this.move;
-    return { breath: this.breath, squash: this.squash, rage, face: this.face, move: this.move, sway: Math.sin(p.walk) * 0.09 * this.move, bob: this.bob, nod: this.nod.x };
+    return { breath: this.breath, squash: this.squash, rage, face: this.face, move: this.move, sway: Math.sin(p.walk) * 0.09 * this.move, bob: this.bob, nod: this.nod.x, headScratch };
   }
 }

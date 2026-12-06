@@ -21,6 +21,8 @@ export interface Geo { standing?: boolean; hx: number; hy: number; e1x: number; 
 
 export interface Person extends Omit<PersonDef, 'dz'> {
   annoy: number; alert: number; state: PState; st: number; itch: number;
+  /** Où ça gratte (dernière piqûre) : zone + point, relatif au corps couché ou repère local debout. */
+  itchZone?: string; itchX?: number; itchY?: number;
   hand: { x: number; y: number; t: number; wind: number; phase: 'wind' | 'slap' } | null;
   lvl: number; bubble: string; bubT: number; zt: number;
   slaps: number; pause: number; wantThrow: boolean; cracked: number;
@@ -411,6 +413,9 @@ export class World {
     const pts = Math.round(Z.pts * this.combo * (this.boost.trompe > 0 ? 2 : 1) * this.pow.bite); this.score += pts; this.bites++;
     const hs = p.headset > 0;
     p.annoy = Math.min(100, p.annoy + Z.an * (hs ? 0.4 : 1) * this.pow.bite); p.alert += Z.al * p.alertMul; p.itch = hs ? 2 : 7;
+    p.itchZone = b.zone;
+    if (p.pose === 'lying') { p.itchX = b.x - p.x; p.itchY = b.y - p.y; }
+    else { const f = p.face || 0, c = Math.cos(f), s = Math.sin(f), dx = b.x - p.sx, dy = b.y - p.sy; p.itchX = dx * c + dy * s; p.itchY = -dx * s + dy * c; }
     this.onSfx('bite');
     this.float(b.x, b.y - 24, (Z.label || '') + '+' + pts, '#ff8a9a', b.zone === 'ventre');
     if (hs) {

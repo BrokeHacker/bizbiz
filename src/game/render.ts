@@ -16,7 +16,7 @@ import { GAP } from './rooms';
 import { LIGHTMAPS } from '../data/lightmaps';
 import { view, type View } from '../view';
 import type { World, Person } from './world';
-import { BodySim, ik2 } from './body';
+import { BodySim, ik2, clampReach } from './body';
 import { LIVE, isUnlocked, count, type BId } from '../boosters';
 import { NESTS, KING, TEAM_COL, TEAM_CSS, TEAM_NAME } from '../data/brawl';
 import { PERKS } from '../powers';
@@ -326,7 +326,7 @@ export class Renderer {
     // Bras lointain : reste sous la couverture, ne sort que pour s'agiter en rage.
     if (rage) {
       const a2 = B.a2, f2 = Math.atan2(a2.hy - a2.ey, a2.hx - a2.ex);
-      this.limb(P, B.sh2.x, B.sh2.y, a2.ex, a2.ey, a2.hx, a2.hy, 15, 14, pj, p.skin);
+      this.limb(P, B.sh2.x, B.sh2.y, a2.ex, a2.ey, a2.hx, a2.hy, 13, 12, pj, p.skin);
       this.palm(P, a2.hx, a2.hy, f2, 8, p.skin, 0.3, 0, false);
     }
 
@@ -367,9 +367,13 @@ export class Renderer {
 
     // --- Bras proche : manche de pyjama puis avant-bras, main qui se lève, vise et s'abat.
     const a1 = B.a1, f1 = Math.atan2(a1.hy - a1.ey, a1.hx - a1.ex), hand = p.hand;
-    this.limb(P, B.sh.x, B.sh.y, a1.ex, a1.ey, a1.hx, a1.hy - B.lift * 6, 16, 15, pj, p.skin);
+    this.limb(P, B.sh.x, B.sh.y, a1.ex, a1.ey, a1.hx, a1.hy - B.lift * 6, 14, 12, pj, p.skin);
     this.palm(P, a1.hx, a1.hy, f1, 9, p.skin, B.lift, B.squash);
-    if (p.itch > 0 && !hand) for (let i = 0; i < 3; i++) P.rect(p.x + (-6 + i * 14) * d - 3, p.y + 2 + Math.sin(t * 30 + i) * 3, 6, 6, 0xe0525f);
+    if (B.scratch2) { // l'autre main sort et frotte le bras piqué
+      const a2 = B.a2, f2 = Math.atan2(a2.hy - a2.ey, a2.hx - a2.ex);
+      this.limb(P, B.sh2.x, B.sh2.y, a2.ex, a2.ey, a2.hx, a2.hy, 13, 12, pj, p.skin);
+      this.palm(P, a2.hx, a2.hy, f2, 9, p.skin, 0.12, 0, false);
+    }
     if (hand && hand.phase === 'wind') { // traînée de vitesse quand la main s'emballe
       const v = Math.hypot(this.body(p).hand.vx, this.body(p).hand.vy);
       if (v > 260) for (let k = 1; k <= 3; k++) P.circle(a1.hx - this.body(p).hand.vx * 0.012 * k, a1.hy - B.lift * 12 - this.body(p).hand.vy * 0.012 * k, 10 - k * 2, 0xffffff, 0.18);
@@ -403,6 +407,13 @@ export class Renderer {
       P.shape(cx - 31, cy - 31, cx + 31, cy + 31, (x, y) => { const r = Math.hypot(x - cx, y - cy); return r >= 24 && r <= 30 && (x - cx) * d <= 0; }, 0x222034);
       for (const [ex2, ey2] of [[eX, e1y - 2], [eX, e2y + 2]]) { P.circle(ex2 + tilt * d, ey2, 11, 0xe53950); P.circle(ex2 + tilt * d, ey2, 5, 0x222034); }
     }
+    // Main qui gratte la joue : repassée devant la tête.
+    if (B.faceScratch) { this.limb(P, B.sh.x, B.sh.y, a1.ex, a1.ey, a1.hx, a1.hy - B.lift * 6, 14, 12, pj, p.skin); this.palm(P, a1.hx, a1.hy, f1, 9, p.skin, B.lift, 0); }
+    // Rougeur qui pique, là où on a été piqué.
+    if (p.itch > 0 && !hand) {
+      const ix = p.x + (p.itchX ?? 10 * d), iy = p.y + (p.itchY ?? 4);
+      for (let i = 0; i < 3; i++) P.rect(ix + (-14 + i * 14) * d - 3, iy - 14 + Math.sin(t * 30 + i) * 3, 6, 6, 0xe0525f);
+    }
   }
 
   /* ================= Dormeurs debout (vue de dessus) ================= */
@@ -429,18 +440,21 @@ export class Renderer {
     S.ellipse(cx, cy, 20 * k * bw, 40 * k * bw, p.pj || 0xe7e2f5, 1, f + B.sway);
     S.ellipse(...L(-4, -10), 9 * k, 22 * k, 0xffffff, 0.1, f + B.sway);
     // Bras : épaule → coude → main, mains à ressort (repère local du buste).
-    for (const [s, hs] of [[1, sim.hl], [-1, sim.hr]] as const) {
-      const [shx, shy] = L(0, 28 * s), [tx, ty] = L(hs.x, hs.y);
-      const a = ik2(shx, shy, tx, ty, 24 * k, 24 * k, s > 0 ? 1 : -1, 1.5);
-      this.limb(S, shx, shy, a.ex, a.ey, a.hx, a.hy, 11 * k, 11 * k, p.pj || 0xe7e2f5, p.skin);
+    const arm = (s: number, hs: typeof sim.hl) => {
+      const [shx, shy] = L(0, 28 * s), [t0x, t0y] = L(hs.x, hs.y), [px, py] = L(-14, 75 * s);
+      const [tx, ty] = clampReach(shx, shy, t0x, t0y, 57 * k);
+      const a = ik2(shx, shy, tx, ty, 30 * k, 28 * k, px, py);
+      this.limb(S, shx, shy, a.ex, a.ey, a.hx, a.hy, 10 * k, 9 * k, p.pj || 0xe7e2f5, p.skin);
       const big = s === 1 && p.hand ? (p.hand.phase === 'wind' ? 0.6 : 0) : 0;
       this.palm(S, a.hx, a.hy, Math.atan2(a.hy - a.ey, a.hx - a.ex), 7 * k, p.skin, big, s === 1 ? B.squash : 0);
-    }
+    };
+    arm(1, sim.hl); arm(-1, sim.hr);
     const Hd = mk(f + B.sway * 0.4, 1), n = B.nod, [e1x, e1y] = Hd(n, 20), [e2x, e2y] = Hd(n, -20), [hx, hy] = Hd(n - 3, 0), [fx, fy] = Hd(n + 9, 0);
     S.circle(e1x, e1y, 7 * k, p.skin); S.circle(e2x, e2y, 7 * k, p.skin);
     S.circle(hx, hy, 21 * k, p.hair);
     S.ellipse(fx, fy, 10 * k, 15 * k, rage ? 0xe8726a : p.skin, 1, f);
     if (p.headset > 0) for (const [x, y] of [[e1x, e1y], [e2x, e2y]]) S.circle(x, y, 9, 0xe53950);
+    if (B.headScratch) arm(-1, sim.hr); // la main qui se gratte le crâne passe devant la tête
     this.overTxt.get(p.name, p.sx, p.sy - 50, 14, '#e8e4ff');
   }
 
@@ -467,7 +481,7 @@ export class Renderer {
 
     const h = p.hand;
     // Couché : le vrai bras atteint la cible (IK étirable) → plus besoin de la main fantôme.
-    const real = !!h && p.pose === 'lying' && dist(h.x, h.y, p.x - 58 * d, p.y + 30) < 165;
+    const real = !!h && p.pose === 'lying' && dist(h.x, h.y, p.x - 58 * d, p.y + 30) < 110;
     if (h) {
       if (h.phase === 'wind') {
         const k = h.t / h.wind;
