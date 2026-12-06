@@ -831,26 +831,66 @@ export class Renderer {
     // Aucun compte à rebours : le moment d'ouverture reste invisible, seules les étoiles et l'anneau le signalent.
   }
 
-  /** Étoiles autour du coffre fermé : six qui scintillent sur place, d'autres qui s'envolent. Au-dessus de la nuit. */
+  /** Étoiles pixel autour du coffre fermé : plus la rareté monte, plus c'est dense. Au-dessus de la nuit. */
   private drawChestStars(x: number, y: number, tier: Tier, t: number) {
-    // Couleur = rareté ; plus le coffre est rare, plus il y a d'étoiles.
     const g = this.gOver.g, P = 2, rank = TIER_ORDER.indexOf(tier), glow = TIERS_INFO[tier].glow;
-    const cols = [glow, rank >= 2 ? 0xffffff : glow, tier === 'or' ? 0xfff3b0 : tier === 'magique' ? 0xe9d5ff : tier === 'argent' ? 0xcfe8ff : 0xffffff];
-    const nTw = [4, 6, 8, 10][rank], nUp = [4, 6, 9, 13][rank], big = (tier === 'or' ? 1.25 : 1) * 1.7;
-    const star = (sx: number, sy: number, size: number, c: number, a = 1) => {
-      const s = Math.min(11, Math.round(size * 1.5)); if (s <= 0) return; // grille fine : 1,5× plus de pas
-      const X = Math.round(sx / P) * P, Y = Math.round(sy / P) * P;
-      g.fillStyle(c, a).fillRect(X - s * P, Y, (2 * s + 1) * P, P).fillRect(X, Y - s * P, P, (2 * s + 1) * P);
-      if (s > 1) { g.fillRect(X - P, Y - P, 3 * P, 3 * P); g.fillStyle(0xffffff, a).fillRect(X, Y, P, P); }
+    const pal = [[0xffffff, 0xfff3d6, glow], [glow, 0xffffff, 0xcfe8ff], [glow, 0xe9d5ff, 0xffffff, 0xff9be8], [glow, 0xfff3b0, 0xffffff, 0xffd166]][rank];
+    const col = (i: number) => pal[i % pal.length];
+    const nTw = [8, 12, 16, 22][rank], nUp = [8, 12, 18, 26][rank], nRing = [8, 12, 16, 20][rank], big = [1, 1.15, 1.3, 1.55][rank];
+    const snap = (v: number) => Math.round(v / P) * P;
+    // Étincelle pixel à 4 branches effilées + diagonales + cœur blanc
+    const star = (sx: number, sy: number, s: number, c: number, a = 1) => {
+      s = Math.round(s); if (s <= 0) return;
+      const X = snap(sx), Y = snap(sy);
+      if (s >= 3) { // ombre d'encre décalée pour lire sur fond clair
+        g.fillStyle(0x1a0b2e, a * 0.45).fillRect(X - s * P + P, Y + P, (2 * s + 1) * P, P).fillRect(X + P, Y - s * P + P, P, (2 * s + 1) * P);
+      }
+      g.fillStyle(c, a);
+      const fat = Math.ceil(s / 3);
+      for (let k = 1; k <= s; k++) {
+        const h = k <= fat ? 1 : 0;
+        g.fillRect(X + k * P, Y - h * P, P, (2 * h + 1) * P).fillRect(X - k * P, Y - h * P, P, (2 * h + 1) * P);
+        g.fillRect(X - h * P, Y + k * P, (2 * h + 1) * P, P).fillRect(X - h * P, Y - k * P, (2 * h + 1) * P, P);
+      }
+      g.fillRect(X - P, Y - P, 3 * P, 3 * P);
+      if (s >= 4) { g.fillStyle(c, a * 0.7); for (let k = 2; k <= Math.min(4, s - 1); k++) for (const [ax, ay] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) g.fillRect(X + ax * k * P, Y + ay * k * P, P, P); }
+      g.fillStyle(0xffffff, a).fillRect(X, Y, P, P);
+      if (s >= 3) g.fillRect(X - P, Y, 3 * P, P).fillRect(X, Y - P, P, 3 * P);
     };
-    // 1 · scintillement : positions fixes au-dessus du coffre, chacune s'allume à son tour
-    const spots = [[-50, -44], [48, -48], [-22, -76], [22, -88], [-60, -66], [58, -72], [0, -58], [-36, -96], [38, -102], [0, -112]];
-    spots.slice(0, nTw).forEach(([dx, dy], i) => { const p = (t * 0.9 + i * 0.37) % 1; if (p < 0.5) star(x + dx, y + dy, Math.sin(p * 2 * Math.PI) * 3.5 * big, cols[i % 3]); });
-    // 2 · envol : petites étoiles qui montent du coffre et s'éteignent
-    for (let i = 0; i < nUp; i++) {
-      const p = (t * 0.55 + i / nUp) % 1, sx = x - 36 + ((i * 17) % 72) + Math.sin(t * 2 + i) * 6, sy = y - 36 - p * 90;
-      star(sx, sy, ((1 - p) * 2.5 + 0.5) * big, cols[(i + 1) % 3], Math.min(1, (1 - p) * 2));
+    // 0 · pilier de lumière (Épique, Légendaire) : colonne de pixels qui défile vers le haut
+    if (rank >= 2) {
+      const H = rank === 3 ? 150 : 110, wd = rank === 3 ? 14 : 10;
+      for (let k = 0; k < H / 6; k++) {
+        const fall = 1 - k / (H / 6), on = (Math.floor(t * 9) + k) % 3;
+        g.fillStyle(glow, 0.1 + fall * 0.14).fillRect(snap(x - wd), snap(y - 26 - k * 6), wd * 2, 6);
+        if (on === 0) g.fillStyle(0xffffff, 0.3 * fall + 0.1).fillRect(snap(x - 2), snap(y - 26 - k * 6), 4, 4);
+      }
+      if (rank === 3) for (let k = 0; k < H / 8; k++) g.fillStyle(0xfff3b0, 0.07 * (1 - k / (H / 8))).fillRect(snap(x - 30), snap(y - 26 - k * 8), 60, 8);
     }
+    // 1 · couronne de pixels qui chasse autour du coffre
+    for (let i = 0; i < nRing; i++) {
+      const a = (i / nRing) * Math.PI * 2 + t * 1.4, bright = ((t * 2.2 - i / nRing) % 1 + 1) % 1;
+      const rx = 54, ry = 20, px = x + Math.cos(a) * rx, py = y - 6 + Math.sin(a) * ry;
+      const sz = bright > 0.7 ? 2 * P : P;
+      g.fillStyle(bright > 0.85 ? 0xffffff : col(i), 0.35 + 0.65 * bright).fillRect(snap(px), snap(py), sz, sz);
+    }
+    // 2 · scintillement dense : positions fixes (spirale), chacune s'allume à son tour
+    for (let i = 0; i < nTw; i++) {
+      const a = i * 2.399, r = 26 + ((i * 13) % 48);
+      const dx = Math.cos(a) * r * 1.25, dy = -26 - Math.abs(Math.sin(a)) * r * 1.35;
+      const p = (t * 0.85 + i * 0.29) % 1; if (p > 0.6) continue;
+      star(x + dx, y + dy, Math.sin((p / 0.6) * Math.PI) * (2 + (i % 4)) * big, col(i));
+    }
+    // 3 · envol : étoiles et poussière qui montent et s'éteignent
+    for (let i = 0; i < nUp; i++) {
+      const p = (t * 0.5 + i / nUp) % 1, sx = x - 44 + ((i * 23) % 88) + Math.sin(t * 2.2 + i) * 7, sy = y - 30 - p * 110, al = Math.min(1, (1 - p) * 2);
+      if (i % 3 === 0) star(sx, sy, ((1 - p) * 2.6 + 0.6) * big, col(i + 1), al);
+      else g.fillStyle(col(i + 1), al).fillRect(snap(sx), snap(sy), i % 2 ? P : 2 * P, i % 2 ? P : 2 * P);
+    }
+    // 4 · grosse étincelle maîtresse qui pulse au-dessus du coffre (tout en haut du pilier en Légendaire)
+    const pulse = 0.75 + 0.25 * Math.sin(t * 6), hy = y - (rank === 3 ? 120 : 62) + Math.sin(t * 3) * 3;
+    star(x, hy, [4, 5, 7, 9][rank] * pulse, 0xffffff);
+    star(x, hy, [5, 6, 8, 11][rank] * pulse * 0.75, glow, 0.8);
   }
 
   /** Flèche dorée vers le coffre quand il est hors de l'écran. */
