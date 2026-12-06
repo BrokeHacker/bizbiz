@@ -7,17 +7,47 @@ import { centerCam } from '../view';
  * Les pièces sont dessinées « tête en haut » puis le tout est tourné (tête à gauche, comme dans le jeu).
  */
 type Mood = 'sleep' | 'pain' | 'open' | 'groggy' | 'rage';
-const KEYS = ['head_sleep', 'head_pain', 'head_open', 'head_groggy', 'head_rage', 'blanket', 'pillow', 'arm_fist', 'arm_open'];
+const KEYS = ['head_sleep', 'head_pain', 'head_open', 'head_groggy', 'head_rage', 'blanket', 'pillow', 'arm_up', 'fore_fist', 'fore_open'];
 const TINTS = [0xffffff, 0xffb8cf, 0xb8ffc8, 0xffe9a0, 0xc4b8ff];
-const REST = 80, RAISED = -48;
+const SC = 0.6, UX = 1.3, L1 = 79, L2 = 92, SX = 62, SY = 56;
+const REST = { x: -60, y: 200 };
+
+/** Bras à deux segments : manche (épaule→coude) et avant-bras + main (coude→main), résolus par IK. */
+class Arm {
+  up: Phaser.GameObjects.Image; fore: Phaser.GameObjects.Image;
+  constructor(scene: Phaser.Scene, parent: Phaser.GameObjects.Container, private side: number) {
+    this.fore = scene.add.image(0, 0, 'mm_fore_fist').setOrigin(26 / 184, 43 / 87).setScale(SC);
+    this.up = scene.add.image(side * SX, SY, 'mm_arm_up').setOrigin(44 / 146, 43 / 87).setScale(SC * UX, SC);
+    if (side > 0) { this.fore.setFlipY(true); this.up.setFlipY(true); }
+    parent.add([this.fore, this.up]);
+  }
+  /** (tx,ty) : cible de la main, côté "mon bras" (x positif = vers le milieu du corps). */
+  set(tx: number, ty: number, open: boolean) {
+    const s = this.side, sx = s * SX, sy = SY;
+    const wx = -s * tx; let dx = wx - sx, dy = ty - sy; let d = Math.hypot(dx, dy);
+    const dmax = L1 + L2 - 1, dmin = Math.abs(L1 - L2) + 1;
+    d = Math.max(dmin, Math.min(dmax, d)); const ang = Math.atan2(dy, dx);
+    dx = Math.cos(ang) * d; dy = Math.sin(ang) * d;
+    // triangle épaule-coude-main
+    const a = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d))));
+    const e1 = { x: sx + Math.cos(ang + a) * L1, y: sy + Math.sin(ang + a) * L1 }, e2 = { x: sx + Math.cos(ang - a) * L1, y: sy + Math.sin(ang - a) * L1 };
+    const E = (e1.x - sx) * s > (e2.x - sx) * s ? e1 : e2; // coude vers l'extérieur
+    const hx = sx + dx, hy = sy + dy;
+    this.up.setRotation(Math.atan2(E.y - sy, E.x - sx));
+    this.fore.setPosition(E.x, E.y).setRotation(Math.atan2(hy - E.y, hx - E.x)).setTexture(open ? 'mm_fore_open' : 'mm_fore_fist');
+    this.fore.setOrigin(26 / (open ? 203 : 184), (open ? 47 : 43) / (open ? 95 : 87));
+  }
+  setVisible(v: boolean) { this.up.setVisible(v); this.fore.setVisible(v); }
+}
 
 export class SleeperTestScene extends Phaser.Scene {
   landscapeReady = true;
   private root!: Phaser.GameObjects.Container; private rig!: Phaser.GameObjects.Container;
-  private head!: Phaser.GameObjects.Image; private shadow!: Phaser.GameObjects.Ellipse; private blanket!: Phaser.GameObjects.Image; private pillow!: Phaser.GameObjects.Image;
-  private arm!: Phaser.GameObjects.Image; private arm2!: Phaser.GameObjects.Image;
+  private head!: Phaser.GameObjects.Image; private shadow!: Phaser.GameObjects.Ellipse;
+  private blanket!: Phaser.GameObjects.Image; private pillow!: Phaser.GameObjects.Image;
+  private near!: Arm; private far!: Arm;
   private mood: Mood = 'sleep'; private busy = false; private tint = 0; private zoom = 2; private upright = false;
-  private shake = 0; private armBase = REST; private armBaseScale = 0.6;
+  private tgt = { x: REST.x, y: REST.y }; private open = false;
 
   constructor() { super('SleeperTest'); }
   preload() { for (const k of KEYS) if (!this.textures.exists('mm_' + k)) this.load.image('mm_' + k, `chars/mamie/${k}.png`); }
@@ -25,26 +55,21 @@ export class SleeperTestScene extends Phaser.Scene {
   create() {
     const v = centerCam(this), cx = v.x0 + v.VW / 2, cy = v.y0 + v.VH / 2;
     this.add.rectangle(cx, cy, v.VW, v.VH, 0x3b2f58).setDepth(-10);
-    // parquet très simple pour juger les contours sur fond de chambre
     const g = this.add.graphics().setDepth(-9);
     for (let y = v.y0; y < v.y1; y += 64) g.fillStyle(((y / 64) & 1) ? 0x44376a : 0x3f3361, 1).fillRect(v.x0, y, v.VW, 64);
-
     this.root = this.add.container(cx, cy - 40);
     this.rig = this.add.container(0, -94); this.root.add(this.rig);
     this.pillow = this.add.image(0, 0, 'mm_pillow').setScale(1.2);
     this.shadow = this.add.ellipse(5, 10, 104, 108, 0x1a1530, 0.28);
-    // bras lointain (rage seulement) : sous la couverture, côté droit
-    this.arm2 = this.add.image(62, 56, 'mm_arm_fist').setOrigin(0.145, 0.5).setScale(0.6).setFlipY(true).setAngle(180 - REST).setVisible(false);
-    this.blanket = this.add.image(0, 58, 'mm_blanket').setOrigin(0.5, 0);
-    this.arm = this.add.image(-62, 56, 'mm_arm_fist').setOrigin(0.145, 0.5).setScale(0.6).setAngle(REST);
-    this.head = this.add.image(0, 0, 'mm_head_sleep').setOrigin(0.5, 0.9);
-    this.rig.add([this.pillow, this.shadow, this.arm2, this.blanket, this.arm, this.head]);
+    this.rig.add([this.pillow, this.shadow]);
+    this.far = new Arm(this, this.rig, 1); this.far.setVisible(false);
+    this.blanket = this.add.image(0, 58, 'mm_blanket').setOrigin(0.5, 0); this.rig.add(this.blanket);
+    this.near = new Arm(this, this.rig, -1);
+    this.head = this.add.image(0, 44, 'mm_head_sleep').setOrigin(0.5, 0.9); this.rig.add(this.head);
     this.apply();
-
     this.makeButtons(v);
     this.add.text(v.x0 + 24, v.y0 + 18, 'Test sprites · Mamie Jo (Pixel Lab)', { fontFamily: BODY, fontSize: '30px', color: '#ffffff' });
   }
-
   private apply() {
     this.root.setRotation(this.upright ? 0 : -Math.PI / 2).setScale(this.zoom);
     this.rig.setPosition(0, this.upright ? -94 : -94);
@@ -73,9 +98,9 @@ export class SleeperTestScene extends Phaser.Scene {
   }
 
   private setMood(m: Mood) {
-    this.mood = m; this.head.setTexture('mm_head_' + m);
-    this.shake = m === 'rage' ? 1 : 0; this.arm2.setVisible(m === 'rage');
-    if (m !== 'sleep' && !this.busy) { this.arm.setTexture('mm_arm_fist'); }
+    this.mood = m; this.head.setTexture('mm_head_' + m); this.open = false;
+    this.far.setVisible(m === 'rage');
+    if (!this.busy) this.tgt = { x: REST.x, y: REST.y };
   }
 
   private sting() {
@@ -86,39 +111,41 @@ export class SleeperTestScene extends Phaser.Scene {
     this.time.delayedCall(650, () => { this.busy = false; this.head.setTexture('mm_head_' + (prev === 'pain' ? 'sleep' : prev)); });
   }
 
-  /** Main qui se lève, vise la joue, s'abat (écrasement) et revient. */
+  /** Claque : la main part du flanc, monte à côté de la tête (coude plié), puis s'abat sur la joue. */
   private slap() {
     if (this.busy) return; this.busy = true; const prev = this.mood;
-    this.head.setTexture('mm_head_open'); this.arm.setTexture('mm_arm_open');
-    const o = { a: REST, s: 0.6 };
-    const upd = () => this.arm.setAngle(o.a).setScale(o.s);
+    this.head.setTexture('mm_head_open');
+    const T = this.tgt, go = (x: number, y: number, duration: number, ease = 'Sine.easeInOut') => ({ x, y, duration, ease });
     this.tweens.chain({
-      targets: o,
+      targets: T,
       tweens: [
-        { a: REST + 14, s: 0.58, duration: 140, ease: 'Sine.easeOut', onUpdate: upd },
-        { a: RAISED, s: 0.78, duration: 260, ease: 'Sine.easeOut', onUpdate: upd },
-        { a: RAISED, s: 0.8, duration: 160, onUpdate: upd },
-        { a: -22, s: 0.64, duration: 90, ease: 'Quad.easeIn', onUpdate: upd, onComplete: () => { this.cameras.main.shake(110, 0.004); this.head.setTexture('mm_head_pain'); this.head.setAngle(14); this.tweens.add({ targets: this.head, angle: 0, duration: 420, ease: 'Back.easeOut' }); } },
-        { a: -22, s: 0.6, duration: 220, onUpdate: upd },
-        { a: REST, s: 0.6, duration: 380, ease: 'Sine.easeInOut', onUpdate: upd, onComplete: () => { this.arm.setTexture('mm_arm_fist'); this.busy = false; this.head.setTexture('mm_head_' + (prev === 'pain' ? 'sleep' : prev === 'sleep' ? 'groggy' : prev)); this.mood = prev === 'sleep' ? 'groggy' : prev; } },
+        { ...go(-66, 150, 160), onStart: () => { this.open = true; } },     // recul
+        go(-96, 16, 280, 'Sine.easeOut'),                                      // lève la main à côté de la tête
+        go(-96, 14, 150),                                                      // vise
+        { ...go(-34, 6, 80, 'Quad.easeIn'), onComplete: () => {                // claque sur la joue
+          this.cameras.main.shake(110, 0.004); this.head.setTexture('mm_head_pain'); this.head.setAngle(14);
+          this.tweens.add({ targets: this.head, angle: 0, duration: 420, ease: 'Back.easeOut' }); } },
+        go(-34, 6, 200),
+        { ...go(REST.x, REST.y, 420), onComplete: () => { this.open = false; this.busy = false; this.mood = prev === 'sleep' ? 'groggy' : prev; this.head.setTexture('mm_head_' + this.mood); } },
       ],
     });
   }
 
   update(t: number) {
-    const s = t / 1000, br = Math.sin(s * 1.9);
-    const amp = this.mood === 'sleep' ? 1 : this.mood === 'rage' ? 2.4 : 1.4;
+    const s = t / 1000, br = Math.sin(s * 1.9), rr = this.mood === 'rage';
+    const amp = this.mood === 'sleep' ? 1 : rr ? 2.4 : 1.4;
     this.blanket.setScale(1 + 0.006 * br * amp, 1 + 0.01 * br * amp);
-    if (this.busy) return;
-    const rr = this.mood === 'rage';
-    // la tête pivote autour du cou (origine basse) : elle ne flotte plus
-    this.head.setPosition(0, 44).setAngle(rr ? Math.sin(s * 40) * 1.6 : this.mood === 'sleep' ? Math.sin(s * 0.7) * 0.6 : 0);
-    if (rr) {
-      // trépigne : chaque poing se lève puis s'abat sur la couverture, en alternance
-      const hit = (ph: number) => { const k = Math.max(0, Math.sin(s * 11 + ph)); return k * k; };
+    if (!this.busy) {
+      this.head.setPosition(0, 44).setAngle(rr ? Math.sin(s * 40) * 1.6 : this.mood === 'sleep' ? Math.sin(s * 0.7) * 0.6 : 0);
+      if (!rr) { this.tgt.x = REST.x; this.tgt.y = REST.y + 1.5 * br; }
+    }
+    if (rr && !this.busy) {
+      // trépigne : chaque poing monte (coude plié) puis s'écrase sur la couverture, en alternance
+      const hit = (ph: number) => { const k = (Math.sin(s * 9 + ph) + 1) / 2; return k * k; };
       const a = hit(0), b = hit(Math.PI);
-      this.arm.setAngle(70 - 100 * a).setScale(0.6 + 0.08 * a);
-      this.arm2.setAngle(180 - (70 - 100 * b)).setScale(0.6 + 0.08 * b);
-    } else this.arm.setAngle(REST + 0.6 * br).setScale(0.6);
+      this.near.set(-60 + 6 * a, 200 - 100 * a, false); this.far.set(-60 + 6 * b, 200 - 100 * b, false);
+    } else {
+      this.near.set(this.tgt.x, this.tgt.y, this.open);
+    }
   }
 }
