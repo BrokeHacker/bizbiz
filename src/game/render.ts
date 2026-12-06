@@ -16,7 +16,7 @@ import { GAP } from './rooms';
 import { LIGHTMAPS } from '../data/lightmaps';
 import { view, type View } from '../view';
 import type { World, Person } from './world';
-import { BodySim, ik2, clampReach, ARM1, ARM2 } from './body';
+import { BodySim, ik2, clampReach } from './body';
 import { LIVE, isUnlocked, count, type BId } from '../boosters';
 import { NESTS, KING, TEAM_COL, TEAM_CSS, TEAM_NAME } from '../data/brawl';
 import { PERKS } from '../powers';
@@ -50,8 +50,7 @@ export class Renderer {
 
   private gPeople: Painter; private gDark: Phaser.GameObjects.Graphics; private gStand: Painter;
   private gTorch: Phaser.GameObjects.Graphics; private gOver: Painter; private gMos: Painter; private gThrow: Painter;
-  private gHud: Painter; private gArms: Painter;
-  private hdBody: HdPool; private hdHand: HdPool; private hdHead: HdPool;
+  private gHud: Painter; private gArms: Painter; private hdHead: HdPool;
   private floorImg: ImgPool; private overImg: ImgPool; private mosImg: ImgPool; private throwImg: ImgPool; private hudImg: ImgPool;
   private overTxt: TxtPool; private fxTxt: TxtPool; private hudTxt: TxtPool;
   private bg: Phaser.GameObjects.RenderTexture | null = null;
@@ -76,10 +75,8 @@ export class Renderer {
     const gfx = (depth: number, add: typeof addW) => { const g = scene.add.graphics().setDepth(depth); add(g); return g; };
     this.floorImg = new ImgPool(scene, 1, addW);
     this.gPeople = new Painter(gfx(2, addW));
-    this.hdBody = new HdPool(scene, 2.2, addW);
+    this.hdHead = new HdPool(scene, 2.3, addW);
     this.gArms = new Painter(gfx(2.4, addW));
-    this.hdHand = new HdPool(scene, 2.6, addW);
-    this.hdHead = new HdPool(scene, 2.8, addW);
     this.gDark = gfx(3, addW);
     this.gStand = new Painter(gfx(4, addW));
     this.gTorch = gfx(5, addW);
@@ -184,7 +181,7 @@ export class Renderer {
 
     for (const p of [this.floorImg, this.overImg, this.mosImg, this.throwImg, this.hudImg]) p.begin();
     for (const p of [this.overTxt, this.fxTxt, this.hudTxt]) p.begin();
-    for (const p of [this.hdBody, this.hdHand, this.hdHead]) p.begin();
+    this.hdHead.begin();
     for (const g of [this.gPeople, this.gArms, this.gStand, this.gOver, this.gMos, this.gThrow, this.gHud]) g.clear();
     this.gDark.clear(); this.gTorch.clear();
 
@@ -275,7 +272,7 @@ export class Renderer {
     }
     this.drawHUD();
 
-    for (const p of [this.floorImg, this.overImg, this.mosImg, this.throwImg, this.hudImg, this.hdBody, this.hdHand, this.hdHead]) p.end();
+    for (const p of [this.floorImg, this.overImg, this.mosImg, this.throwImg, this.hudImg, this.hdHead]) p.end();
     for (const p of [this.overTxt, this.fxTxt, this.hudTxt]) p.end();
   }
 
@@ -297,98 +294,11 @@ export class Renderer {
       P.circle(hx0, p.y, 22, 0x000000, 0.25);
       return;
     }
-    if (this.hdKit(p)) this.drawLyingHD(p); else this.drawLying(p);
+    this.drawLying(p);
   }
 
-  /* ================= Habillage HD (sprites Pixel Lab) sur la physique d'origine ================= */
-  private lastSlap = new WeakMap<Person, { x: number; y: number }>();
-  private hdKit(p: Person) { return p.name === 'Mamie Jo' && (p.furn === 'bed' || p.furn === 'couch') && !/[?&]nohd=1/.test(location.search); }
-
-  /** Membre HD : même os que limb() mais contour sombre + ombrage de manche / de peau. */
-  private limbHD(P: Painter, x0: number, y0: number, x1: number, y1: number, x2: number, y2: number, w1: number, w2: number, pj: number) {
-    P.line(x0 + 2, y0 + 4, x1 + 2, y1 + 4, w1 + 2, 0x000000, 0.2); P.line(x1 + 2, y1 + 4, x2 + 2, y2 + 4, w2 + 2, 0x000000, 0.2);
-    P.line(x1, y1, x2, y2, w2 + 3, INK); P.line(x0, y0, x1, y1, w1 + 3, INK); P.circle(x1, y1, w1 / 2 + 1.5, INK);
-    P.line(x1, y1, x2, y2, w2, 0xe0a688); P.line(x1, y1, x2, y2, w2 * 0.55, 0xf1bd96);
-    P.line(x0, y0, x1, y1, w1, 0xbdb4de); P.line(x0, y0, x1, y1, w1 * 0.62, pj); P.circle(x1, y1, w1 / 2, 0xbdb4de); P.circle(x1, y1, w1 * 0.3, pj);
-  }
-
-  /** Main HD : poing au repos, main ouverte quand elle se lève / claque ; grossit avec la hauteur (plus près de la caméra). */
-  private handHD(P: Painter, x: number, y: number, ang: number, lift: number, squash: number, shadow = true) {
-    const sc = 0.45 * (1 + lift * 0.5 + squash * 0.35), open = lift > 0.25 || squash > 0.05;
-    if (shadow && lift > 0.05) { // ombre portée sur la couverture : plus nette et plus sombre à mesure que la main descend
-      const near = 1 - Math.min(1, lift);
-      P.ellipse(x + 4 + lift * 10, y + 6 + lift * 16, 15 * (1 + lift * 0.3), 12 * (1 + lift * 0.3), 0x000000, 0.14 + 0.24 * near);
-    }
-    this.hdHand.get(open ? 'mm_hand_open' : 'mm_hand_fist', x, y - lift * 12, ang, sc, sc, 1, 0.03, 0.5);
-  }
-
-  private drawLyingHD(p: Person) {
-    const P = this.gPeople, A = this.gArms, w = this.w, d = p.dir, g = w.geo(p), B = this.body(p).stepLying(p, w), t = w.t;
-    const ex0 = clamp(p.exposedT / 0.3, 0, 1), pj = 0xe7e2f5, rage = p.state === 'rage';
-    const qx = Math.sin(t * 53) * 2.5 * B.quiver, qy = Math.cos(t * 47) * 2 * B.quiver, lx = B.lean.x * 0.5, ly = B.lean.y * 0.5, br = B.breath;
-    const K = 0.5, rot = -d * Math.PI / 2, cx = g.hx - 2 * d, cy = g.hy;
-
-    // Oreiller et couverture (respire) : sprites ; la tête passe devant.
-    if (p.furn === 'bed') this.hdBody.get('mm_pillow', cx - 6 * d + qx, cy + qy, rot, K * 1.2);
-    this.hdBody.get('mm_blanket', g.hx + 14 * d + ex0 * 80 * d + qx + lx * 0.3, p.y + qy + ly * 0.3, rot, K * (1 + 0.012 * br), 0.66 * (1 + 0.02 * br), 1, 0.5, 0);
-
-    // Bras lointain : ne sort que pour trépigner de rage.
-    if (rage) {
-      const a2 = B.a2, f2 = Math.atan2(a2.hy - a2.ey, a2.hx - a2.ex);
-      this.limbHD(P, B.sh2.x, B.sh2.y, a2.ex, a2.ey, a2.hx, a2.hy, 17, 14, pj);
-      this.handHD(A, a2.hx, a2.hy, f2, 0.3, 0, false);
-    }
-
-    // Bras proche : il reste ALLONGÉ le long du corps (jamais tendu vers la cible). Il ne bouge que pour se gratter ou en rage.
-    const hand = p.hand, iz = p.itch > 0 && !hand && p.state === 'sleep' && !B.scratch2;
-    let a1 = B.a1;
-    if (!(iz || rage || p.throwing)) {
-      const rx = p.x + 26 * d + lx * 0.4, ry = p.y + 34 + 0.8 * br + ly * 0.4;
-      a1 = ik2(B.sh.x, B.sh.y, rx, ry, ARM1, ARM2, B.sh.x + 60 * d, B.sh.y + 40);
-    }
-    const f1 = Math.atan2(a1.hy - a1.ey, a1.hx - a1.ex), restLift = iz || rage || p.throwing ? B.lift : 0;
-    this.limbHD(A, B.sh.x, B.sh.y, a1.ex, a1.ey, a1.hx, a1.hy, 18, 14, pj);
-    this.handHD(A, a1.hx, a1.hy, f1, restLift, 0, restLift > 0.05);
-    if (B.scratch2) { // l'autre bras sort de sous la couverture, passe en travers du torse et frotte le bras piqué
-      const a2 = B.a2, f2 = Math.atan2(a2.hy - a2.ey, a2.hx - a2.ex);
-      this.limbHD(A, B.sh2.x, B.sh2.y, a2.ex, a2.ey, a2.hx, a2.hy, 17, 14, pj); this.handHD(A, a2.hx - Math.cos(f2) * 13, a2.hy - Math.sin(f2) * 13, f2, 0.1, 0, false);
-    }
-
-    // Claque (zone de claque, comme aux premières versions) : une main vue de dessus descend sur la cible, sans bras tendu.
-    // Préavis : elle plane en grand, son ombre et un anneau rouge se resserrent ; puis elle s'abat.
-    if (hand) this.lastSlap.set(p, { x: hand.x, y: hand.y });
-    const ls = this.lastSlap.get(p);
-    if (ls && (hand || B.squash > 0.05)) {
-      const ang = Math.atan2(ls.y - B.sh.y, ls.x - B.sh.x), k = hand && hand.phase === 'wind' ? clamp(hand.t / hand.wind, 0, 1) : 1;
-      const lift = hand ? (hand.phase === 'wind' ? 0.55 + 0.45 * (1 - k * 0.35) : B.lift) : 0;
-      if (hand && hand.phase === 'wind') A.g.lineStyle(3, 0xff4d4d, (0.35 + 0.3 * Math.abs(Math.sin(t * 14))) * (0.4 + 0.6 * k)).strokeCircle(ls.x, ls.y, 46 - 26 * k);
-      const ca = Math.cos(ang), sa = Math.sin(ang), fade = hand && hand.phase === 'wind' ? Math.min(1, hand.t / 0.12) : 1;
-      // poignet qui revient vers l'épaule : manche + avant-bras vus de dessus, coupés quand le bras sort du cadre
-      A.line(ls.x - ca * 6, ls.y - sa * 6 - lift * 12, ls.x - ca * 26, ls.y - sa * 26 - lift * 12, 14, INK, 0.9 * fade);
-      A.line(ls.x - ca * 6, ls.y - sa * 6 - lift * 12, ls.x - ca * 24, ls.y - sa * 24 - lift * 12, 11, 0xf1bd96, fade);
-      A.line(ls.x - ca * 24, ls.y - sa * 24 - lift * 12, ls.x - ca * 44, ls.y - sa * 44 - lift * 12, 18, 0xbdb4de, 0.85 * fade);
-      this.handHD(A, ls.x, ls.y, ang, lift, B.squash);
-      if (B.squash > 0.05) A.g.lineStyle(3, 0xffffff, B.squash * 0.7).strokeCircle(ls.x, ls.y, 14 + (1 - B.squash) * 34);
-    }
-
-    // Tête : sprite, pivote vers le moustique quand elle est réveillée, tressaute quand on la pique.
-    const ox = B.head.x + lx * 0.8, oy = B.head.y + ly * 0.8, hx = cx + ox, hy = cy + oy;
-    A.ellipse(hx + 3, hy + 5, 29, 29, 0x000000, 0.16);
-    let tilt = Math.sin(t * 0.7) * 0.02;
-    if (p.state !== 'sleep') { const m = w.m, a = Math.atan2(m.y - hy, m.x - hx) - rot; tilt = Math.sin(a) * 0.18 * -d; }
-    tilt += B.flinch * Math.sin(t * 55) * 0.07 + (rage ? Math.sin(t * 40) * 0.03 : 0);
-    const key = rage ? 'head_rage' : B.flinch > 0.25 ? 'head_pain' : p.state === 'sleep' ? 'head_sleep' : 'head_open';
-    this.hdHead.get('mm_' + key, hx, hy, rot + tilt, K);
-    if (p.headset > 0) {
-      const tl = p.headset === 1 ? 8 : 0, c2x = hx - 4 * d + tl * d, c2y = hy;
-      for (const s of [-1, 1]) { A.circle(c2x + 4 * d, c2y + s * 24, 11, 0xe53950); A.circle(c2x + 4 * d, c2y + s * 24, 5, 0x222034); }
-      A.line(c2x + 4 * d, c2y - 24, c2x + 4 * d, c2y + 24, 3, 0x222034);
-    }
-    if (p.itch > 0 && !hand) { // rougeur qui pique
-      const ix = p.x + (p.itchX ?? 10 * d), iy = p.y + (p.itchY ?? 4);
-      for (let i = 0; i < 3; i++) A.rect(ix + (-14 + i * 14) * d - 3, iy - 14 + Math.sin(t * 30 + i) * 3, 6, 6, 0xe0525f);
-    }
-  }
+  /** Visage HD (Pixel Lab) : seulement la tête ; le corps garde son dessin et sa physique d'origine. `?nohd=1` le désactive. */
+  private hdKit(p: Person) { return p.name === 'Mamie Jo' && !/[?&]nohd=1/.test(location.search); }
 
   /** Corps animés (ressorts + IK), un par dormeur — voir body.ts. */
   private bodies = new WeakMap<Person, BodySim>();
@@ -477,34 +387,45 @@ export class Renderer {
 
     // --- Tête : roule, sursaute, regarde le moustique.
     const ox = B.head.x + lx * 0.8, oy = B.head.y + ly * 0.8, hx = g.hx + ox, hy = g.hy + oy, e1y = g.e1y + oy, e2y = g.e2y + oy, eX = g.e1x + ox;
-    P.circle(eX, e1y, 9, INK); P.circle(eX, e2y, 9, INK);
-    P.circle(eX, e1y, 7, p.skin); P.circle(eX, e2y, 7, p.skin);
-    P.circle(hx - 8 * d, hy, 28, INK); P.circle(hx - 8 * d, hy, 26, p.hair);
-    P.circle(hx + 3 * d, hy, 22, rage ? 0xe8726a : p.skin);
-    P.circle(hx + 6 * d, hy - 9, 6, 0xffffff, 0.12);
-    const ex = hx;
-    if (p.state === 'sleep') {
-      if (B.flinch > 0.25) for (const s of [-8, 8]) { P.line(ex - 3 * d, hy + s - 4, ex + 3 * d, hy + s, 3, 0x3a2a25); P.line(ex + 3 * d, hy + s, ex - 3 * d, hy + s + 4, 3, 0x3a2a25); }
-      else for (const s of [-8, 8]) { P.rect(ex - 1, hy + s - 4, 3, 9, 0x3a2a25); P.rect(ex + 2 * d - 1, hy + s - 4, 3, 3, 0x3a2a25); P.rect(ex + 2 * d - 1, hy + s + 3, 3, 3, 0x3a2a25); }
-      const mo = 2.5 + Math.max(0, br) * 1.5 + B.flinch * 3;
-      P.ellipse(hx + 14 * d, hy, mo * 0.8, mo, 0x9a5a50);
+    const hd = this.hdKit(p), Q = hd ? this.gArms : P;
+    if (hd) { // tête HD (sprite Pixel Lab) : même position, même ressort, même sursaut que le dessin d'origine
+      const rot = -d * Math.PI / 2, K = 0.5;
+      P.ellipse(hx + 3, hy + 5, 29, 29, 0x000000, 0.16);
+      let tilt = Math.sin(t * 0.7) * 0.02;
+      if (p.state !== 'sleep') { const a = Math.atan2(w.m.y - hy, w.m.x - hx) - rot; tilt = Math.sin(a) * 0.18 * -d; }
+      tilt += B.flinch * Math.sin(t * 55) * 0.07 + (rage ? Math.sin(t * 40) * 0.03 : 0);
+      const key = rage ? 'head_rage' : B.flinch > 0.25 ? 'head_pain' : p.state === 'sleep' ? 'head_sleep' : 'head_open';
+      this.hdHead.get('mm_' + key, hx - 2 * d, hy, rot + tilt, K);
     } else {
-      const m = w.m, wide = 6 + B.flinch * 2;
-      for (const s of [-8, 8]) {
-        P.circle(ex, hy + s, wide, 0xffffff);
-        const a = Math.atan2(m.y - (hy + s), m.x - ex);
-        P.rect(ex + Math.cos(a) * 2.5 - 2, hy + s + Math.sin(a) * 2.5 - 2, 5, 5, 0x111111);
+    P.circle(eX, e1y, 9, INK); P.circle(eX, e2y, 9, INK);
+      P.circle(eX, e1y, 7, p.skin); P.circle(eX, e2y, 7, p.skin);
+      P.circle(hx - 8 * d, hy, 28, INK); P.circle(hx - 8 * d, hy, 26, p.hair);
+      P.circle(hx + 3 * d, hy, 22, rage ? 0xe8726a : p.skin);
+      P.circle(hx + 6 * d, hy - 9, 6, 0xffffff, 0.12);
+      const ex = hx;
+      if (p.state === 'sleep') {
+        if (B.flinch > 0.25) for (const s of [-8, 8]) { P.line(ex - 3 * d, hy + s - 4, ex + 3 * d, hy + s, 3, 0x3a2a25); P.line(ex + 3 * d, hy + s, ex - 3 * d, hy + s + 4, 3, 0x3a2a25); }
+        else for (const s of [-8, 8]) { P.rect(ex - 1, hy + s - 4, 3, 9, 0x3a2a25); P.rect(ex + 2 * d - 1, hy + s - 4, 3, 3, 0x3a2a25); P.rect(ex + 2 * d - 1, hy + s + 3, 3, 3, 0x3a2a25); }
+        const mo = 2.5 + Math.max(0, br) * 1.5 + B.flinch * 3;
+        P.ellipse(hx + 14 * d, hy, mo * 0.8, mo, 0x9a5a50);
+      } else {
+        const m = w.m, wide = 6 + B.flinch * 2;
+        for (const s of [-8, 8]) {
+          P.circle(ex, hy + s, wide, 0xffffff);
+          const a = Math.atan2(m.y - (hy + s), m.x - ex);
+          P.rect(ex + Math.cos(a) * 2.5 - 2, hy + s + Math.sin(a) * 2.5 - 2, 5, 5, 0x111111);
+        }
+        if (rage || hand) for (const s of [-8, 8]) P.line(ex - 8 * d, hy + s - 6 * Math.sign(s), ex - 6 * d, hy + s + 5 * Math.sign(s), 3, 0x2a1a16);
+        P.ellipse(hx + 14 * d, hy, rage ? 6 : 3 + B.flinch * 2, rage ? 8 : 5 + B.flinch * 2, 0x5a2020);
       }
-      if (rage || hand) for (const s of [-8, 8]) P.line(ex - 8 * d, hy + s - 6 * Math.sign(s), ex - 6 * d, hy + s + 5 * Math.sign(s), 3, 0x2a1a16);
-      P.ellipse(hx + 14 * d, hy, rage ? 6 : 3 + B.flinch * 2, rage ? 8 : 5 + B.flinch * 2, 0x5a2020);
     }
     if (p.headset > 0) {
       const tilt = p.headset === 1 ? 8 : 0, cx = hx - 4 * d + tilt * d, cy = hy;
-      P.shape(cx - 31, cy - 31, cx + 31, cy + 31, (x, y) => { const r = Math.hypot(x - cx, y - cy); return r >= 24 && r <= 30 && (x - cx) * d <= 0; }, 0x222034);
-      for (const [ex2, ey2] of [[eX, e1y - 2], [eX, e2y + 2]]) { P.circle(ex2 + tilt * d, ey2, 11, 0xe53950); P.circle(ex2 + tilt * d, ey2, 5, 0x222034); }
+      Q.shape(cx - 31, cy - 31, cx + 31, cy + 31, (x, y) => { const r = Math.hypot(x - cx, y - cy); return r >= 24 && r <= 30 && (x - cx) * d <= 0; }, 0x222034);
+      for (const [ex2, ey2] of [[eX, e1y - 2], [eX, e2y + 2]]) { Q.circle(ex2 + tilt * d, ey2, 11, 0xe53950); Q.circle(ex2 + tilt * d, ey2, 5, 0x222034); }
     }
     // Main qui gratte la joue : repassée devant la tête.
-    if (B.faceScratch) { this.limb(P, B.sh.x, B.sh.y, a1.ex, a1.ey, a1.hx, a1.hy - B.lift * 6, 14, 12, pj, p.skin); this.palm(P, a1.hx, a1.hy, f1, 9, p.skin, B.lift, 0); }
+    if (B.faceScratch) { this.limb(Q, B.sh.x, B.sh.y, a1.ex, a1.ey, a1.hx, a1.hy - B.lift * 6, 14, 12, pj, p.skin); this.palm(Q, a1.hx, a1.hy, f1, 9, p.skin, B.lift, 0); }
     // Rougeur qui pique, là où on a été piqué.
     if (p.itch > 0 && !hand) {
       const ix = p.x + (p.itchX ?? 10 * d), iy = p.y + (p.itchY ?? 4);
