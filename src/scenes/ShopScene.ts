@@ -920,7 +920,7 @@ export class WheelScene extends Phaser.Scene {
     const cb = gbtn(this, px + pw - 12, py + 18, 44, 40, '', PAL.red, close); const xg = this.add.graphics(); ([[OUT, 7], [0xffffff, 4.5]] as const).forEach(([c, w]) => xg.lineStyle(w, c).lineBetween(-8, -11, 8, 5).lineBetween(8, -11, -8, 5)); cb.c.add(xg);
 
     // ---- La roue
-    const R = Math.min(ph * 0.35, 180), cx = px + 40 + R + 14, cy = CY + 6, n = WHEEL.length, seg = Math.PI * 2 / n;
+    const R = Math.min(ph * 0.34, 180), cx = px + 40 + R + 14, cy = CY + 16, n = WHEEL.length, seg = Math.PI * 2 / n;
     const rays = this.add.container(cx, cy), rg = this.add.graphics();
     for (let i = 0; i < 18; i++) { const a = i * Math.PI * 2 / 18; rg.fillStyle(0xffd166, i % 2 ? 0.05 : 0.1).slice(0, 0, R + 70, a, a + Math.PI / 18).fillPath(); }
     rays.add(rg);
@@ -971,7 +971,7 @@ export class WheelScene extends Phaser.Scene {
 
     // ---- Colonne droite
     const rx0 = cx + R + 50, rw = px + pw - 36 - rx0, RX = rx0 + rw / 2;
-    ribbon(this, CX, py + 14, Math.min(420, pw - 160), 52, PAL.yellow, 'Roue du jour', 30);
+    ribbon(this, RX, py + 14, Math.min(380, rw - 40), 52, PAL.yellow, 'Roue du jour', 30);
     hd(this, RX, py + 78, 'Un tour gratuit par jour !', 18, '#ffffff');
     const info = this.add.container(0, 0);
     const jack = tag(this, info, 0, 0, 'Gros lot : 5 000 Bzz', { icon: 'globule', bg: C.gold, ba: 0.16, color: T.gold, h: 30, size: 13 });
