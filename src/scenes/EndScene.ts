@@ -303,7 +303,7 @@ export class EndScene extends Phaser.Scene {
     const fx = this.add.graphics(); c.add(fx);          // rayons, halo, onde (derrière le coffre)
     const g = this.add.graphics(); c.add(g);            // coffre
     const px = this.add.graphics(); c.add(px);          // particules (devant)
-    const title = pxText(this, CX, v.y0 + 44, info.name.toUpperCase(), 36, info.css).setAlpha(0), rar = pxText(this, CX, v.y0 + 80, info.rar.toUpperCase(), 17, info.css).setAlpha(0);
+    const title = pxText(this, CX, v.y0 + 44, info.name.toUpperCase(), 36, info.css, { fontStyle: 'normal' }).setAlpha(0), rar = pxText(this, CX, v.y0 + 80, info.rar.toUpperCase(), 17, info.css).setAlpha(0);
     const hint = pxText(this, CX, v.y1 - 40, '', 24, T.gold, { fontFamily: NUM }).setAlpha(0); c.add([title, rar, hint]);
     const st = { y: v.y0 - 140, s: 5.2, sx: 1, sy: 1, open: 0, shake: 0, charge: 0, rays: 0, ring: -1, t: 0, phase: 'drop' as 'drop' | 'idle' | 'charge' | 'open' };
     type P = { x: number; y: number; vx: number; vy: number; life: number; max: number; size: number; col: number; kind: 0 | 1 };
@@ -436,8 +436,9 @@ export class EndScene extends Phaser.Scene {
     const LCOL = (l: Loot) => l.k === 'item' ? '#9dffbf' : l.k === 'gems' ? T.gold : l.k === 'frags' ? '#d6c8ff' : l.k === 'xp' ? '#ff8a9a' : T.white;
     const short = (l: Loot) => l.k === 'gems' ? bz(l.n) : l.k === 'item' ? l.item.name : l.k === 'frags' ? `+${l.n} Bzzlood` : l.k === 'xp' ? `+${l.n} XP` : l.k === 'life' ? `+${l.n} vie` : `+${l.n}`;
     // Mise en page PAYSAGE : l'icône à gauche, le texte à droite, la rangée de butin déjà vu en haut.
-    const KC = Math.max(0.6, Math.min(1.15, v.VH / 540, v.VW / 960));
-    const tray: Phaser.GameObjects.Container[] = [], MY = v.y0 + v.VH * 0.52, IX = -Math.round(v.VW * 0.19), TX = Math.round(-v.VW * 0.03);
+    const KC = Math.max(0.6, Math.min(1.15, v.VH / 540, v.VW / 960)), M = Math.round(Math.max(12, Math.min(v.VW, v.VH) * 0.045));
+    const trayS = 0.85, trayY = v.y0 + M + 44 * trayS, bandTop = trayY + 52 * trayS, bandBot = v.y1 - 112;
+    const tray: Phaser.GameObjects.Container[] = [], MY = Math.round((bandTop + bandBot) / 2);
     const layoutTray = (y: number, sc: number, dur = 300) => {
       const gap = 120 * sc; tray.forEach((t, i) => this.tweens.add({ targets: t, x: CX + (i - (tray.length - 1) / 2) * gap, y, scale: sc, duration: dur, ease: 'Back.out' }));
     };
@@ -451,15 +452,15 @@ export class EndScene extends Phaser.Scene {
       ct.refresh(); ct.setFilter(Phaser.Textures.FilterMode.NEAREST); return RK;
     };
     let idx = 0, cur: Phaser.GameObjects.Container | null = null, ready = false;
-    const counter = pxText(this, v.x0 + v.VW - 54, v.y0 + 26, '', 18, T.dim).setAlpha(0); c.add(counter);
-    const more = pxText(this, v.x0 + v.VW * 0.8, v.y1 - 30, 'Touche pour continuer', 18, T.dim).setAlpha(0); c.add(more);
+    const counter = pxText(this, v.x0 + v.VW - M, v.y0 + M, '', 18, T.dim).setOrigin(1, 0).setAlpha(0); c.add(counter);
+    const more = pxText(this, v.x0 + v.VW - M, v.y1 - M, 'Touche pour continuer', 18, T.dim).setOrigin(1, 1).setAlpha(0); c.add(more);
     const next = () => {
       ready = false; more.setAlpha(0); this.tweens.killTweensOf(more);
       // la carte affichée part se ranger dans la rangée du haut
       if (cur) {
         const l = loot[idx - 1], t = this.add.container(cur.x, cur.y); c.add(t);
         t.add(icon(l, 0.85)); t.add(pxText(this, 0, 34, short(l), 16, LCOL(l), {}));
-        tray.push(t); cur.destroy(); cur = null; layoutTray(v.y0 + Math.max(46, v.VH * 0.14), 0.85, 260);
+        tray.push(t); cur.destroy(); cur = null; layoutTray(trayY, trayS, 260);
       }
       if (idx >= loot.length) return finish();
       const l = loot[idx++];
@@ -468,16 +469,21 @@ export class EndScene extends Phaser.Scene {
       const special = l.k === 'item' || (l.k === 'frags' && rank >= 2);
       const hc = special ? 0x9dffbf : col;
       // rayons pixel qui tournent par à-coups + disque pixel derrière l'icône
-      const rays = this.add.image(IX, 0, rayTex()).setScale(1.3 * KC).setAlpha(special ? 1 : 0.9); card.add(rays);
+      const P = Math.max(2, Math.round(1.5 * KC)), iconW = Math.round(150 * KC), gapT = Math.round(34 * KC);
+      const big = pxText(this, 0, -22 * KC, l.k === 'gems' ? '+' + bz(l.n) : short(l), Math.round(50 * KC), LCOL(l), {}).setOrigin(0, 0.5);
+      const sub = pxText(this, 0, 40 * KC, KIND(l), Math.round(22 * KC), special ? '#9dffbf' : T.dim, {}).setOrigin(0, 0.5);
+      let fs = Math.round(50 * KC);
+      for (let i = 0; i < 10 && iconW + gapT + Math.max(big.width, sub.width) > v.VW - 2 * M; i++) { fs = Math.round(fs * 0.9); big.setFontSize(fs); sub.setFontSize(Math.max(12, Math.round(fs * 0.44))); }
+      const tw = Math.max(big.width, sub.width, Math.round(150 * KC)), left = -(iconW + gapT + tw) / 2, IX = Math.round(left + iconW / 2), TX = Math.round(left + iconW + gapT);
+      big.setX(TX); sub.setX(TX); if (l.k === 'gems') big.setText('+0'); card.add([big, sub]);
+      const rays = this.add.image(IX, 0, rayTex()).setScale(1.3 * KC).setAlpha(special ? 1 : 0.9); card.add(rays); card.sendToBack(rays);
       this.time.addEvent({ delay: 140, loop: true, callback: () => { if (rays.active) rays.angle += 3; } });
-      const hal = this.add.graphics(); card.add(hal); const P = Math.max(2, Math.round(1.5 * KC));
+      const hal = this.add.graphics(); card.add(hal); card.moveTo(hal, 1);
       for (let r = Math.round(120 * KC / P) * P; r > 30; r -= 5 * P) { hal.fillStyle(hc, 0.1); pxDisc(hal, IX, 0, r, P); }
       hal.fillStyle(0x1a1530, 0.55); pxDisc(hal, IX, 0, Math.round(70 * KC / P) * P, P);
       const ic = icon(l, 2.6 * KC); ic.setPosition(IX, 0); card.add(ic);
       this.tweens.add({ targets: ic, y: -3 * P, duration: 700, yoyo: true, repeat: -1, ease: 'Stepped', easeParams: [3] });
-      const big = pxText(this, TX, -22 * KC, l.k === 'gems' ? '+0' : short(l), Math.round(50 * KC), LCOL(l), {}).setOrigin(0, 0.5); card.add(big);
-      const bar = this.add.graphics(); bar.fillStyle(0x1a1530, 1).fillRect(TX - P, 12 * KC - P, Math.round(150 * KC) + 2 * P, 2 * P).fillStyle(hc, 1).fillRect(TX, 12 * KC, Math.round(150 * KC), P); card.add(bar); bar.setAlpha(0);
-      const sub = pxText(this, TX, 40 * KC, KIND(l), Math.round(22 * KC), special ? '#9dffbf' : T.dim, {}).setOrigin(0, 0.5); card.add(sub);
+      const bar = this.add.graphics(); bar.fillStyle(0x1a1530, 1).fillRect(TX - P, 12 * KC - P, tw + 2 * P, 2 * P).fillStyle(hc, 1).fillRect(TX, 12 * KC, tw, P); card.add(bar); bar.setAlpha(0);
       this.tweens.add({ targets: bar, alpha: 1, duration: 150, delay: 380 });
       // jaillit du coffre en arc, grossit, puis « pop »
       const from = { x: CX, y: st.y - 30 }, arc = { k: 0 };
@@ -502,55 +508,106 @@ export class EndScene extends Phaser.Scene {
       chestSfx.finish();
       tray.forEach(t => t.destroy()); counter.destroy(); more.destroy(); cur = null;
       this.tweens.add({ targets: st, y: v.y1 + 160, rays: 0, duration: 350, ease: 'Quad.in' });
-      const K = Math.max(0.55, Math.min(1.15, v.VH / 540, v.VW / 960)), oy = v.y0 + (v.VH - 540 * K) / 2, Y = (d: number) => oy + d * K;
-      const FONTL = '"Lilita One", sans-serif', jk = this.add.container(0, 0); c.add(jk);
+      // ── Mise en page : marges, puis deux colonnes en paysage (titre + total à gauche, cartes + bouton à droite),
+      //    ou une pile centrée quand l'écran est haut ou qu'il n'y a pas de cartes.
+      const others = loot.filter(l => l.k !== 'gems'), n = others.length, total = loot.reduce((t, l) => t + (l.k === 'gems' ? l.n : 0), 0);
+      const m = Math.round(Math.max(12, Math.min(v.VW, v.VH) * 0.045)), land = v.VW >= v.VH * 1.3 && n > 0;
+      const gemSrc = this.textures.get('globule').getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+      type CardLay = { x: number; y: number; sc: number };
+      const lay = { K: 1, ban: { x: CX, y: 0, bh: 0 }, bu: { x: CX, y: 0, size: 0 }, tot: { x: CX, y: 0, size: 0, w: 0 }, cards: [] as CardLay[], btn: { x: CX, y: 0, w: 0, h: 0, size: 0 }, glow: { x: CX, y: 0 } };
+      const gridFit = (cw: number, ch: number, gap: number, cap: number) => {  // meilleure grille (colonnes) pour n cartes dans cw × ch
+        let best = { sc: 0, cols: 1 };
+        for (let cols = 1; cols <= Math.min(n, 4); cols++) {
+          const rows = Math.ceil(n / cols), sc = Math.min(cap, (cw - gap * (cols - 1)) / cols / 132, (ch - gap * (rows - 1)) / rows / 112);
+          if (sc > best.sc + 0.02) best = { sc, cols };
+        }
+        return best;
+      };
+      const place = (cx: number, top: number, sc: number, cols: number, gap: number) => {
+        const rows = Math.ceil(n / cols), cw = 132 * sc, chh = 112 * sc;
+        for (let i = 0; i < n; i++) {
+          const r = Math.floor(i / cols), inRow = r < rows - 1 ? cols : n - cols * (rows - 1), ci = i - r * cols;
+          lay.cards.push({ x: cx + (ci - (inRow - 1) / 2) * (cw + gap), y: top + r * (chh + gap) + chh / 2, sc });
+        }
+        return rows * chh + (rows - 1) * gap;
+      };
+      const numW = (size: number) => { const t = pxText(this, 0, 0, '+' + bz(total), size, '#fff', {}); const w = t.width; t.destroy(); return w; };
+      const fitTotal = (maxSize: number, colW: number) => {
+        let size = maxSize;
+        for (let i = 0; i < 14; i++) { const cw = size * 0.9; if (cw + size * 0.2 + numW(size) <= colW) break; size = Math.round(size * 0.92); }
+        return size;
+      };
+      if (land) {
+        const K = Math.max(0.55, Math.min(1.25, v.VH / 400)); lay.K = K;
+        const colW = (v.VW - 3 * m) / 2, lcx = v.x0 + m + colW / 2, rcx = v.x0 + v.VW - m - colW / 2, gap = Math.round(12 * K);
+        // colonne gauche
+        const bh = Math.round(46 * K), tsz = Math.round(66 * K), nsz = total > 0 ? fitTotal(Math.round(92 * K), colW) : 0, g1 = Math.round(14 * K), g2 = Math.round(14 * K);
+        const th = Math.round(tsz * 0.95), nh = total > 0 ? Math.round(nsz * 1.05) : 0, H1 = bh + g1 + th + (total > 0 ? g2 + nh : 0), t0 = v.y0 + (v.VH - H1) / 2;
+        lay.ban = { x: lcx, y: t0 + bh / 2, bh }; lay.bu = { x: lcx, y: t0 + bh + g1 + th / 2, size: tsz };
+        lay.tot = { x: lcx, y: t0 + bh + g1 + th + g2 + nh / 2, size: nsz, w: colW }; lay.glow = { x: lcx, y: t0 + H1 / 2 };
+        // colonne droite : cartes puis bouton
+        const bH = Math.round(58 * K), ga = Math.round(18 * K), avail = v.VH - 2 * m - bH - ga;
+        const gf = gridFit(colW, avail, gap, 1.25 * K), bW = Math.round(Math.max(180 * K, gf.cols * 132 * gf.sc + gap * (gf.cols - 1))), gh = 112 * gf.sc * Math.ceil(n / gf.cols) + gap * (Math.ceil(n / gf.cols) - 1), H2 = gh + ga + bH, r0 = v.y0 + (v.VH - H2) / 2;
+        place(rcx, r0, gf.sc, gf.cols, gap);
+        lay.btn = { x: rcx, y: r0 + gh + ga + bH / 2, w: bW, h: bH, size: Math.round(30 * K) };
+      } else {
+        const bhN = 48, tN = 76, nN = total > 0 ? 100 : 0, cN = n > 0 ? 112 : 0, bN = 64, g = [14, 12, 18, 22];
+        const Hn = bhN + g[0] + tN + (total > 0 ? g[1] + nN : 0) + (n > 0 ? g[2] + cN : 0) + g[3] + bN;
+        const K = Math.max(0.5, Math.min(1.15, (v.VH - 2 * m) / Hn, (v.VW - 2 * m) / 520)); lay.K = K;
+        const t0 = v.y0 + (v.VH - Hn * K) / 2; let y = t0;
+        lay.ban = { x: CX, y: y + bhN * K / 2, bh: bhN * K }; y += (bhN + g[0]) * K;
+        lay.bu = { x: CX, y: y + tN * K / 2, size: Math.round(72 * K) }; y += tN * K;
+        if (total > 0) { y += g[1] * K; lay.tot = { x: CX, y: y + nN * K / 2, size: fitTotal(Math.round(96 * K), v.VW - 2 * m), w: v.VW - 2 * m }; y += nN * K; }
+        if (n > 0) { y += g[2] * K; const gp = Math.round(12 * K), sc = Math.min(K, (v.VW - 2 * m - gp * (n - 1)) / n / 132); y += place(CX, y, sc, n, gp); }
+        y += g[3] * K; lay.btn = { x: CX, y: y + bN * K / 2, w: Math.round(300 * K), h: Math.round(bN * K), size: Math.round(32 * K) };
+        lay.glow = { x: CX, y: t0 + Hn * K * 0.35 };
+      }
+      const K = lay.K, FONTL = '"Lilita One", sans-serif', jk = this.add.container(0, 0); c.add(jk); void FONTL;
       // fond : rayons qui tournent + lueur dorée
       const RK = 'jrays' + col; if (this.textures.exists(RK)) this.textures.remove(RK);
       { const ct = this.textures.createCanvas(RK, 384, 384)!, cx2 = ct.getContext(); cx2.translate(192, 192);
         for (let i = 0; i < 20; i++) { const a0 = (i / 20) * Math.PI * 2, a1 = a0 + Math.PI / 20; cx2.fillStyle = i % 2 ? 'rgba(255,255,255,0.07)' : 'rgba(' + ((col >> 16) & 255) + ',' + ((col >> 8) & 255) + ',' + (col & 255) + ',0.24)'; cx2.beginPath(); cx2.moveTo(0, 0); cx2.lineTo(Math.cos(a0) * 300, Math.sin(a0) * 300); cx2.lineTo(Math.cos(a1) * 300, Math.sin(a1) * 300); cx2.closePath(); cx2.fill(); }
         ct.refresh(); ct.setFilter(Phaser.Textures.FilterMode.NEAREST); }
-      const rg = this.add.image(CX, Y(250), RK).setScale(Math.max(v.VW, v.VH) * 1.6 / 384 * 1.15); jk.add(rg);
+      const rg = this.add.image(lay.glow.x, lay.glow.y, RK).setScale(Math.max(v.VW, v.VH) * 1.6 / 384 * 1.15); jk.add(rg);
       this.time.addEvent({ delay: 140, loop: true, callback: () => { if (rg.active) rg.angle += 3; } });
       const gl = this.add.graphics(); jk.add(gl);
-      { const P0 = Math.max(2, Math.round(1.6 * K)); for (let r = Math.round(330 * K / P0) * P0; r > 40; r -= 5 * P0) { gl.fillStyle(0xffd166, 0.05); pxDisc(gl, CX, Y(240), r, P0); } }
-      // confettis
+      { const P0 = Math.max(2, Math.round(1.6 * K)); for (let r = Math.round(330 * K / P0) * P0; r > 40; r -= 5 * P0) { gl.fillStyle(0xffd166, 0.05); pxDisc(gl, lay.glow.x, lay.glow.y, r, P0); } }
+      // confettis (hors de la zone des textes : ils restent sur les bords)
       const CF = [col, 0xffd166, 0x5ab4ff, 0xff5d73, 0x9dffbf];
       const PX = Math.max(2, Math.round(1.5 * K));
       for (let i = 0; i < 30; i++) {
-        const sz = PX * (2 + Math.floor(Math.random() * 3)), cx = Math.round((v.x0 + Math.random() * v.VW) / PX) * PX, cy = Math.round(Y(10 + Math.random() * 330) / PX) * PX;
+        const sz = PX * (2 + Math.floor(Math.random() * 3)), cx = Math.round((v.x0 + Math.random() * v.VW) / PX) * PX, cy = Math.round((v.y0 + Math.random() * v.VH) / PX) * PX;
         const r = this.add.rectangle(cx, cy, sz, i % 3 === 0 ? sz : sz * 1.5, CF[i % 5]).setAlpha(0); jk.add(r);
         this.tweens.add({ targets: r, alpha: 1, duration: 200, delay: 200 + Math.random() * 400 });
         this.tweens.add({ targets: r, y: cy + 10 * PX, duration: 1800 + Math.random() * 1200, yoyo: true, repeat: -1, ease: 'Stepped', easeParams: [8], delay: Math.random() * 800 });
       }
-      // bannière de rareté (inclinée) + « BUTIN ! »
-      const ban = this.add.container(CX, Y(52)).setScale(0); jk.add(ban);
-      const bt = pxText(this, 0, 0, info.rar.toUpperCase() + ' !', Math.round(30 * K), '#ffffff', { strokeThickness: Math.round(5 * K) });
-      const bw = bt.width + 60 * K, bh = 48 * K, bg2 = this.add.graphics();
+      // bannière de rareté
+      const ban = this.add.container(lay.ban.x, lay.ban.y).setScale(0); jk.add(ban);
+      const bt = pxText(this, 0, 0, info.rar.toUpperCase() + ' !', Math.round(lay.ban.bh * 0.62), '#ffffff', { strokeThickness: Math.max(2, Math.round(5 * K)) });
+      const bw = Math.round((bt.width + lay.ban.bh * 1.1) / PX) * PX, bh = Math.round(lay.ban.bh / PX) * PX, bg2 = this.add.graphics();
       bg2.fillStyle(0x1a1530, 1); pxRect(bg2, -bw / 2 - PX, -bh / 2 - PX + PX * 2, bw + 2 * PX, bh + 2 * PX, PX); bg2.fillStyle(0x000000, 0.35); pxRect(bg2, -bw / 2, -bh / 2 + PX * 2, bw, bh, PX);
       bg2.fillStyle(0x1a1530, 1); pxRect(bg2, -bw / 2 - PX, -bh / 2 - PX, bw + 2 * PX, bh + 2 * PX, PX); bg2.fillStyle(col, 1); pxRect(bg2, -bw / 2, -bh / 2, bw, bh, PX);
       bg2.fillStyle(0xffffff, 0.45).fillRect(-bw / 2 + 3 * PX, -bh / 2 + PX, bw - 6 * PX, PX).fillStyle(0x000000, 0.18).fillRect(-bw / 2 + 2 * PX, bh / 2 - 2 * PX, bw - 4 * PX, PX);
       ban.add([bg2, bt]); this.tweens.add({ targets: ban, scale: 1, duration: 320, ease: 'Back.out' });
-      const bu = pxText(this, CX, Y(122), 'BUTIN !', Math.round(84 * K), T.gold, { strokeThickness: Math.round(8 * K) }).setScale(2.2).setAlpha(0); jk.add(bu);
+      // « BUTIN ! » en gras
+      const bu = pxText(this, lay.bu.x, lay.bu.y, 'BUTIN !', lay.bu.size, T.gold, { fontStyle: 'bold', strokeThickness: Math.max(2, Math.round(lay.bu.size / 11)) }).setScale(2.2).setAlpha(0); jk.add(bu);
       this.tweens.add({ targets: bu, scale: 1, alpha: 1, duration: 340, delay: 120, ease: 'Back.out', onStart: () => this.cameras.main.shake(140, 0.006) });
-      // total de Bzz, en énorme
-      const total = loot.reduce((n, l) => n + (l.k === 'gems' ? l.n : 0), 0);
+      // total de Bzz : pièce + chiffre, l'ensemble centré dans sa colonne
       if (total > 0) {
-        const num = pxText(this, 0, Y(225), '+' + bz(total), Math.round(120 * K), '#ffffff', { strokeThickness: Math.round(8 * K) }).setOrigin(0, 0.5);
-        const coin = this.add.image(0, Y(225), 'globule').setScale(2.6 * K), cw = 100 * K, tw = num.width, x0 = CX - (cw + 16 * K + tw) / 2;
-        coin.setX(x0 + cw / 2); num.setX(x0 + cw + 16 * K); num.setText('+0'); jk.add([coin, num]);
+        const sz = lay.tot.size, coinS = (sz * 0.9) / Math.max(1, gemSrc.width), coinW = sz * 0.9, gp = sz * 0.2;
+        const num = pxText(this, 0, lay.tot.y, '+' + bz(total), sz, '#ffffff', {}).setOrigin(0, 0.5), rowW = coinW + gp + num.width, x0 = lay.tot.x - rowW / 2;
+        const coin = this.add.image(x0 + coinW / 2, lay.tot.y, 'globule').setScale(coinS); num.setX(x0 + coinW + gp); num.setText('+0'); jk.add([coin, num]);
         coin.setScale(0); num.setAlpha(0);
-        this.tweens.add({ targets: coin, scale: 2.6 * K, duration: 300, delay: 380, ease: 'Back.out' });
-        this.tweens.add({ targets: coin, y: coin.y - 3 * PX, duration: 700, yoyo: true, repeat: -1, ease: 'Stepped', easeParams: [3] });
+        this.tweens.add({ targets: coin, scale: coinS, duration: 300, delay: 380, ease: 'Back.out' });
+        this.tweens.add({ targets: coin, y: coin.y - 2 * PX, duration: 700, yoyo: true, repeat: -1, ease: 'Stepped', easeParams: [3] });
         this.time.delayedCall(380, () => {
-          num.setAlpha(1); const n = { v: 0 };
-          this.tweens.add({ targets: n, v: total, duration: 900, ease: 'Quad.out', onUpdate: () => { if (!num.active) return; num.setText('+' + bz(Math.round(n.v))); if (Math.random() < 0.5) chestSfx.tick(n.v / total); }, onComplete: () => { if (!num.active) return; num.setText('+' + bz(total)); this.tweens.add({ targets: num, scale: { from: 1.15, to: 1 }, duration: 260, ease: 'Back.out' }); } });
+          num.setAlpha(1); const nn = { v: 0 };
+          this.tweens.add({ targets: nn, v: total, duration: 900, ease: 'Quad.out', onUpdate: () => { if (!num.active) return; num.setText('+' + bz(Math.round(nn.v))); if (Math.random() < 0.5) chestSfx.tick(nn.v / total); }, onComplete: () => { if (!num.active) return; num.setText('+' + bz(total)); this.tweens.add({ targets: num, scale: { from: 1.12, to: 1 }, duration: 260, ease: 'Back.out' }); } });
         });
       }
-      // puces de butin : stickers inclinés qui jaillissent l'un après l'autre
-      const others = loot.filter(l => l.k !== 'gems'), n = others.length;
-      const sc = Math.min(K, (v.VW - 40) / Math.max(1, n) / 142), tw2 = 132 * sc, th = 112 * sc, gap = 12 * sc;
+      // cartes de butin : stickers pixel qui jaillissent l'un après l'autre
       others.forEach((l, i) => {
-        const x = CX + (i - (n - 1) / 2) * (tw2 + gap), special = l.k === 'item', y = Y(378);
+        const { x, y, sc } = lay.cards[i], special = l.k === 'item', tw2 = 132 * sc, th = 112 * sc;
         const t = this.add.container(x, y).setScale(0); jk.add(t);
         const gx = this.add.graphics();
         const p = Math.max(2, Math.round(1.5 * sc)), W = Math.round(tw2 / p) * p, H = Math.round(th / p) * p, X0 = -W / 2, Y0 = -H / 2, bd = special ? 0x9dffbf : 0x4b3fc4, fc = special ? 0x1f4a35 : 0x1d1640;
@@ -560,16 +617,16 @@ export class EndScene extends Phaser.Scene {
         gx.fillStyle(fc, 1); pxRect(gx, X0 + p, Y0 + p, W - 2 * p, H - 2 * p, p);
         gx.fillStyle(0xffffff, 0.14).fillRect(X0 + 3 * p, Y0 + p, W - 6 * p, p).fillStyle(0xffffff, 0.08).fillRect(X0 + p, Y0 + 3 * p, p, H - 6 * p);
         if (special) for (const [dx, dy] of [[-0.38, -0.32], [0.4, -0.2], [-0.3, 0.3], [0.34, 0.34]]) gx.fillStyle(0x9dffbf, 0.8).fillRect(Math.round(dx * W / p) * p, Math.round(dy * H / p) * p, p, p);
-        const ic = icon(l, 0.8 * sc / K * K); ic.setPosition(0, -th * 0.2);
-        t.add([gx, ic, pxText(this, 0, th * 0.18, special ? 'NOUVEAU !' : short(l), Math.round(22 * sc), special ? '#9dffbf' : LCOL(l), {}),
-          pxText(this, 0, th * 0.38, special ? l.item.name : KIND(l), Math.round(13 * sc), special ? '#d8ffe6' : T.dim)]);
+        const ic = icon(l, 1.05 * sc); ic.setPosition(0, -th * 0.22);
+        t.add([gx, ic, pxText(this, 0, th * 0.18, special ? 'NOUVEAU !' : short(l), Math.max(12, Math.round(22 * sc)), special ? '#9dffbf' : LCOL(l), {}),
+          pxText(this, 0, th * 0.38, special ? l.item.name : KIND(l), Math.max(10, Math.round(13 * sc)), special ? '#d8ffe6' : T.dim)]);
         this.tweens.add({ targets: t, scale: 1, duration: 300, delay: 900 + i * 110, ease: 'Back.out', onStart: () => { chestSfx.pop(i, special); } });
-        if (special) this.tweens.add({ targets: t, y: y - 6 * sc, duration: 900, yoyo: true, repeat: -1, ease: 'Stepped', easeParams: [3], delay: 1400 });
+        if (special) this.tweens.add({ targets: t, y: y - 4 * sc, duration: 900, yoyo: true, repeat: -1, ease: 'Stepped', easeParams: [3], delay: 1400 });
       });
       // bouton
       this.time.delayedCall(900 + n * 110 + 250, () => {
-        const b = button(this, CX, Y(500), 'SUPER !', () => { ev.remove(); c.destroy(); }, { w: Math.round(300 * K), h: Math.round(68 * K), size: Math.round(34 * K), pixel: true });
-        c.add(b); this.tweens.add({ targets: b, scale: { from: 0, to: 1 }, duration: 300, ease: 'Back.out', onComplete: () => this.tweens.add({ targets: b, scale: 1.06, duration: 550, yoyo: true, repeat: -1, ease: 'Sine.inOut' }) });
+        const b = button(this, lay.btn.x, lay.btn.y, 'SUPER !', () => { ev.remove(); c.destroy(); }, { w: lay.btn.w, h: lay.btn.h, size: lay.btn.size, pixel: true });
+        c.add(b); this.tweens.add({ targets: b, scale: { from: 0, to: 1 }, duration: 300, ease: 'Back.out', onComplete: () => this.tweens.add({ targets: b, scale: 1.05, duration: 550, yoyo: true, repeat: -1, ease: 'Sine.inOut' }) });
       });
     };
 

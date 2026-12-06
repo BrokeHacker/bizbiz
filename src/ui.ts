@@ -26,8 +26,8 @@ export function text(scene: Phaser.Scene, x: number, y: number, s: string, size 
 export function pxText(scene: Phaser.Scene, x: number, y: number, s: string, size = 18, color = T.white, opts: Partial<Phaser.Types.GameObjects.Text.TextStyle> = {}) {
   const ps = size >= 90 ? 2 : 1;
   const st: Phaser.Types.GameObjects.Text.TextStyle = {
-    fontFamily: FONT, fontSize: `${size}px`, color, stroke: '#1a1530', strokeThickness: size < 34 ? 1 : Math.max(2, Math.round(size / 18)), align: 'center',
-    shadow: { offsetX: 0, offsetY: Math.max(2, Math.round(size / 22)), color: '#1a1530', blur: 0, stroke: true, fill: true }, fontStyle: 'normal', ...opts,
+    fontFamily: FONT, fontSize: `${size}px`, color, stroke: '#1a1530', strokeThickness: size < 26 ? 1 : Math.max(2, Math.round(size / (/\d/.test(s) ? 18 : 16))), align: 'center',
+    shadow: { offsetX: 0, offsetY: Math.max(2, Math.round(size / 22)), color: '#1a1530', blur: 0, stroke: true, fill: true }, fontStyle: size >= 26 && !/\d/.test(s) ? 'bold' : 'normal', ...opts,
   };
   const t = scene.add.text(x, y, noLig(s), st).setOrigin(0.5).setResolution(1 / ps);
   t.texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
