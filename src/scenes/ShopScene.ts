@@ -962,7 +962,7 @@ export class WheelScene extends Phaser.Scene {
     const mos = this.add.image(cx, cy - 1, 'mosq_a0').setScale(1);
     this.tweens.add({ targets: mos, y: cy - 4, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     // Pointeur
-    const ptr = this.add.container(cx, cy - R - 16), pt = this.add.graphics();
+    const PR = Math.PI / 2, ptr = this.add.container(cx + R + 16, cy).setRotation(PR), pt = this.add.graphics();
     pt.fillStyle(0x000000, 0.35).fillTriangle(-17, -14, 17, -14, 0, 30);
     pt.fillStyle(0x1a1530).fillTriangle(-17, -18, 17, -18, 0, 26);
     pt.fillStyle(C.gold).fillTriangle(-13, -15, 13, -15, 0, 20);
@@ -970,8 +970,8 @@ export class WheelScene extends Phaser.Scene {
     ptr.add(pt);
 
     // ---- Colonne droite
-    const rx0 = cx + R + 50, rw = px + pw - 36 - rx0, RX = rx0 + rw / 2;
-    ribbon(this, RX, py + 14, Math.min(380, rw - 40), 52, PAL.yellow, 'Roue du jour', 30);
+    const rx0 = cx + R + 62, rw = px + pw - 36 - rx0, RX = rx0 + rw / 2;
+    ribbon(this, CX, py + 14, Math.min(360, pw - 200), 52, PAL.yellow, 'Roue du jour', 30);
     hd(this, RX, py + 78, 'Un tour gratuit par jour !', 18, '#ffffff');
     const info = this.add.container(0, 0);
     const jack = tag(this, info, 0, 0, 'Gros lot : 5 000 Bzz', { icon: 'globule', bg: C.gold, ba: 0.16, color: T.gold, h: 30, size: 13 });
@@ -1000,13 +1000,13 @@ export class WheelScene extends Phaser.Scene {
     const spin = gbtn(this, RX, py + ph - 62, Math.min(280, rw), 66, 'TOURNER', PAL.green, () => {
       if (spun) return; spun = true; spin.c.setVisible(false);
       const k = pickWheel();
-      const end = -(k + 0.5) * seg + Math.PI * 2 * 6;
+      const end = PR - (k + 0.5) * seg + Math.PI * 2 * 6;
       save.wheel = today(); persist();
       let last = 0;
       this.tweens.add({ targets: wheel, rotation: end, duration: 4600, ease: 'Cubic.out',
         onUpdate: () => {
           const s = Math.floor((wheel.rotation + seg / 2) / seg);
-          if (s !== last) { last = s; sfx.play('click'); this.tweens.killTweensOf(ptr); ptr.rotation = -0.35; this.tweens.add({ targets: ptr, rotation: 0, duration: 140, ease: 'Back.out' }); }
+          if (s !== last) { last = s; sfx.play('click'); this.tweens.killTweensOf(ptr); ptr.rotation = PR - 0.35; this.tweens.add({ targets: ptr, rotation: PR, duration: 140, ease: 'Back.out' }); }
         },
         onComplete: () => {
           const r = WHEEL[k]; sfx.play('coin'); fast = true;
