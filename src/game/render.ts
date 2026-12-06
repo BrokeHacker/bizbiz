@@ -818,9 +818,9 @@ export class Renderer {
     const w = this.w, G = this.gOver, x = c.x, y = c.y - 14;
     if (c.win > 0) {
       const f = c.win / 3, pu = 0.5 + 0.5 * Math.sin(w.t * 14);
-      G.circle(x, y, 64, 0xffd166, 0.1 + 0.08 * pu);
-      G.ring(x, y, 62, 5, 0x1a1530, 0.6); G.ring(x, y, 62, 5, f > 0.34 ? 0xffd166 : 0xff5d73, 1, 0, -Math.PI / 2, Math.PI * 2 * f);
-      this.overTxt.get('PIQUE-LE ! ' + c.win.toFixed(1), x, y - 82, 18, f > 0.34 ? '#ffd166' : '#ff5d73');
+      const gl = TIERS_INFO[c.tier as Tier].glow;
+      G.circle(x, y, 64, gl, 0.1 + 0.08 * pu);
+      G.ring(x, y, 62, 5, 0x1a1530, 0.6); G.ring(x, y, 62, 5, f > 0.34 ? gl : 0xff5d73, 1, 0, -Math.PI / 2, Math.PI * 2 * f);
       return;
     }
     // Chaînes en croix + cadenas
@@ -836,19 +836,19 @@ export class Renderer {
     // Couleur = rareté ; plus le coffre est rare, plus il y a d'étoiles.
     const g = this.gOver.g, P = 2, rank = TIER_ORDER.indexOf(tier), glow = TIERS_INFO[tier].glow;
     const cols = [glow, rank >= 2 ? 0xffffff : glow, tier === 'or' ? 0xfff3b0 : tier === 'magique' ? 0xe9d5ff : tier === 'argent' ? 0xcfe8ff : 0xffffff];
-    const nTw = [3, 4, 6, 6][rank], nUp = [2, 3, 5, 8][rank], big = tier === 'or' ? 1.25 : 1;
+    const nTw = [4, 6, 8, 10][rank], nUp = [4, 6, 9, 13][rank], big = (tier === 'or' ? 1.25 : 1) * 1.7;
     const star = (sx: number, sy: number, size: number, c: number, a = 1) => {
-      const s = Math.min(6, Math.round(size * 1.5)); if (s <= 0) return; // grille fine : 1,5× plus de pas
+      const s = Math.min(11, Math.round(size * 1.5)); if (s <= 0) return; // grille fine : 1,5× plus de pas
       const X = Math.round(sx / P) * P, Y = Math.round(sy / P) * P;
       g.fillStyle(c, a).fillRect(X - s * P, Y, (2 * s + 1) * P, P).fillRect(X, Y - s * P, P, (2 * s + 1) * P);
       if (s > 1) { g.fillRect(X - P, Y - P, 3 * P, 3 * P); g.fillStyle(0xffffff, a).fillRect(X, Y, P, P); }
     };
     // 1 · scintillement : positions fixes au-dessus du coffre, chacune s'allume à son tour
-    const spots = [[-38, -40], [36, -44], [-18, -62], [16, -72], [-44, -58], [42, -64]];
+    const spots = [[-50, -44], [48, -48], [-22, -76], [22, -88], [-60, -66], [58, -72], [0, -58], [-36, -96], [38, -102], [0, -112]];
     spots.slice(0, nTw).forEach(([dx, dy], i) => { const p = (t * 0.9 + i * 0.37) % 1; if (p < 0.5) star(x + dx, y + dy, Math.sin(p * 2 * Math.PI) * 3.5 * big, cols[i % 3]); });
     // 2 · envol : petites étoiles qui montent du coffre et s'éteignent
     for (let i = 0; i < nUp; i++) {
-      const p = (t * 0.55 + i / nUp) % 1, sx = x - 22 + ((i * 17) % 44) + Math.sin(t * 2 + i) * 4, sy = y - 36 - p * 60;
+      const p = (t * 0.55 + i / nUp) % 1, sx = x - 36 + ((i * 17) % 72) + Math.sin(t * 2 + i) * 6, sy = y - 36 - p * 90;
       star(sx, sy, ((1 - p) * 2.5 + 0.5) * big, cols[(i + 1) % 3], Math.min(1, (1 - p) * 2));
     }
   }
