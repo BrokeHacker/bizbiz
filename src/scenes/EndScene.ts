@@ -320,11 +320,11 @@ export class EndScene extends Phaser.Scene {
       // fond : lueur de rareté et rayons qui tournent (plus nombreux et plus forts quand c'est rare)
       fx.clear();
       const pu = 0.5 + 0.5 * Math.sin(st.t * 3), glowA = (st.phase === 'open' ? 0.22 : 0.08 + st.charge * 0.18) * (0.6 + rank * 0.2);
-      { const P0 = 8; for (let r = 232; r > 40; r -= 40) { fx.fillStyle(col, glowA * (1 - r / 260) * (0.8 + 0.2 * pu)); pxDisc(fx, Math.round(CX / P0) * P0, Math.round((st.y - 10) / P0) * P0, r, P0); } }
+      { const P0 = 4; for (let r = 232; r > 40; r -= 40) { fx.fillStyle(col, glowA * (1 - r / 260) * (0.8 + 0.2 * pu)); pxDisc(fx, Math.round(CX / P0) * P0, Math.round((st.y - 10) / P0) * P0, r, P0); } }
       if (!cray) { cray = this.add.image(CX, 0, rayTex()); c.add(cray); c.moveTo(cray, c.getIndex(fx) + 1); }
-      cray.setVisible(st.rays > 0).setPosition(CX, st.y - 20).setScale((240 + rank * 50) / 47).setAlpha(Math.min(1, st.rays * 1.4)).setAngle(Math.floor(st.t * (22 + rank * 6) / 3) * 3);
+      cray.setVisible(st.rays > 0).setPosition(CX, st.y - 20).setScale((240 + rank * 50) / 94).setAlpha(Math.min(1, st.rays * 1.4)).setAngle(Math.floor(st.t * (22 + rank * 6) / 3) * 3);
       if (st.ring >= 0) {
-        st.ring += dt * 2.2; const R = 40 + st.ring * 340, A = Math.max(0, 1 - st.ring), P0 = 6, cx0 = CX, cy0 = st.y - 20, nseg = Math.max(16, Math.round(2 * Math.PI * R / P0));
+        st.ring += dt * 2.2; const R = 40 + st.ring * 340, A = Math.max(0, 1 - st.ring), P0 = 3, cx0 = CX, cy0 = st.y - 20, nseg = Math.max(16, Math.round(2 * Math.PI * R / P0));
         for (let i = 0; i < nseg; i++) { const a = i / nseg * Math.PI * 2, x = Math.round((cx0 + Math.cos(a) * R) / P0) * P0, y = Math.round((cy0 + Math.sin(a) * R) / P0) * P0; fx.fillStyle(col, A).fillRect(x, y, P0, P0); if (A > 0.4) fx.fillStyle(0xffffff, A * 0.8).fillRect(Math.round((cx0 + Math.cos(a) * R * 0.85) / P0) * P0, Math.round((cy0 + Math.sin(a) * R * 0.85) / P0) * P0, P0, P0); }
         if (A <= 0) st.ring = -1;
       }
@@ -441,8 +441,8 @@ export class EndScene extends Phaser.Scene {
     };
     const rayTex = () => {
       const RK = 'jr2' + col; if (this.textures.exists(RK)) return RK;
-      const ct = this.textures.createCanvas(RK, 96, 96)!, cx2 = ct.getContext(); cx2.translate(48, 48);
-      for (let i = 0; i < 20; i++) { const a0 = (i / 20) * Math.PI * 2, a1 = a0 + Math.PI / 20; cx2.fillStyle = i % 2 ? 'rgba(255,255,255,0.07)' : 'rgba(' + ((col >> 16) & 255) + ',' + ((col >> 8) & 255) + ',' + (col & 255) + ',0.24)'; cx2.beginPath(); cx2.moveTo(0, 0); cx2.lineTo(Math.cos(a0) * 47, Math.sin(a0) * 47); cx2.lineTo(Math.cos(a1) * 47, Math.sin(a1) * 47); cx2.closePath(); cx2.fill(); }
+      const ct = this.textures.createCanvas(RK, 192, 192)!, cx2 = ct.getContext(); cx2.translate(96, 96);
+      for (let i = 0; i < 20; i++) { const a0 = (i / 20) * Math.PI * 2, a1 = a0 + Math.PI / 20; cx2.fillStyle = i % 2 ? 'rgba(255,255,255,0.07)' : 'rgba(' + ((col >> 16) & 255) + ',' + ((col >> 8) & 255) + ',' + (col & 255) + ',0.24)'; cx2.beginPath(); cx2.moveTo(0, 0); cx2.lineTo(Math.cos(a0) * 94, Math.sin(a0) * 94); cx2.lineTo(Math.cos(a1) * 94, Math.sin(a1) * 94); cx2.closePath(); cx2.fill(); }
       ct.refresh(); ct.setFilter(Phaser.Textures.FilterMode.NEAREST); return RK;
     };
     let idx = 0, cur: Phaser.GameObjects.Container | null = null, ready = false;
@@ -463,9 +463,9 @@ export class EndScene extends Phaser.Scene {
       const special = l.k === 'item' || (l.k === 'frags' && rank >= 2);
       const hc = special ? 0x9dffbf : col;
       // rayons pixel qui tournent par à-coups + disque pixel derrière l'icône
-      const rays = this.add.image(IX, 0, rayTex()).setScale(5.2 * KC).setAlpha(special ? 1 : 0.9); card.add(rays);
+      const rays = this.add.image(IX, 0, rayTex()).setScale(2.6 * KC).setAlpha(special ? 1 : 0.9); card.add(rays);
       this.time.addEvent({ delay: 140, loop: true, callback: () => { if (rays.active) rays.angle += 3; } });
-      const hal = this.add.graphics(); card.add(hal); const P = Math.max(3, Math.round(4 * KC));
+      const hal = this.add.graphics(); card.add(hal); const P = Math.max(2, Math.round(2.5 * KC));
       for (let r = Math.round(120 * KC / P) * P; r > 30; r -= 5 * P) { hal.fillStyle(hc, 0.1); pxDisc(hal, IX, 0, r, P); }
       hal.fillStyle(0x1a1530, 0.55); pxDisc(hal, IX, 0, Math.round(70 * KC / P) * P, P);
       const ic = icon(l, 2.6 * KC); ic.setPosition(IX, 0); card.add(ic);
@@ -501,16 +501,16 @@ export class EndScene extends Phaser.Scene {
       const FONTL = '"Lilita One", sans-serif', jk = this.add.container(0, 0); c.add(jk);
       // fond : rayons qui tournent + lueur dorée
       const RK = 'jrays' + col; if (this.textures.exists(RK)) this.textures.remove(RK);
-      { const ct = this.textures.createCanvas(RK, 96, 96)!, cx2 = ct.getContext(); cx2.translate(48, 48);
-        for (let i = 0; i < 20; i++) { const a0 = (i / 20) * Math.PI * 2, a1 = a0 + Math.PI / 20; cx2.fillStyle = i % 2 ? 'rgba(255,255,255,0.07)' : 'rgba(' + ((col >> 16) & 255) + ',' + ((col >> 8) & 255) + ',' + (col & 255) + ',0.24)'; cx2.beginPath(); cx2.moveTo(0, 0); cx2.lineTo(Math.cos(a0) * 75, Math.sin(a0) * 75); cx2.lineTo(Math.cos(a1) * 75, Math.sin(a1) * 75); cx2.closePath(); cx2.fill(); }
+      { const ct = this.textures.createCanvas(RK, 192, 192)!, cx2 = ct.getContext(); cx2.translate(96, 96);
+        for (let i = 0; i < 20; i++) { const a0 = (i / 20) * Math.PI * 2, a1 = a0 + Math.PI / 20; cx2.fillStyle = i % 2 ? 'rgba(255,255,255,0.07)' : 'rgba(' + ((col >> 16) & 255) + ',' + ((col >> 8) & 255) + ',' + (col & 255) + ',0.24)'; cx2.beginPath(); cx2.moveTo(0, 0); cx2.lineTo(Math.cos(a0) * 150, Math.sin(a0) * 150); cx2.lineTo(Math.cos(a1) * 150, Math.sin(a1) * 150); cx2.closePath(); cx2.fill(); }
         ct.refresh(); ct.setFilter(Phaser.Textures.FilterMode.NEAREST); }
-      const rg = this.add.image(CX, Y(250), RK).setScale(Math.max(v.VW, v.VH) * 1.6 / 96 * 1.15); jk.add(rg);
+      const rg = this.add.image(CX, Y(250), RK).setScale(Math.max(v.VW, v.VH) * 1.6 / 192 * 1.15); jk.add(rg);
       this.time.addEvent({ delay: 140, loop: true, callback: () => { if (rg.active) rg.angle += 3; } });
       const gl = this.add.graphics(); jk.add(gl);
-      { const P0 = Math.max(4, Math.round(6 * K)); for (let r = Math.round(330 * K / P0) * P0; r > 40; r -= 5 * P0) { gl.fillStyle(0xffd166, 0.05); pxDisc(gl, CX, Y(240), r, P0); } }
+      { const P0 = Math.max(3, Math.round(3 * K)); for (let r = Math.round(330 * K / P0) * P0; r > 40; r -= 5 * P0) { gl.fillStyle(0xffd166, 0.05); pxDisc(gl, CX, Y(240), r, P0); } }
       // confettis
       const CF = [col, 0xffd166, 0x5ab4ff, 0xff5d73, 0x9dffbf];
-      const PX = Math.max(3, Math.round(4 * K));
+      const PX = Math.max(2, Math.round(2.5 * K));
       for (let i = 0; i < 30; i++) {
         const sz = PX * (2 + Math.floor(Math.random() * 3)), cx = Math.round((v.x0 + Math.random() * v.VW) / PX) * PX, cy = Math.round(Y(10 + Math.random() * 330) / PX) * PX;
         const r = this.add.rectangle(cx, cy, sz, i % 3 === 0 ? sz : sz * 1.5, CF[i % 5]).setAlpha(0); jk.add(r);
@@ -548,7 +548,7 @@ export class EndScene extends Phaser.Scene {
         const x = CX + (i - (n - 1) / 2) * (tw2 + gap), special = l.k === 'item', y = Y(378);
         const t = this.add.container(x, y).setScale(0); jk.add(t);
         const gx = this.add.graphics();
-        const p = Math.max(3, Math.round(4 * sc)), W = Math.round(tw2 / p) * p, H = Math.round(th / p) * p, X0 = -W / 2, Y0 = -H / 2, bd = special ? 0x9dffbf : 0x4b3fc4, fc = special ? 0x1f4a35 : 0x1d1640;
+        const p = Math.max(2, Math.round(2.5 * sc)), W = Math.round(tw2 / p) * p, H = Math.round(th / p) * p, X0 = -W / 2, Y0 = -H / 2, bd = special ? 0x9dffbf : 0x4b3fc4, fc = special ? 0x1f4a35 : 0x1d1640;
         gx.fillStyle(0x000000, 0.4); pxRect(gx, X0, Y0 + 2 * p, W, H, p);
         gx.fillStyle(0x1a1530, 1); pxRect(gx, X0 - p, Y0 - p, W + 2 * p, H + 2 * p, p);
         gx.fillStyle(bd, 1); pxRect(gx, X0, Y0, W, H, p);

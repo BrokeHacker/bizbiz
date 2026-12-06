@@ -813,13 +813,14 @@ export class ContinueScene extends Phaser.Scene {
   landscapeReady = true;
   constructor() { super('Continue'); }
   create(d: { title: string; sub: string; left: string; n: number; timeout: boolean; onYes: () => void; onNo: () => void }) {
-    const { CX, py, pw, ph, g, c } = popup(this, d.title, PAL.red, 640, 380, 0.78);
-    c.add(text(this, CX, py + 46, d.sub, 15, '#e4def9', { wordWrap: { width: pw - 80 } }));
-    well(g, CX - pw / 2 + 30, py + 70, pw - 60, 96, 16, 0x2a2270);
-    c.add(hd(this, CX, py + 92, 'Si près du but…', 18));
-    c.add(hd(this, CX, py + 122, d.left, 17, '#ffe27a', { wordWrap: { width: pw - 100 }, align: 'center' }).setOrigin(0.5, 0));
+    const { CX, py, pw, ph, g, c } = popup(this, 'MISSION ÉCHOUÉE', PAL.red, 640, 380, 0.78);
+    c.add(hd(this, CX, py + 44, d.title, 20, '#ff9fab'));
+    c.add(text(this, CX, py + 68, d.sub, 15, '#e4def9', { wordWrap: { width: pw - 80 } }));
+    well(g, CX - pw / 2 + 30, py + 88, pw - 60, 96, 16, 0x2a2270);
+    c.add(hd(this, CX, py + 108, 'Si près du but…', 18));
+    c.add(hd(this, CX, py + 138, d.left, 17, '#ffe27a', { wordWrap: { width: pw - 100 }, align: 'center' }).setOrigin(0.5, 0));
     const price = CONTINUE_PRICE[Math.min(d.n, CONTINUE_PRICE.length - 1)];
-    c.add(text(this, CX, py + 188, d.timeout ? '+20 secondes pour finir' : 'Reprends là où tu en étais, avec 2 vies', 15, '#9de8ff'));
+    c.add(text(this, CX, py + 206, d.timeout ? '+20 secondes pour finir' : 'Reprends là où tu en étais, avec 2 vies', 15, '#9de8ff'));
     // Pas de boutique en plein niveau : sans assez de Bzz, le bouton est grisé.
     const ok = save.gems >= price;
     const yes = () => { if (ok && spend(price)) { sfx.play('power'); this.scene.stop(); d.onYes(); } else sfx.play('miss'); };
