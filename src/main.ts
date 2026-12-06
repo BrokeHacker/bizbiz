@@ -30,13 +30,14 @@ import { initAccount } from './net/account';
 import { CAMPAIGN } from './data/campaign';
 import { LEVELS } from './data/levels';
 import { ChaptersScene, MapScene } from './scenes/MapScene';
+import { SleeperTestScene } from './scenes/SleeperTestScene';
 
 class BootScene extends Phaser.Scene {
   constructor() { super('Boot'); }
   create() {
     makeTextures(this); makeBoosterTextures(this); makeBoosterTokens(this); makeSkinTextures(this);
     document.getElementById('loading')?.remove();
-    this.scene.start('Landing');
+    this.scene.start(new URLSearchParams(location.search).has('mamie') ? 'SleeperTest' : 'Landing');
   }
 }
 
@@ -54,10 +55,15 @@ async function start() {
     pixelArt: true,
     scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 5 },
-    scene: [BootScene, LandingScene, MenuScene, ChampionsScene, BriefScene, GameScene, EndScene, DexScene, ChaptersScene, MapScene, ShopScene, ContinueScene, PauseScene, WheelScene, LivesScene, PassScene, AuthScene, ProfileScene, OnlineScene, SettingsScene],
+    scene: [BootScene, LandingScene, MenuScene, ChampionsScene, BriefScene, GameScene, EndScene, DexScene, ChaptersScene, MapScene, ShopScene, ContinueScene, PauseScene, WheelScene, LivesScene, PassScene, AuthScene, ProfileScene, OnlineScene, SettingsScene, SleeperTestScene],
   });
   // Paysage partout (façon Brawl Stars). Écran tenu en portrait : le jeu s'affiche déjà tourné.
   enableHiRes(game);
+  // Accès caché au banc d'essai des sprites : 5 touches rapides dans le coin haut-gauche de l'écran.
+  { let n = 0, t0 = 0; document.addEventListener('pointerdown', (p: PointerEvent) => {
+    const now = Date.now(); if (p.clientX > 90 || p.clientY > 90) { n = 0; return; }
+    if (now - t0 > 2000) n = 0; t0 = n === 0 ? now : t0; if (++n >= 5) { n = 0; game.scene.getScenes(true).forEach(sc => { if (sc.scene.key !== 'SleeperTest') sc.scene.stop(); }); game.scene.start('SleeperTest'); }
+  }); }
   lockOrientation('landscape');
   setBase(game, true);
   forceLandscape(game);
