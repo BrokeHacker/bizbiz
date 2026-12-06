@@ -1034,6 +1034,18 @@ export class WheelScene extends Phaser.Scene {
         onComplete: () => {
           const r = WHEEL[k]; sfx.play('coin'); fast = true;
           this.time.addEvent({ delay: 120, repeat: 16, callback: lights });
+          // Case gagnante : cadre doré qui clignote (dans la roue, donc pile sous le pointeur)
+          const a0 = k * seg - Math.PI / 2, a1 = a0 + seg, rin = 34, rout = R - 3, hl = this.add.graphics();
+          const outline = (w: number, c: number) => {
+            hl.lineStyle(w, c, 1).beginPath();
+            hl.moveTo(Math.cos(a0) * rin, Math.sin(a0) * rin); hl.lineTo(Math.cos(a0) * rout, Math.sin(a0) * rout);
+            hl.arc(0, 0, rout, a0, a1); hl.lineTo(Math.cos(a1) * rin, Math.sin(a1) * rin);
+            hl.arc(0, 0, rin, a1, a0, true); hl.closePath().strokePath();
+          };
+          hl.fillStyle(0xffffff, 0.22).slice(0, 0, rout, a0, a1).fillPath();
+          outline(11, OUT); outline(6, 0xffd23f); outline(2, 0xfff6c8);
+          wheel.add(hl);
+          this.tweens.add({ targets: hl, alpha: 0.25, duration: 240, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
           let label: string, icon: string;
           if (r.gems) { save.gems += r.gems; persist(); label = `+${bz(r.gems)} Bzz`; icon = 'globule'; }
           else { give(r.id!, r.n); label = `+${r.n} ${BOOSTERS.find(b => b.id === r.id)!.name}`; icon = 'b_' + r.id; }
