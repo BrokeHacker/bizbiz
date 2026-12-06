@@ -614,12 +614,10 @@ export class Renderer {
     for (const p of w.people) {
       const th = p.throwing; if (!th) continue;
       const g = w.geo(p), TD = THROW[th.type], k = th.t / th.wind, ang = Math.atan2(th.ay - g.hy, th.ax - g.hx);
-      // Ligne de visée : s'arrête à la vraie portée, contour sombre pour rester lisible sur tous les décors
-      const reach = Math.hypot(th.ax - g.hx, th.ay - g.hy) + (TD.cloud ? 0 : 220), ex = g.hx + Math.cos(ang) * reach, ey = g.hy + Math.sin(ang) * reach;
-      G.dashed(g.hx, g.hy, ex, ey, 6 + Math.round(3 * k), 0x14112a, 0.35 + 0.4 * k, 12, -w.t * 60);
-      G.dashed(g.hx, g.hy, ex, ey, 3 + Math.round(2 * k), 0xff5064, 0.5 + 0.5 * k, 12, -w.t * 60);
-      if (TD.cloud) G.ring(th.ax, th.ay, TD.cloud, 3, 0xa0ffaa, 0.3 + 0.5 * k);
-      else G.ring(th.ax, th.ay, TD.r + 4, 3, 0xff5064, 0.4 + 0.6 * k);
+      // Pas de ligne de visée : c'est le cri du lanceur (bulle rouge) et ce gros « ! » qui préviennent.
+      if (TD.cloud) G.ring(th.ax, th.ay, TD.cloud, 3, 0xa0ffaa, 0.2 + 0.3 * k);
+      const hop = Math.abs(Math.sin(w.t * 12)) * 6, bx = g.hx, by = g.hy < 300 ? g.hy + 96 : g.hy - 104;
+      this.overTxt.get('!', bx, by - hop, 40, '#ff5064', { alpha: 0.6 + 0.4 * k });
       this.item(this.throwImg, th.type, g.hx - Math.cos(ang) * 12 * k, g.hy - Math.sin(ang) * 12 * k - 18, -0.6 * k * p.dir, 34);
     }
     for (const q of w.proj) {
