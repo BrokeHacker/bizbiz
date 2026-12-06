@@ -4,12 +4,13 @@ import { Mix, hz, midi } from './music2';
 import orUrl from './assets/sfx/chest_or.mp3?url';
 import magUrl from './assets/sfx/chest_magique.mp3?url';
 import argUrl from './assets/sfx/chest_argent.mp3?url';
+import boisUrl from './assets/sfx/chest_bois.mp3?url';
 
 /**
  * Bruitages enregistrés par rareté (rang 0 bois … 3 or) : remplacent la charge et l'explosion synthétisées.
  * hit = instant de l'impact dans le fichier (s) : il est calé sur l'éclatement du coffre à l'écran.
  */
-const FILE: Record<number, { url: string; hit: number }> = { 1: { url: argUrl, hit: 0.55 }, 2: { url: magUrl, hit: 1.3 }, 3: { url: orUrl, hit: 0.05 } };
+const FILE: Record<number, { url: string; hit: number }> = { 0: { url: boisUrl, hit: 0.2 }, 1: { url: argUrl, hit: 0.55 }, 2: { url: magUrl, hit: 1.3 }, 3: { url: orUrl, hit: 0.05 } };
 const files = new Map<number, Promise<AudioBuffer | null>>();
 function fileFor(rank: number) {
   const ac = sfx.ctx, url = FILE[rank]?.url; if (!ac || !url) return null;
