@@ -158,14 +158,18 @@ function load(key: string) {
 const voiceOf = (seed: string) => VOICES[hash(seed) % VOICES.length];
 const rateOf = (seed: string) => 0.92 + ((hash(seed) >> 7) % 17) / 100;
 /** Joue la réplique enregistrée si elle existe, sinon la voix synthétique (cri pendant la visée, « HAH » au lâcher). */
+const busy: Record<string, number> = {};
 function line(arg = '') {
   const [seed, id] = arg.split('|'), ac = sfx.ctx; if (!ac) return;
+  const release = ['hiya', 'vlan', 'paf', 'hop'].includes(id);
+  // Le perso parle encore (réplique de visée longue) : on ne lui coupe pas la parole avec le cri du lâcher.
+  if (release && ac.currentTime < (busy[seed] ?? 0) - 0.15) return;
   const p = load(`${voiceOf(seed)}-${id}`);
-  if (!p) { (['hiya', 'vlan', 'paf', 'hop'].includes(id) ? yell : shout)(seed); return; }
+  if (!p) { (release ? yell : shout)(seed); return; }
   p.then(b => {
     if (!b) return;
-    const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.playbackRate.value = rateOf(seed); g.gain.value = 0.9;
-    s.connect(g); g.connect(ac.destination); s.start();
+    const s = ac.createBufferSource(), g = ac.createGain(), r = rateOf(seed); s.buffer = b; s.playbackRate.value = r; g.gain.value = 0.9;
+    s.connect(g); g.connect(ac.destination); s.start(); busy[seed] = ac.currentTime + b.duration / r;
   });
 }
 export const hasVoiceFiles = () => Object.keys(URLS).length > 0;
