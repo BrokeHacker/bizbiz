@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { Painter } from './pixel/painter';
 import { save, persist } from './save';
+import { UNLOCK_ALL } from './data/campaign';
 
 /* ======================================================================
  * Bonus et économie (modèle Candy Crush) :
@@ -96,7 +97,8 @@ export function pickWheel() {
   return 0;
 }
 export const today = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
-export const wheelReady = () => save.wheel !== today();
+/** Tant que UNLOCK_ALL est actif (tests), la roue est tournable à volonté. */
+export const wheelReady = () => UNLOCK_ALL || save.wheel !== today();
 
 /* ---------- Icônes ---------- */
 export function makeBoosterTextures(scene: Phaser.Scene) {

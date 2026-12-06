@@ -1020,7 +1020,7 @@ export class WheelScene extends Phaser.Scene {
       return;
     }
     let spun = false;
-    const spin = gbtn(this, RX, btnY, rw, bh, 'TOURNER', PAL.green, () => {
+    const go = () => {
       if (spun) return; spun = true; spin.c.setVisible(false);
       const k = pickWheel();
       const end = PR - (k + 0.5) * seg + Math.PI * 2 * 6;
@@ -1064,7 +1064,11 @@ export class WheelScene extends Phaser.Scene {
           this.confetti(RX, cardY + cardH / 2);
           gbtn(this, RX, btnY, rw, bh, 'Super !', PAL.green, close);
         } });
-    }, 26);
+    };
+    const spin = gbtn(this, RX, btnY, rw, bh, 'TOURNER', PAL.green, go, 26);
+    // On peut aussi lancer la roue en la touchant ou en la balayant du doigt
+    this.add.zone(cx, cy, R * 2, R * 2).setInteractive({ hitArea: new Phaser.Geom.Circle(R, R, R), hitAreaCallback: Phaser.Geom.Circle.Contains, useHandCursor: true })
+      .on('pointerup', () => { sfx.unlock(); go(); });
     const gk = chip(this, rw / 2 - 48, -bh / 2 - 6, 'GRATUIT', PAL.red, 13); spin.c.add([gk.g, gk.t]);
     this.tweens.add({ targets: spin.c, scale: 1.05, duration: 550, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
   }
