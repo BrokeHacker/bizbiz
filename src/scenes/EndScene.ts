@@ -214,7 +214,7 @@ export class EndScene extends Phaser.Scene {
       const me = ensurePseudo();
       const st = { d: dz ? dz.id : 'hoquet', g: (d.gen || 0) + 1, n: [...(d.chain || []), me].slice(-4), s: d.score };
       const pts = d.score.toLocaleString('fr-FR') + ' pts';
-      const head = L.brawl ? `BzzBzz 🦟 Bzzrawl! · ${L.name}` : L.daily ? `BzzBzz 🦟 Souche du jour #${L.daily}` : epi ? 'BzzBzz 🦟 Épidémie' : L.infinite ? 'BzzBzz 🦟 Mode Infini' : L.ch ? `BzzBzz 🦟 Chapitre ${L.ch} · niveau ${L.num}` : `BzzBzz 🦟 Nuit ${idx + 1} · ${L.name}`;
+      const head = L.brawl ? `Patrick\'s Gang 🦟 Bzzrawl! · ${L.name}` : L.daily ? `Patrick\'s Gang 🦟 Souche du jour #${L.daily}` : epi ? 'Patrick\'s Gang 🦟 Épidémie' : L.infinite ? 'Patrick\'s Gang 🦟 Mode Infini' : L.ch ? `Patrick\'s Gang 🦟 Chapitre ${L.ch} · niveau ${L.num}` : `Patrick\'s Gang 🦟 Nuit ${idx + 1} · ${L.name}`;
       const body = L.brawl ? `${d.result === 'win' ? '🏆 Victoire' : d.result === 'draw' ? '🤝 Égalité' : '💀 Défaite'} · ${(d.bs || [0, 0]).join(' – ')}` : epi ? `${'🤧'.repeat(d.infected)}${'😴'.repeat(8 - d.infected)} ${d.infected}/8\n🧬 ${d.mutations} mutation${d.mutations > 1 ? 's' : ''} · ${pts}`
         : L.infinite ? `${rankOf(d.score)} · ${pts}` : L.ch ? `${L.name}\n${d.stars.map(x => x ? '⭐' : '☆').join('')} · ${pts}` : `${d.stars.map(x => x ? '⭐' : '☆').join('')} · ${pts}`;
       const chain = st.n.length > 1 ? `\nChaîne : ${st.n.join(' → ')} → toi` : '';

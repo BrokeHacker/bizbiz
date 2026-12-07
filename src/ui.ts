@@ -157,34 +157,52 @@ export function divider(scene: Phaser.Scene, y: number, w = 360) {
 /** Bouton secondaire (discret, violet). */
 export const SECONDARY: ButtonOpts = { fill: C.border, shadow: 0x26214a, color: '#f4f1ff' };
 
-/* ---------- Logo « BzzBzz » dessiné à la main, case par case ---------- */
+/* ---------- Logo « Patrick's Gang » dessiné à la main, case par case ---------- */
 const GLYPH: Record<string, string[]> = {
-  B: ['#####.', '##..##', '##..##', '#####.', '##..##', '##..##', '##..##', '#####.'],
-  z: ['######', '....##', '...##.', '..##..', '.##...', '######'],
+  P: ['#####.', '##..##', '##..##', '#####.', '##....', '##....', '##....', '##....'],
+  G: ['.####.', '##..##', '##....', '##.###', '##..##', '##..##', '##..##', '.####.'],
+  a: ['.####.', '....##', '.#####', '##..##', '##..##', '.#####'],
+  t: ['.##...', '######', '.##...', '.##...', '.##...', '.##.##', '..###.'],
+  r: ['##.###', '###.##', '##....', '##....', '##....', '##....'],
+  i: ['##', '..', '##', '##', '##', '##', '##', '##'],
+  c: ['.####.', '##..##', '##....', '##....', '##..##', '.####.'],
+  k: ['##....', '##....', '##..##', '##.##.', '####..', '####..', '##.##.', '##..##'],
+  "'": ['##', '##', '#.', '..', '..', '..', '..', '..'],
+  s: ['.#####', '##....', '.####.', '....##', '....##', '#####.'],
+  n: ['#####.', '##..##', '##..##', '##..##', '##..##', '##..##'],
+  g: ['.#####', '##..##', '##..##', '.#####', '....##', '....##', '##..##', '.####.'],
 };
+const DROP: Record<string, number> = { g: 2 };
 
 /**
- * Logo du jeu : lettres pixel épaisses (B majuscule, z minuscule) avec contour sombre,
+ * Logo du jeu sur deux lignes (« Patrick's » puis « Gang ») : lettres pixel épaisses avec contour sombre,
  * ombre portée rose et reflet clair. Bien plus lisible qu'une police à cette taille.
  */
 export function logo(scene: Phaser.Scene, cx: number, cy: number, u = 9) {
-  const word = 'BzzBzz', rows = 8, gap = 1;
-  const cells: [number, number][] = [];
-  let col = 0;
-  for (let i = 0; i < word.length; i++) {
-    const g = GLYPH[word[i]], top = rows - g.length;
-    g.forEach((line, r) => [...line].forEach((ch, c) => { if (ch === '#') cells.push([col + c, top + r]); }));
-    col += g[0].length + gap + (i === 2 ? 1 : 0);
-  }
-  const wCells = col - gap, x0 = Math.round(cx - (wCells * u) / 2), y0 = Math.round(cy - (rows * u) / 2);
+  const lines = ["Patrick's", 'Gang'], rows = 8, gap = 1, lineH = 10;
+  const perLine = lines.map((word, li) => {
+    let col = 0; const cs: [number, number][] = [];
+    for (let i = 0; i < word.length; i++) {
+      const g = GLYPH[word[i]], top = rows - g.length + (DROP[word[i]] || 0);
+      g.forEach((ln, r) => [...ln].forEach((ch, c) => { if (ch === '#') cs.push([col + c, top + r + li * lineH]); }));
+      col += g[0].length + gap;
+    }
+    return { cs, w: col - gap };
+  });
+  // Chaque ligne est centrée sur la plus large.
+  const W = Math.max(...perLine.map(l => l.w)), totalRows = rows + lineH;
+  const centered: [number, number][] = [];
+  for (const l of perLine) { const off = Math.floor((W - l.w) / 2); for (const [c, r] of l.cs) centered.push([c + off, r]); }
+  const x0 = Math.round(cx - (W * u) / 2), y0 = Math.round(cy - (totalRows * u) / 2);
   const g = scene.add.graphics(); const p = new Painter(g);
-  const set = new Set(cells.map(([c, r]) => c + ',' + r));
-  const o = 6; // épaisseur du contour (deux cases de la grille pixel)
-  for (const [c, r] of cells) p.rect(x0 + c * u - o, y0 + r * u - o, u + o * 2, u + o * 2 + 6, C.ink);  // contour + relief sombre
-  for (const [c, r] of cells) if (r === rows - 1) p.rect(x0 + c * u, y0 + r * u + u, u, 6, 0xd6336c);  // socle rose sous chaque lettre
-  for (const [c, r] of cells) {
+  const set = new Set(centered.map(([c, r]) => c + ',' + r));
+  const o = Math.max(2, Math.round(u * 0.6)); // épaisseur du contour
+  const sh = Math.max(2, Math.round(u * 0.6));
+  for (const [c, r] of centered) p.rect(x0 + c * u - o, y0 + r * u - o, u + o * 2, u + o * 2 + sh, C.ink);  // contour + relief sombre
+  for (const [c, r] of centered) if (!set.has(c + ',' + (r + 1))) p.rect(x0 + c * u, y0 + r * u + u, u, sh, 0xd6336c);  // socle rose sous chaque lettre
+  for (const [c, r] of centered) {
     p.rect(x0 + c * u, y0 + r * u, u, u, C.gold);
-    if (!set.has(c + ',' + (r - 1))) p.rect(x0 + c * u, y0 + r * u, u, 3, 0xfff1b8);                 // reflet sur les bords hauts
+    if (!set.has(c + ',' + (r - 1))) p.rect(x0 + c * u, y0 + r * u, u, Math.max(1, Math.round(u / 3)), 0xfff1b8);                 // reflet sur les bords hauts
   }
   const box = scene.add.container(0, 0, [g]);
   scene.tweens.add({ targets: box, y: -4, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });

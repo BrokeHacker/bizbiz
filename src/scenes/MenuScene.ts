@@ -205,9 +205,9 @@ export class MenuScene extends Phaser.Scene {
     enter(pass, -60);
 
     // ----- Centre : logo + champion équipé sur son socle (tap → Champions) -----
-    logo(this, cx, Y0 + 52, 5);
+    logo(this, cx, Y0 + 54, 3);
     const id = equipped('skin'), lvl = level(id), p = RARP[item(id, 'skin')?.rarity ?? 'base'];
-    const ADD = Phaser.BlendModes.ADD, cy = Y0 + (B - Y0) * 0.38, base = cy + 76;
+    const ADD = Phaser.BlendModes.ADD, cy = Y0 + (B - Y0) * 0.38, base = cy + 84;
     const glow = this.add.image(cx, cy, 'ch_glow').setTint(p[0]).setDisplaySize(440, 340).setAlpha(0.5).setBlendMode(ADD);
     const rays = this.add.image(cx, cy, 'ch_rays').setTint(p[2]).setDisplaySize(460, 460).setAlpha(0.35).setBlendMode(ADD);
     this.tweens.add({ targets: rays, angle: 360, duration: 60000, repeat: -1 });
@@ -224,18 +224,18 @@ export class MenuScene extends Phaser.Scene {
       const d = this.add.rectangle(cx + Phaser.Math.Between(-60, 60), stp - 4, 4, 4, p[2], 0.9).setBlendMode(ADD).setDepth(1);
       this.tweens.add({ targets: d, y: stp - Phaser.Math.Between(70, 130), alpha: 0, duration: Phaser.Math.Between(1300, 2000), onComplete: () => d.destroy() });
     } });
-    const big = fit(this.add.image(cx, cy - 6, mosTex(this, 'a', 2)), 196).setDepth(2); liveAntennae(this, big);
+    const big = fit(this.add.image(cx, cy - 2, mosTex(this, 'a', 2)), 214).setDepth(2); liveAntennae(this, big);
     const bs = big.scale; big.setScale(0); this.tweens.add({ targets: big, scale: bs, duration: 420, delay: 200, ease: 'Back.out' });
     mosquitoHover(this, big, id, 6);
     let f = 0;
     this.time.addEvent({ delay: 70, loop: true, callback: () => { f++; big.setTexture(mosTex(this, f % 2 ? 'b' : 'a', 2)); } });
-    // « z » qui s'échappent : signature BzzBzz
+    // « z » qui s'échappent : signature Patrick's Gang
     this.time.addEvent({ delay: 1400, loop: true, callback: () => {
       const z = hd(this, cx + Phaser.Math.Between(40, 90), cy - 60, 'z', Phaser.Math.Between(14, 22), '#d9d3ff').setDepth(3);
       this.tweens.add({ targets: z, x: z.x + 30, y: z.y - 60, alpha: 0, angle: 20, duration: 1800, onComplete: () => z.destroy() });
     } });
     // Plaque du champion : niveau + nom, rôle, puis les 3 stats en jauges segmentées animées
-    const ny = base + 50;
+    const ny = base + 58;
     const nm = hd(this, cx + 16, ny, champName(id), 28).setDepth(3);
     const lb = badge(this, 0, 0, String(lvl), 0x8c60ff, 17); lb.g.setPosition(nm.x - nm.width / 2 - 24, ny).setDepth(3); lb.t.setPosition(nm.x - nm.width / 2 - 24, ny - 1).setDepth(3);
     const rc = chip(this, cx, ny + 36, `${(ROLE[id] || 'Équilibré').toUpperCase()} · NIV. ${lvl} / 9`, p as Pal, 11); rc.g.setDepth(3); rc.t.setDepth(3);

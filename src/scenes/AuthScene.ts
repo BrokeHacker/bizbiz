@@ -43,7 +43,7 @@ export class AuthScene extends Phaser.Scene {
     const LX = v.x0 + v.VW * 0.27, RX = v.x0 + v.VW * 0.72, Y0 = v.y0, fw = Math.min(400, v.x1 - 30 - (v.x0 + v.VW * 0.5));
     const mos = this.add.image(LX, Y0 + 150, mosKey('a', 2)).setScale(3.4); liveAntennae(this, mos);
     this.tweens.add({ targets: mos, y: Y0 + 136, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    logo(this, LX, Y0 + 256, 7);
+    logo(this, LX, Y0 + 256, 5);
     text(this, LX, Y0 + 320, signup ? 'Crée ton compte' : 'Connecte-toi', 30, T.gold);
     text(this, LX, Y0 + 358, 'Sauvegarde ta progression et défie tes potes', 16, T.dim, { wordWrap: { width: v.VW * 0.42 } });
     if (account.demo) text(this, v.x1 - 16, v.y0 + 18, 'MODE DÉMO', 12, T.pink).setOrigin(1, 0.5);

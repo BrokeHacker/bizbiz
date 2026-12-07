@@ -134,7 +134,7 @@ export class ProfileScene extends Phaser.Scene {
     this.body.add(panel(this, X, y, RW, 80, C.panel2));
     this.body.add(text(this, X + 24, y + 24, 'Ton code ami', 14, T.dim, { align: 'left' }).setOrigin(0, 0.5));
     this.body.add(text(this, X + 24, y + 54, code, 30, T.gold, { fontFamily: NUM, align: 'left', strokeThickness: 5 }).setOrigin(0, 0.5));
-    this.body.add(button(this, X + RW - 95, y + 40, 'Partager', () => shareText(this, `Ajoute-moi sur BzzBzz ! Mon code ami : ${code}`), { w: 150, h: 46, size: 17, fill: 0x9be7ff, shadow: 0x4f8fb0 }));
+    this.body.add(button(this, X + RW - 95, y + 40, 'Partager', () => shareText(this, `Ajoute-moi sur Patrick's Gang ! Mon code ami : ${code}`), { w: 150, h: 46, size: 17, fill: 0x9be7ff, shadow: 0x4f8fb0 }));
 
     const fy = y + 100;
     const inp = field(this, X, fy, Math.min(320, RW - 190), 52, { placeholder: 'Code d’un ami', max: 6, onEnter: () => add() });

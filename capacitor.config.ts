@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'fr.alexgirerd.bzzbzz',
-  appName: 'BzzBzz',
+  appName: "Patrick's Gang",
   webDir: 'dist',
   backgroundColor: '#0b0d1a',
   ios: { contentInset: 'never', backgroundColor: '#0b0d1a' },

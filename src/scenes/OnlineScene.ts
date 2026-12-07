@@ -170,7 +170,7 @@ export class OnlineScene extends Phaser.Scene {
     const X = this.LX, Y0 = this.Y0;
     text(this, X, Y0 + 110, 'SALLE', 18, T.dim);
     text(this, X, Y0 + 170, room.code, 64, T.gold, { letterSpacing: 10 } as never);
-    button(this, X, Y0 + 252, 'Inviter un pote', () => shareText(this, `Viens jouer à BzzBzz avec moi ! Code de la salle : ${room.code}`), { w: 260, h: 48, size: 18, fill: 0x9be7ff, shadow: 0x4f8fb0 });
+    button(this, X, Y0 + 252, 'Inviter un pote', () => shareText(this, `Viens jouer à Patrick's Gang avec moi ! Code de la salle : ${room.code}`), { w: 260, h: 48, size: 18, fill: 0x9be7ff, shadow: 0x4f8fb0 });
     text(this, X, Y0 + 310, room.lobby.mode === 'brawl' ? 'Bzzrawl! · 1 contre 1 à 2 contre 2' : 'Campagne co-op · 2 joueurs', 17, T.white);
 
     const offs = [
