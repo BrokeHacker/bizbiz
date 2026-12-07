@@ -10,10 +10,10 @@ import { save, persist } from '../save';
 export const prologueState = { now: false };
 
 const LINES = [
-  'Des chercheurs très sérieux étudient les moustiques.',
-  'Mais l\'un d\'eux a une idée…',
-  'Patrick s\'évade !',
-  'Désormais, il ne transmet que des maladies drôles.',
+  'Laboratoire n°7.\nOn y étudie les moustiques.\nTrès, très sérieusement.',
+  'Patrick, lui, a une idée.\nUne idée géniale.\nUn peu idiote aussi.',
+  'BZZZ ! Patrick s\'évade !\nLes chercheurs, eux,\nregardent leur café.',
+  'Sa mission : ne transmettre\nque des maladies drôles.\nFou rire, hoquet, bâillements…',
 ];
 
 /** Prologue : l'évasion de Patrick en 4 images. Vu une seule fois ; toucher pour avancer, « Passer » pour sauter. */
@@ -36,7 +36,7 @@ export class PrologueScene extends Phaser.Scene {
     const pic = this.add.image(pcx, pcy, 'pro1').setDepth(-1);
     const fit = () => pic.setScale(S / pic.width);
     fit();
-    const cap = text(this, tcx, pcy - H * 0.08, LINES[0], 30, T.white, { wordWrap: { width: tw } }).setDepth(4);
+    const cap = text(this, tcx, pcy - H * 0.08, LINES[0], 26, T.white, { wordWrap: { width: tw } }).setDepth(4);
     const dots = this.add.graphics().setDepth(4);
     const drawDots = () => { dots.clear(); for (let k = 0; k < 4; k++) { dots.fillStyle(k === this.i ? 0xffd23f : 0x6b6596, 1); dots.fillCircle(tcx - 36 + k * 24, pcy + H * 0.12, 6); } };
     drawDots();
