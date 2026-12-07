@@ -205,9 +205,9 @@ export class MenuScene extends Phaser.Scene {
     enter(pass, -60);
 
     // ----- Centre : logo + champion équipé sur son socle (tap → Champions) -----
-    logo(this, cx, Y0 + 54, 3);
+    logo(this, cx, Y0 + 40, 2.4);
     const id = equipped('skin'), lvl = level(id), p = RARP[item(id, 'skin')?.rarity ?? 'base'];
-    const ADD = Phaser.BlendModes.ADD, cy = Y0 + (B - Y0) * 0.40, stp0 = cy + 106, base = stp0 + 8;
+    const ADD = Phaser.BlendModes.ADD, cy = Y0 + (B - Y0) * 0.37, stp0 = cy + 84, base = stp0 + 8;
     const glow = this.add.image(cx, cy, 'ch_glow').setTint(p[0]).setDisplaySize(440, 340).setAlpha(0.5).setBlendMode(ADD);
     const rays = this.add.image(cx, cy, 'ch_rays').setTint(p[2]).setDisplaySize(460, 460).setAlpha(0.35).setBlendMode(ADD);
     this.tweens.add({ targets: rays, angle: 360, duration: 60000, repeat: -1 });
@@ -226,7 +226,7 @@ export class MenuScene extends Phaser.Scene {
     } });
     const shd = this.add.ellipse(cx, stp + 2, 110, 16, 0x000000, 0.4).setDepth(1);
     this.tweens.add({ targets: shd, scaleX: 0.78, alpha: 0.2, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    const big = fit(this.add.image(cx, cy - 4, mosTex(this, 'a', 2)), 218).setDepth(2); liveAntennae(this, big);
+    const big = fit(this.add.image(cx, cy - 4, mosTex(this, 'a', 2)), 192).setDepth(2); liveAntennae(this, big);
     const bs = big.scale; big.setScale(0); this.tweens.add({ targets: big, scale: bs, duration: 420, delay: 200, ease: 'Back.out' });
     mosquitoHover(this, big, id, 5);
     let f = 0;
@@ -237,14 +237,14 @@ export class MenuScene extends Phaser.Scene {
       this.tweens.add({ targets: z, x: z.x + 30, y: z.y - 60, alpha: 0, angle: 20, duration: 1800, onComplete: () => z.destroy() });
     } });
     // Plaque du champion : niveau + nom, rôle, puis les 3 stats en jauges segmentées animées
-    const ny = base + 40;
+    const ny = base + 44;
     const nm = hd(this, cx + 16, ny, champName(id), 28).setDepth(3);
     const lb = badge(this, 0, 0, String(lvl), 0x8c60ff, 17); lb.g.setPosition(nm.x - nm.width / 2 - 24, ny).setDepth(3); lb.t.setPosition(nm.x - nm.width / 2 - 24, ny - 1).setDepth(3);
-    const rc = chip(this, cx, ny + 30, `${(ROLE[id] || 'Équilibré').toUpperCase()} · NIV. ${lvl} / 9`, p as Pal, 11); rc.g.setDepth(3); rc.t.setDepth(3);
-    const sw2 = Math.min(330, rx - L - lw - 60), sx0 = cx - sw2 / 2, SEG = 12, rowH = Math.min(30, (B - 8 - (ny + 56)) / 3);
+    const rc = chip(this, cx, ny + 42, `${(ROLE[id] || 'Équilibré').toUpperCase()} · NIV. ${lvl} / 9`, p as Pal, 11); rc.g.setDepth(3); rc.t.setDepth(3);
+    const sw2 = Math.min(330, rx - L - lw - 60), sx0 = cx - sw2 / 2, SEG = 12, rowH = Math.min(34, (B - 8 - (ny + 88)) / 3);
     (['spd', 'pow', 'res'] as StatId[]).forEach((st, i) => {
-      const y = ny + 58 + i * rowH, col = STAT_COL[st], fr = statFrac(stat(id, st)), dk = Phaser.Display.Color.IntegerToColor(col).darken(35).color;
-      const bx = sx0 + 34, bw = sw2 - 34 - 52, bh = 16, sgW = (bw - (SEG - 1) * 3) / SEG;
+      const y = ny + 90 + i * rowH, col = STAT_COL[st], fr = statFrac(stat(id, st)), dk = Phaser.Display.Color.IntegerToColor(col).darken(35).color;
+      const bx = sx0 + 34, bw = sw2 - 34 - 52, bh = 14, sgW = (bw - (SEG - 1) * 3) / SEG;
       const tg = this.add.graphics().setDepth(3), fg = this.add.graphics().setDepth(3), ig = this.add.graphics().setDepth(4);
       // Piste en creux
       tg.fillStyle(OUT).fillRoundedRect(bx - 4, y - bh / 2 - 4, bw + 8, bh + 8, 8).fillStyle(0x1a1550).fillRoundedRect(bx - 1, y - bh / 2 - 1, bw + 2, bh + 2, 6);
