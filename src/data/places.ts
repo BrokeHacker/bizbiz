@@ -16,7 +16,7 @@ export const PLACES: Record<string, { spots: Spot[]; exit: { x: number; y: numbe
     exit: { x: 560, y: 300 },
   },
   /** Salle de classe : 3 colonnes de pupitres, le bureau du prof en haut. */
-  classroom: { spots: [...grid([158, 242, 320, 403], [350, 436, 526, 610], UP), { x: 485, y: 610, seat: UP }], exit: { x: 40, y: 705 } },
+  classroom: { spots: [...grid([130, 238, 339, 445], [415, 527, 640, 748], UP), { x: 552, y: 748, seat: UP }], exit: { x: 40, y: 800 } },
   /** Restaurant : 6 tables de deux, face à face. */
   restaurant: {
     spots: [[170, 320], [430, 320], [170, 560], [430, 560], [170, 800], [430, 800]].flatMap(([x, y]) => [

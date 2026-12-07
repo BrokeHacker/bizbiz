@@ -124,7 +124,7 @@ const PARENTS = () => [
   { name: 'Paul', x: 230, y: 315, dir: 1 as const, blanket: 0xc9a227, skin: 0xf1c6a5, hair: 0x8a5a2b, pj: 0xb39ddb, furn: 'none' as const, dz: 'rire' },
   { name: 'Inès', x: 230, y: 425, dir: 1 as const, blanket: 0xc9a227, skin: 0xb07a55, hair: 0x141010, pj: 0xf8bbd0, furn: 'none' as const, barBelow: true, upSide: 1 as const },
 ];
-const CTEACHER = (o: Partial<GuardDef> = {}) => TEACHER({ path: [[135, 228], [535, 228], [535, 650], [100, 650], [100, 340]], ...o });
+const CTEACHER = (o: Partial<GuardDef> = {}) => TEACHER({ path: [[28, 640], [28, 292], [575, 292], [575, 610], [575, 292], [28, 292]], ...o });
 const KIDS = ['Léo', 'Jade', 'Hugo', 'Inaya', 'Noé', 'Lina', 'Tom', 'Rose', 'Sacha', 'Mia', 'Enzo', 'Zoé'];
 const ADULTS = ['Bernard', 'Chantal', 'Yanis', 'Odette', 'Karim', 'Fatou', 'Hervé', 'Nina', 'Rémi', 'Josiane', 'Momo', 'Agathe', 'Lou', 'Dédé', 'Pascal', 'Sylvie'];
 

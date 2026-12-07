@@ -417,7 +417,7 @@ export function bakeBackground(scene: Phaser.Scene, w: World, v: View) {
     p.rect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0, 0x13131b);
     const rt0 = scene.add.renderTexture(v.x0, v.y0, v.VW, v.VH).setOrigin(0, 0);
     rt0.draw(g, v.OX, v.OY); g.destroy();
-    const im = scene.make.image({ key: 'bg_class', add: false }).setOrigin(0, 0); rt0.draw(im, v.OX, v.OY + 120); im.destroy();
+    const im = scene.make.image({ key: 'bg_class', add: false }).setOrigin(0, 0); rt0.draw(im, v.OX, v.OY + 40); im.destroy();
     const g2 = scene.make.graphics({}, false), p2 = new Painter(g2); furniture(p2, w); rt0.draw(g2, v.OX, v.OY); g2.destroy();
     return rt0;
   }
@@ -469,7 +469,7 @@ export function bakeMap(scene: Phaser.Scene, w: World, plan: Plan) {
     if (key === 'classroom' && scene.textures.exists('bg_class')) {
       // Décor illustré (test) : l'image remplace le décor dessiné par code.
       const g0 = scene.make.graphics({}, false), p0 = new Painter(g0); p0.rect(0, 0, W, H, 0x13131b); rt.draw(g0, r.x0 + P, r.y0 + P); g0.destroy();
-      const im = scene.make.image({ key: 'bg_class', add: false }).setOrigin(0, 0); rt.draw(im, r.x0 + P, r.y0 + P + 120); im.destroy();
+      const im = scene.make.image({ key: 'bg_class', add: false }).setOrigin(0, 0); rt.draw(im, r.x0 + P, r.y0 + P + 40); im.destroy();
       stampAll({ labels: [{ x: 300, y: 28, s: rd.name.toUpperCase(), size: 22, color: '#fdf6e3', bold: true }], stamps: [] }, r.x0 + P, r.y0 + P);
       return;
     }
