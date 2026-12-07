@@ -711,10 +711,11 @@ export class Renderer {
     if (!other) this.cos.aura(M, m.x, m.y, this.w.t);
     const skin = other ? m.skin || 'classique' : equipped('skin'), qa = Math.round(m.ang / (Math.PI / 8)) * (Math.PI / 8);
     const hd = HD_CHAMPS[skin];
-    if (hd?.top && this.scene.textures.exists(hd.top)) {
-      // Champion HD vue de dessus : rotation libre selon le cap, battement = ailes qui se resserrent.
-      const k = (hd.topW || 54) / this.scene.textures.get(hd.top).getSourceImage().width;
-      this.hdMos.get(hd.top, m.x, m.y, m.ang, k, k * (up === 'a' ? 1 : 0.9), alpha);
+    const topKey = hd?.top ? hd.top + Math.floor(this.w.t * 16) % (hd.topN || 1) : '';
+    if (topKey && this.scene.textures.exists(topKey)) {
+      // Champion HD vue de dessus : rotation libre selon le cap, animation de vol image par image.
+      const k = (hd.topW || 54) / this.scene.textures.get(topKey).getSourceImage().width;
+      this.hdMos.get(topKey, m.x, m.y, m.ang, k, k, alpha);
     } else if (hd && this.scene.textures.exists(hd.tex)) {
       // Champion HD (vue de côté) : miroir selon le sens du vol, inclinaison douce, battement d'ailes en écrasant un peu.
       let fl = this.hdFlip.get(m) ?? false; const cx = Math.cos(m.ang); if (cx < -0.25) fl = true; else if (cx > 0.25) fl = false; this.hdFlip.set(m, fl);
