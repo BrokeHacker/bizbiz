@@ -294,7 +294,7 @@ export class MenuScene extends Phaser.Scene {
 
     const coop = this.nav(rx + mw + 14, top, mw, mh, PAL.green, () => this.scene.start('Online', { mode: 'coop' }), 0x2f5a78);
     coop.add(this.add.image(0, hy, 'ch_glow').setTint(0x5fd63b).setDisplaySize(mw * 1.1, 110).setAlpha(0.45).setBlendMode(ADD));
-    const c1 = fit(this.add.image(-46, hy + 4, mosTex(this, 'a', 2)), 60), c2 = fit(this.add.image(46, hy + 4, mosKey('a', 2, 'classique')), 60).setFlipX(true);
+    const c1 = fit(this.add.image(-46, hy + 4, mosTex(this, 'a', 2)), 60), c2 = fit(this.add.image(46, hy + 4, mosTex(this, 'a', 2, 'classique')), 60).setFlipX(true);
     const heart = fit(this.add.image(0, hy - 10, 'heart'), 30);
     coop.add([c1, c2, heart]);
     this.tweens.add({ targets: heart, y: hy - 18, scale: heart.scale * 1.15, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });

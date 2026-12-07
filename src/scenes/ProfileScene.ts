@@ -169,7 +169,7 @@ export class ProfileScene extends Phaser.Scene {
     let x = this.X + 24;
     if (rank) { this.body.add(text(this, x + 10, y + 27, `${rank}`, 20, rank <= 3 ? T.gold : T.dim, { fontFamily: NUM, strokeThickness: 4 })); x += 34; }
     const tex = mosKey('a', 2, pr.avatar), ok = this.textures.exists(tex);
-    this.body.add(this.add.image(x + 18, y + 27, ok ? tex : mosKey('a', 2, 'classique')).setScale(1.1));
+    this.body.add(this.add.image(x + 18, y + 27, ok ? tex : mosTex(this, 'a', 2, 'classique')).setScale(1.1));
     this.body.add(text(this, x + 46, y + 27, pr.pseudo, 18, mine ? T.gold : T.white, { align: 'left' }).setOrigin(0, 0.5));
     this.body.add(text(this, this.X + this.RW - 44, y + 19, big, 18, T.gold, { fontFamily: NUM, strokeThickness: 4 }).setOrigin(1, 0.5));
     this.body.add(text(this, this.X + this.RW - 44, y + 40, small, 12, T.dim).setOrigin(1, 0.5));

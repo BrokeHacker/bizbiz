@@ -32,7 +32,7 @@ export const RARITY: Record<Rarity, { label: string; color: number; css: string 
 
 const it = (kind: Kind, id: string, name: string, rarity: Rarity, price: number, desc: string): Item => ({ id, kind, name, rarity, price, desc });
 export const ITEMS: Item[] = [
-  it('skin', 'classique', 'Culex', 'base', 0, 'Le moustique de toujours.'),
+  it('skin', 'classique', 'Patrick', 'base', 0, 'Évadé du labo. Il ne transmet que des maladies drôles.'),
   it('skin', 'tigre', 'Aedes', 'commun', 120, 'Rayé noir et blanc, comme les vrais.'),
   it('skin', 'fluo', 'Lumen', 'commun', 120, 'Visible même dans le noir. Enfin presque.'),
   it('skin', 'pirate', 'Morgan', 'rare', 320, 'Bandana et cache-œil. À l’abordage !'),
@@ -132,7 +132,7 @@ export const item = (id: string, kind?: Kind) => ITEMS.find(i => i.id === id && 
 export const key = (i: Item) => `${i.kind}:${i.id}`;
 export const owned = (i: Item) => i.rarity === 'base' || !!save.owned?.[key(i)];
 /** Champions redessinés en HD (Pixel Lab) : texture + largeur à l'écran (unités du monde). */
-export const HD_CHAMPS: Record<string, { tex: string; w: number; top?: string; topW?: number; topN?: number }> = { ninja: { tex: 'hd_ninja', w: 62, top: 'hd_ninja_top', topW: 58, topN: 9 } };
+export const HD_CHAMPS: Record<string, { tex: string; w: number; top?: string; topW?: number; topN?: number }> = { classique: { tex: 'patrick', w: 54 }, ninja: { tex: 'hd_ninja', w: 62, top: 'hd_ninja_top', topW: 58, topN: 9 } };
 /** Texture d'un moustique pour les écrans (menus, profil…) : version HD si le champion en a une, sinon le sprite classique. */
 export const mosTex = (scene: Phaser.Scene, up: 'a' | 'b', bl: number, skin = equipped('skin')) => { const h = HD_CHAMPS[skin]; return h && scene.textures.exists(h.tex) ? h.tex : mosKey(up, bl, skin); };
 export const equipped = (kind: Kind) => (save.equip?.[kind]) || (kind === 'trail' ? 'aucune' : 'classique');

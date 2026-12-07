@@ -6,7 +6,7 @@ import { text, starfield, fadeIn, button, panel, SECONDARY } from '../ui';
 import { Painter } from '../pixel/painter';
 import { field, type Field } from '../domInput';
 import { save } from '../save';
-import { mosKey, equipped } from '../cosmetics';
+import { mosKey, mosTex, equipped } from '../cosmetics';
 import { CAMPAIGN, levelOpen } from '../data/campaign';
 import { shareText, toast } from '../share';
 import { Room, current, NetError, type Mode } from '../net/room';
@@ -70,7 +70,7 @@ export class OnlineScene extends Phaser.Scene {
       const beam = this.add.image(sx, top - 2, 'ch_beam').setOrigin(0.5, 1).setTint(p[2]).setDisplaySize(120, 140).setAlpha(0.3).setBlendMode(ADD);
       this.tweens.add({ targets: beam, alpha: 0.12, duration: 1100, yoyo: true, repeat: -1 });
       const id = this.textures.exists(mosKey('a', 2, key)) ? key : 'classique';
-      const m = fit(this.add.image(sx, hy - 4, mosKey('a', 2, id)), 170).setFlipX(flip);
+      const m = fit(this.add.image(sx, hy - 4, mosTex(this, 'a', 2, id)), 170).setFlipX(flip);
       mosquitoHover(this, m, id, 5);
       let f = k; this.time.addEvent({ delay: 70, loop: true, callback: () => { f++; m.setTexture(mosKey(f % 2 ? 'b' : 'a', 2, id)); } });
       const c = chip(this, sx, top + 46, label, p, 15, 110);
@@ -217,7 +217,7 @@ export class OnlineScene extends Phaser.Scene {
       c.add(panel(this, R0, y, RW, 60, p ? C.panel2 : C.panel, p && p.id === room.id ? C.gold : brawl ? (tm ? 0xff8a9a : 0x9be7ff) : C.border));
       if (!p) { c.add(text(this, R0 + RW / 2, y + 30, brawl ? `Place libre · ${TEAM_NAME[tm]}` : 'En attente d’un joueur…', 16, '#c9c3ee')); continue; }
       const tex = mosKey('a', 2, p.skin);
-      c.add(this.add.image(R0 + 46, y + 30, this.textures.exists(tex) ? tex : mosKey('a', 2, 'classique')).setScale(1.2));
+      c.add(this.add.image(R0 + 46, y + 30, this.textures.exists(tex) ? tex : mosTex(this, 'a', 2, 'classique')).setScale(1.2));
       c.add(text(this, R0 + 86, y + 30, p.name, 20, T.white, { align: 'left' }).setOrigin(0, 0.5));
       const tag = [brawl ? TEAM_NAME[p.team] : '', s === 0 ? 'Hôte' : '', p.id === room.id ? 'Toi' : ''].filter(Boolean).join(' · ');
       if (tag) c.add(text(this, R0 + RW - 24, y + 30, tag, 14, brawl ? TEAM_CSS[p.team] : T.gold).setOrigin(1, 0.5));
