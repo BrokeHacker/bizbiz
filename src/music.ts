@@ -4,7 +4,6 @@ import { save } from './save';
 import './songs';
 import menuUrl from './assets/music/menu.mp3?url';
 import brawlUrl from './assets/music/brawl.mp3?url';
-import landingUrl from './assets/music/landing.mp3?url';
 import { TRACKS, type Api, type Opt, type TrackId } from './musicTracks';
 
 /**
@@ -78,13 +77,13 @@ class Player {
 }
 
 /** Pistes enregistrées (fichiers audio) : remplacent la version synthétisée quand elles existent. */
-const FILES: Partial<Record<TrackId, string>> = { main: menuUrl, brawl: brawlUrl, landing: landingUrl };
+const FILES: Partial<Record<TrackId, string>> = { main: menuUrl, brawl: brawlUrl };
 const FILE_GAIN = 0.75, XF = 1.2;
 const raw: Partial<Record<TrackId, Promise<ArrayBuffer>>> = {};
 const decoded = new Map<TrackId, Promise<AudioBuffer>>();
 // Le téléchargement commence tout de suite ; le décodage attend le contexte audio.
 const get = (id: TrackId) => (raw[id] ??= fetch(FILES[id]!).then(r => r.arrayBuffer()));
-get('main'); get('landing'); // les autres pistes se chargent à la demande
+get('main'); // les autres pistes se chargent à la demande
 // Décodage dès le chargement via un contexte hors ligne (aucun geste requis) : au premier toucher, la musique part sans attente.
 let decCtx: BaseAudioContext | null = null;
 function decode(ac: BaseAudioContext, b: ArrayBuffer): Promise<AudioBuffer> {
@@ -102,7 +101,7 @@ function bufferOf(id: TrackId, ac: BaseAudioContext) {
   }
   return decoded.get(id)!;
 }
-bufferOf('landing', null as any); bufferOf('main', null as any);
+bufferOf('main', null as any);
 
 /** Lecture d'un fichier en boucle, avec un fondu enchaîné à la jointure. */
 class FilePlayer {
@@ -163,7 +162,7 @@ class Music {
   private begin() {
     const ac = sfx.ctx; if (!ac || !this.want || this.cur?.id === this.want) return;
     // Accueil → menu : vrai fondu enchaîné (l'accueil s'éteint pendant que le menu monte).
-    const slow = this.cur?.id === 'landing';
+    const slow = false;
     this.drop(slow ? 0.45 : 0.18);
     this.cur = FILES[this.want] ? new FilePlayer(this.want, ac, musicOn() ? 1 : 0.0001, slow ? 0.45 : 0.12) : new Player(this.want, ac, musicOn() ? 1 : 0.0001);
   }

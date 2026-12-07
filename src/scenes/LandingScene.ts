@@ -70,7 +70,7 @@ export class LandingScene extends Phaser.Scene {
     // Son : actif dès le premier contact n'importe où sur l'écran
     const hint = { active: false, destroy() {} };
     const mute = this.add.image(v.x1 - 36, v.y0 + 36, sfx.muted ? 'speaker_off' : 'speaker').setScale(1.4).setDepth(5).setInteractive({ useHandCursor: true });
-    const sound = () => { sfx.unlock(); music.play('landing'); if (sfx.ctx?.state === 'running' && hint.active) hint.destroy(); };
+    const sound = () => { sfx.unlock(); if (sfx.ctx?.state === 'running' && hint.active) hint.destroy(); };
     // Démarrage automatique dès l'affichage : on tente tout de suite, puis on réessaie toutes les 300 ms jusqu'à ce que le navigateur l'autorise.
     sound();
     const retry = this.time.addEvent({ delay: 300, loop: true, callback: () => { if (sfx.ctx?.state === 'running') { retry.remove(); if (hint.active) hint.destroy(); } else sound(); } });
