@@ -68,8 +68,7 @@ export class LandingScene extends Phaser.Scene {
     logo(this, RX, Y0 + 196, 4.5, true);
     text(this, RX, Y0 + 250, 'Patrick s\'est évadé. L\'aventure commence !', 19, T.dim, { wordWrap: { width: v.VW * 0.4 } });
     // Son : actif dès le premier contact n'importe où sur l'écran
-    const hint = text(this, RX, Y0 + 420, 'Touche l\'écran pour lancer la musique', 17, T.gold);
-    this.tweens.add({ targets: hint, alpha: 0.3, duration: 600, yoyo: true, repeat: -1 });
+    const hint = { active: false, destroy() {} };
     const mute = this.add.image(v.x1 - 36, v.y0 + 36, sfx.muted ? 'speaker_off' : 'speaker').setScale(1.4).setDepth(5).setInteractive({ useHandCursor: true });
     const sound = () => { sfx.unlock(); music.play('landing'); if (sfx.ctx?.state === 'running' && hint.active) hint.destroy(); };
     // Démarrage automatique dès l'affichage : on tente tout de suite, puis on réessaie toutes les 300 ms jusqu'à ce que le navigateur l'autorise.
@@ -88,10 +87,7 @@ export class LandingScene extends Phaser.Scene {
     mute.on('pointerup', () => { if (first) { first = false; if (!sfx.muted) return; } sfx.unlock(); sfx.toggleMute(); mute.setTexture(sfx.muted ? 'speaker_off' : 'speaker'); });
     this.events.once('shutdown', () => sfx.buzz(0));
 
-    let tries = 0;
     const go = () => {
-      // Premier toucher : il lance la musique (règle d'iPhone). Il faut un deuxième toucher pour entrer.
-      if (sfx.ctx?.state !== 'running' && tries++ < 1) { sound(); return; }
       this.leaving = true; sfx.buzz(0);
       sfx.unlock(); music.play('main'); sfx.play('click');
       this.cameras.main.fadeOut(220, 11, 13, 26);
