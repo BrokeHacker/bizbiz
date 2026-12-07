@@ -12,6 +12,7 @@ import { text, starfield, fadeIn, logo, button, panel, tile, bar, SECONDARY } fr
 import { music } from '../music';
 import { wallet, openShop, hearts } from './ShopScene';
 import { wheelReady, today } from '../boosters';
+import { prologueState } from './PrologueScene';
 import { liveAntennae } from '../antenna';
 import { mosquitoHover } from '../hover';
 import { OUT, PAL, RARP, type Pal, hd, card3, gbtn, gbar, chip, ribbon, badge, fit, softTex, shine } from '../ui3';
@@ -89,6 +90,7 @@ export class MenuScene extends Phaser.Scene {
 
   /** Première arrivée du jour sur le menu : la roue s'ouvre toute seule (une fois par jour). */
   private autoWheel() {
+    if (prologueState.now) return; // juste après le prologue : pas de roue (trop d'un coup)
     if (!wheelReady() || wheelAuto === today()) return;
     wheelAuto = today();
     this.time.delayedCall(450, () => { if (this.scene.isActive()) { this.scene.launch('Wheel', { from: 'Menu' }); this.scene.pause(); } });

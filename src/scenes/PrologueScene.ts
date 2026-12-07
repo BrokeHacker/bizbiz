@@ -6,6 +6,9 @@ import { text, fadeIn, button } from '../ui';
 import { authChosen } from '../net/account';
 import { save, persist } from '../save';
 
+/** Vrai si le prologue vient d'être vu dans cette session : on évite alors d'enchaîner avec la roue du jour. */
+export const prologueState = { now: false };
+
 const LINES = [
   'Des chercheurs très sérieux étudient les moustiques.',
   'Mais l\'un d\'eux a une idée…',
@@ -63,7 +66,7 @@ export class PrologueScene extends Phaser.Scene {
 
   private finish() {
     if (this.leaving) return; this.leaving = true;
-    save.prologue = true; persist();
+    save.prologue = true; prologueState.now = true; persist();
     this.cameras.main.fadeOut(260, 11, 13, 26);
     this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(authChosen() ? 'Menu' : 'Auth'));
   }
