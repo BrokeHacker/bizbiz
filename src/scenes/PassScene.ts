@@ -4,7 +4,7 @@ import { centerCam, view } from '../view';
 import { sfx } from '../audio';
 import { text } from '../ui';
 import { gbar, hd, PAL, OUT, backdrop, gbtn, closeBtn3, chip, fit, glowAt, softTex, badge, type Pal } from '../ui3';
-import { SEASON, TIERS, XP_PER_TIER, passState, passTier, claimable, claim, buyPremium, item, mosKey, rewardLabel, equipped, type Reward } from '../cosmetics';
+import { SEASON, TIERS, XP_PER_TIER, passState, passTier, claimable, claim, buyPremium, item, mosKey, rewardLabel, equipped, HD_CHAMPS, type Reward } from '../cosmetics';
 import { preview } from '../stylePreview';
 import { mosquitoHover } from '../hover';
 import { liveAntennae } from '../antenna';
@@ -105,7 +105,7 @@ export class PassScene extends Phaser.Scene {
     }
 
     // Le moustique boit au bout du tube
-    const mos = T(this.add.image(fillX + 6, ty - 46, mosKey('a', 2, equipped('skin'))).setScale(2.2).setAngle(-14)); liveAntennae(this, mos);
+    const hdP = HD_CHAMPS[equipped('skin')] && this.textures.exists(HD_CHAMPS[equipped('skin')].tex), mos = T(hdP ? fit(this.add.image(fillX + 6, ty - 46, HD_CHAMPS[equipped('skin')].tex), 100).setAngle(-14) : this.add.image(fillX + 6, ty - 46, mosKey('a', 2, equipped('skin'))).setScale(2.2).setAngle(-14)); liveAntennae(this, mos);
     mosquitoHover(this, mos, equipped('skin'), 3);
     const xpc = chip(this, fillX + 6, ty + 38, maxed ? 'MAX' : `+${XP_PER_TIER - into} XP`, PAL.red, 11); T(xpc.g); T(xpc.t);
 

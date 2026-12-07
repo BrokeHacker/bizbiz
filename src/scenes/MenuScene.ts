@@ -16,7 +16,7 @@ import { liveAntennae } from '../antenna';
 import { mosquitoHover } from '../hover';
 import { OUT, PAL, RARP, type Pal, hd, card3, gbtn, gbar, chip, ribbon, badge, fit, softTex, shine } from '../ui3';
 import { statIcon } from './ChampionsScene';
-import { mosKey, claimable, TIERS, passTier, passState, XP_PER_TIER, equipped, item } from '../cosmetics';
+import { mosKey, mosTex, claimable, TIERS, passTier, passState, XP_PER_TIER, equipped, item, HD_CHAMPS } from '../cosmetics';
 import { CHAMPIONS, ownedChamps, canUpgrade, level, champName, ROLE, stat, statFrac, STAT_NAME, STAT_COL, type StatId } from '../champions';
 import { avatarOf, account } from '../net/account';
 
@@ -44,7 +44,7 @@ export class MenuScene extends Phaser.Scene {
     // Profil (avatar rond) : point rose si le joueur n'a pas encore de compte
     const px = mv0.x0 + 40, py = mv0.y0 + 36, pg = this.add.graphics(), pp = new Painter(pg);
     pp.circle(px, py, 28, C.ink); pp.circle(px, py, 25, C.gold); pp.circle(px, py, 22, C.panel2);
-    this.add.image(px, py, mosKey('a', 2, avatarOf())).setScale(0.85);
+    (HD_CHAMPS[avatarOf()] && this.textures.exists(HD_CHAMPS[avatarOf()].tex) ? fit(this.add.image(px, py, HD_CHAMPS[avatarOf()].tex), 40) : this.add.image(px, py, mosKey('a', 2, avatarOf())).setScale(0.85));
     if (!account.me) { pp.circle(px + 20, py - 20, 8, C.ink); pp.circle(px + 20, py - 20, 6, C.pink); }
     this.add.zone(px, py, 56, 56).setInteractive({ useHandCursor: true }).on('pointerup', () => { sfx.unlock(); sfx.play('click'); this.scene.start('Profile'); });
 
@@ -172,7 +172,7 @@ export class MenuScene extends Phaser.Scene {
     const nUp = ownedChamps().filter(id => !canUpgrade(id)).length;
     const champ = this.nav(L, ty(1), lw, th, PAL.purple, () => this.scene.start('Champions'));
     this.gem(champ, ix, mid, 24, 0xb38cff);
-    const cm = fit(this.add.image(ix, mid, mosKey('a', 2)), 46); champ.add(cm); liveAntennae(this, cm);
+    const cm = fit(this.add.image(ix, mid, mosTex(this, 'a', 2)), 46); champ.add(cm); liveAntennae(this, cm);
     mosquitoHover(this, cm, equipped('skin'), 2);
     lines(champ, 'Champions', nUp ? `${nUp} à améliorer !` : `${ownedChamps().length} / ${CHAMPIONS().length} débloqués`, nUp ? '#7dffa8' : '#d9d3ff');
     if (nUp) this.badge(champ, lw, th, '↑');
@@ -224,11 +224,11 @@ export class MenuScene extends Phaser.Scene {
       const d = this.add.rectangle(cx + Phaser.Math.Between(-60, 60), stp - 4, 4, 4, p[2], 0.9).setBlendMode(ADD).setDepth(1);
       this.tweens.add({ targets: d, y: stp - Phaser.Math.Between(70, 130), alpha: 0, duration: Phaser.Math.Between(1300, 2000), onComplete: () => d.destroy() });
     } });
-    const big = fit(this.add.image(cx, cy - 6, mosKey('a', 2)), 196).setDepth(2); liveAntennae(this, big);
+    const big = fit(this.add.image(cx, cy - 6, mosTex(this, 'a', 2)), 196).setDepth(2); liveAntennae(this, big);
     const bs = big.scale; big.setScale(0); this.tweens.add({ targets: big, scale: bs, duration: 420, delay: 200, ease: 'Back.out' });
     mosquitoHover(this, big, id, 6);
     let f = 0;
-    this.time.addEvent({ delay: 70, loop: true, callback: () => { f++; big.setTexture(mosKey(f % 2 ? 'b' : 'a', 2)); } });
+    this.time.addEvent({ delay: 70, loop: true, callback: () => { f++; big.setTexture(mosTex(this, f % 2 ? 'b' : 'a', 2)); } });
     // « z » qui s'échappent : signature BzzBzz
     this.time.addEvent({ delay: 1400, loop: true, callback: () => {
       const z = hd(this, cx + Phaser.Math.Between(40, 90), cy - 60, 'z', Phaser.Math.Between(14, 22), '#d9d3ff').setDepth(3);
@@ -280,7 +280,7 @@ export class MenuScene extends Phaser.Scene {
     this.tweens.add({ targets: [nb.g, nb.t], scale: 1.08, duration: 500, yoyo: true, repeat: -1 });
     const hy = by0 + 66;
     brawl.add(this.add.image(0, hy, 'ch_glow').setTint(0xff5166).setDisplaySize(mw * 1.1, 110).setAlpha(0.5).setBlendMode(ADD));
-    const m1 = fit(this.add.image(-48, hy, mosKey('a', 2)), 64), m2 = fit(this.add.image(48, hy, mosKey('a', 2)), 64).setFlipX(true).setTint(0xff9fb0);
+    const m1 = fit(this.add.image(-48, hy, mosTex(this, 'a', 2)), 64), m2 = fit(this.add.image(48, hy, mosTex(this, 'a', 2)), 64).setFlipX(true).setTint(0xff9fb0);
     const vs = hd(this, 0, hy, 'VS', 30, '#ffe27a');
     brawl.add([m1, m2, vs]);
     this.tweens.add({ targets: m1, x: -40, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
@@ -292,7 +292,7 @@ export class MenuScene extends Phaser.Scene {
 
     const coop = this.nav(rx + mw + 14, top, mw, mh, PAL.green, () => this.scene.start('Online', { mode: 'coop' }), 0x2f5a78);
     coop.add(this.add.image(0, hy, 'ch_glow').setTint(0x5fd63b).setDisplaySize(mw * 1.1, 110).setAlpha(0.45).setBlendMode(ADD));
-    const c1 = fit(this.add.image(-46, hy + 4, mosKey('a', 2)), 60), c2 = fit(this.add.image(46, hy + 4, mosKey('a', 2, 'classique')), 60).setFlipX(true);
+    const c1 = fit(this.add.image(-46, hy + 4, mosTex(this, 'a', 2)), 60), c2 = fit(this.add.image(46, hy + 4, mosKey('a', 2, 'classique')), 60).setFlipX(true);
     const heart = fit(this.add.image(0, hy - 10, 'heart'), 30);
     coop.add([c1, c2, heart]);
     this.tweens.add({ targets: heart, y: hy - 18, scale: heart.scale * 1.15, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
