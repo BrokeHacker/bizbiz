@@ -24,26 +24,28 @@ export class PrologueScene extends Phaser.Scene {
   create() {
     this.i = 0; this.leaving = false; this.busy = false;
     responsiveMenu(this); fadeIn(this);
-    const v = view(this), W = v.VW, H = v.y1 - v.y0, cx = v.x0 + W / 2, cy = v.y0 + H / 2;
-    this.add.rectangle(cx, cy, W + 8, H + 8, 0x0b0d1a).setDepth(-3);
-    // Image : fond flou/assombri qui remplit l'écran, image nette entière au centre.
-    const back = this.add.image(cx, cy, 'pro1').setDepth(-2).setAlpha(0.35);
-    const bh = Math.max(64, H * 0.2);
-    const pic = this.add.image(cx, v.y0 + (H - bh) / 2, 'pro1').setDepth(-1);
-    const fit = (im: Phaser.GameObjects.Image, cover: boolean) => im.setScale(cover ? Math.max(W / im.width, H / im.height) : Math.min(W / im.width, (H - bh) / im.height));
-    fit(back, true); fit(pic, false);
-    // Bandeau de texte en bas.
-    this.add.rectangle(cx, v.y1 - bh / 2, W, bh, 0x0b0d1a, 0.78).setDepth(3);
-    const cap = text(this, cx, v.y1 - bh / 2, LINES[0], 26, T.white, { wordWrap: { width: W * 0.86 } }).setDepth(4);
+    const v = view(this), W = v.VW, H = v.y1 - v.y0;
+    this.add.rectangle(v.x0 + W / 2, v.y0 + H / 2, W + 8, H + 8, 0x0b0d1a).setDepth(-3);
+    // Paysage : l'image nette à gauche (pleine hauteur, jamais coupée), le texte et les boutons à droite.
+    const pad = 12, S = Math.min(H - pad * 2, W * 0.56), pcx = v.x0 + pad + S / 2, pcy = v.y0 + H / 2;
+    const px0 = v.x0 + pad * 2 + S, px1 = v.x1 - pad, tcx = (px0 + px1) / 2, tw = px1 - px0 - 8;
+    this.add.rectangle(pcx, pcy, S + 4, S + 4, 0x0b0d1a).setStrokeStyle(4, 0xffd23f).setDepth(-2);
+    const pic = this.add.image(pcx, pcy, 'pro1').setDepth(-1);
+    const fit = () => pic.setScale(S / pic.width);
+    fit();
+    const cap = text(this, tcx, pcy - H * 0.08, LINES[0], 30, T.white, { wordWrap: { width: tw } }).setDepth(4);
     const dots = this.add.graphics().setDepth(4);
-    const drawDots = () => { dots.clear(); for (let k = 0; k < 4; k++) { dots.fillStyle(k === this.i ? 0xffd23f : 0x6b6596, 1); dots.fillCircle(cx - 36 + k * 24, v.y1 - 10, 5); } };
+    const drawDots = () => { dots.clear(); for (let k = 0; k < 4; k++) { dots.fillStyle(k === this.i ? 0xffd23f : 0x6b6596, 1); dots.fillCircle(tcx - 36 + k * 24, pcy + H * 0.12, 6); } };
     drawDots();
-    const skip = button(this, v.x1 - 78, v.y0 + 34, 'Passer', () => this.finish(), { w: 130, h: 44, size: 20, fill: 0x3ea2ff });
-    skip.setDepth(5);
+    const nextBtn = button(this, tcx, v.y1 - 54, 'Suivant', () => next(), { w: Math.min(260, tw), h: 56, size: 26 }).setDepth(5);
+    const lbl = nextBtn.list?.find?.((o: any) => o.type === 'Text') as Phaser.GameObjects.Text | undefined;
+    const skip = text(this, v.x1 - 56, v.y0 + 28, 'Passer ›', 20, T.dim).setDepth(5).setInteractive({ useHandCursor: true });
+    skip.on('pointerup', () => this.finish());
 
     const show = (n: number) => {
-      pic.setTexture('pro' + (n + 1)); back.setTexture('pro' + (n + 1)); fit(pic, false); fit(back, true);
+      pic.setTexture('pro' + (n + 1)); fit();
       cap.setText(LINES[n]); drawDots();
+      lbl?.setText(n === LINES.length - 1 ? 'C\'est parti !' : 'Suivant');
       pic.setAlpha(0); this.tweens.add({ targets: pic, alpha: 1, duration: 350 });
       cap.setAlpha(0); this.tweens.add({ targets: cap, alpha: 1, duration: 350, delay: 120 });
     };
@@ -54,7 +56,7 @@ export class PrologueScene extends Phaser.Scene {
       this.busy = true; this.i++; show(this.i);
       this.time.delayedCall(450, () => { this.busy = false; });
     };
-    this.input.on('pointerup', (p: Phaser.Input.Pointer, over: unknown[]) => { if (!over.length) next(); });
+    this.input.on('pointerup', (_p: Phaser.Input.Pointer, over: unknown[]) => { if (!over.length) next(); });
     this.input.keyboard?.on('keydown-ENTER', next);
     this.input.keyboard?.on('keydown-SPACE', next);
   }
