@@ -442,6 +442,11 @@ export class Renderer {
     let k = 1;
     if (p.pose === 'rising') k = 0.75 + 0.25 * Math.min(1, p.poseT / 0.45);
     if (p.pose === 'lowering') k = 1 - 0.25 * Math.min(1, p.poseT / 0.45);
+    // Classe : élèves à l'échelle des pupitres (rendu seulement) ; ils reprennent leur taille en se levant.
+    if (p.seat !== undefined && this.w.L.scene === 'classroom') {
+      const SK = 0.6, u = Math.min(1, p.poseT / 0.45);
+      k *= p.pose === 'seated' ? SK : p.pose === 'rising' ? SK + (1 - SK) * u : p.pose === 'lowering' ? 1 - (1 - SK) * u : 1;
+    }
     const shk = rage ? Math.sin(t * 45) * 2 : 0, lean = B.squash * 6 + B.move * 3;
     // Repère du bassin (jambes) et repère du buste, qui se tord légèrement à chaque pas (balancier épaules/hanches).
     const mk = (ang: number, sc: number) => { const c = Math.cos(ang), s2 = Math.sin(ang); return (lx: number, ly: number): [number, number] => [p.sx + shk + ((lx + lean) * c - ly * s2) * k * sc, p.sy + ((lx + lean) * s2 + ly * c) * k * sc]; };
