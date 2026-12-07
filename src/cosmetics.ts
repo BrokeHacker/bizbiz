@@ -131,6 +131,8 @@ export function addStats(won: boolean, cracks: number, brawl = false) {
 export const item = (id: string, kind?: Kind) => ITEMS.find(i => i.id === id && (!kind || i.kind === kind))!;
 export const key = (i: Item) => `${i.kind}:${i.id}`;
 export const owned = (i: Item) => i.rarity === 'base' || !!save.owned?.[key(i)];
+/** Champions redessinés en HD (Pixel Lab) : texture + largeur à l'écran (unités du monde). */
+export const HD_CHAMPS: Record<string, { tex: string; w: number }> = { ninja: { tex: 'hd_ninja', w: 62 } };
 export const equipped = (kind: Kind) => (save.equip?.[kind]) || (kind === 'trail' ? 'aucune' : 'classique');
 export function equip(i: Item) { if (!owned(i)) return false; save.equip = { ...(save.equip || {}), [i.kind]: i.id }; persist(); return true; }
 export function grant(i: Item) { save.owned = { ...(save.owned || {}), [key(i)]: true }; persist(); }

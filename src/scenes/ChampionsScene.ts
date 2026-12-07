@@ -9,7 +9,7 @@ import { OUT, PAL, type Pal, hd, bevel, gbtn, gbtnIco, backBtn3, backdrop, fit, 
 import { wallet, openShop, topRight } from './ShopScene';
 import { liveAntennae } from '../antenna';
 import { mosquitoHover } from '../hover';
-import { mosKey, equipped, equip, item, NEED, RARITY, type Rarity } from '../cosmetics';
+import { mosKey, equipped, equip, item, NEED, RARITY, HD_CHAMPS, type Rarity } from '../cosmetics';
 import {
   CHAMPIONS, vial, feed, hasChamp, level, frags, nextCost, stat, statFrac, canUpgrade, upgrade, champName, ROLE,
   STAT_NAME, STAT_COL, ONLINE_CAP, type StatId,
@@ -194,7 +194,7 @@ export class ChampionsScene extends Phaser.Scene {
 
   /** Ordre de la collection (par rareté) : le même pour la rangée et le glissé. */
   /** Champions redessinés en HD (Pixel Lab) : une image fixe, animée par un petit battement. */
-  private hdTex(id: string) { return id === 'ninja' && this.textures.exists('hd_ninja') ? 'hd_ninja' : null; }
+  private hdTex(id: string) { const h = HD_CHAMPS[id]; return h && this.textures.exists(h.tex) ? h.tex : null; }
 
   private order() { return CHAMPIONS().map(c => c.id).sort((a, b) => ORDER.indexOf(item(a, 'skin')?.rarity ?? 'base') - ORDER.indexOf(item(b, 'skin')?.rarity ?? 'base')); }
   private nav(d: number) {

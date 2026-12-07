@@ -1,5 +1,5 @@
 import { CosFx } from './cosfx';
-import { mosKey, equipped, antennaColors } from '../cosmetics';
+import { mosKey, equipped, antennaColors, HD_CHAMPS } from '../cosmetics';
 import { AntennaSim } from '../antenna';
 import { drawChest, TIERS_INFO, TIER_ORDER, type Tier } from '../chestArt';
 import Phaser from 'phaser';
@@ -50,7 +50,7 @@ export class Renderer {
 
   private gPeople: Painter; private gDark: Phaser.GameObjects.Graphics; private gStand: Painter;
   private gTorch: Phaser.GameObjects.Graphics; private gOver: Painter; private gMos: Painter; private gThrow: Painter;
-  private gHud: Painter; private gArms: Painter; private hdHead: HdPool;
+  private gHud: Painter; private gArms: Painter; private hdHead: HdPool; private hdMos: HdPool; private hdFlip = new WeakMap<object, boolean>();
   private floorImg: ImgPool; private overImg: ImgPool; private mosImg: ImgPool; private throwImg: ImgPool; private hudImg: ImgPool;
   private overTxt: TxtPool; private fxTxt: TxtPool; private hudTxt: TxtPool;
   private bg: Phaser.GameObjects.RenderTexture | null = null;
@@ -75,7 +75,7 @@ export class Renderer {
     const gfx = (depth: number, add: typeof addW) => { const g = scene.add.graphics().setDepth(depth); add(g); return g; };
     this.floorImg = new ImgPool(scene, 1, addW);
     this.gPeople = new Painter(gfx(2, addW));
-    this.hdHead = new HdPool(scene, 2.3, addW);
+    this.hdHead = new HdPool(scene, 2.3, addW); this.hdMos = new HdPool(scene, 8.5, addW);
     this.gArms = new Painter(gfx(2.4, addW));
     this.gDark = gfx(3, addW);
     this.gStand = new Painter(gfx(4, addW));
@@ -181,7 +181,7 @@ export class Renderer {
 
     for (const p of [this.floorImg, this.overImg, this.mosImg, this.throwImg, this.hudImg]) p.begin();
     for (const p of [this.overTxt, this.fxTxt, this.hudTxt]) p.begin();
-    this.hdHead.begin();
+    this.hdHead.begin(); this.hdMos.begin();
     for (const g of [this.gPeople, this.gArms, this.gStand, this.gOver, this.gMos, this.gThrow, this.gHud]) g.clear();
     this.gDark.clear(); this.gTorch.clear();
 
@@ -272,7 +272,7 @@ export class Renderer {
     }
     this.drawHUD();
 
-    for (const p of [this.floorImg, this.overImg, this.mosImg, this.throwImg, this.hudImg, this.hdHead]) p.end();
+    for (const p of [this.floorImg, this.overImg, this.mosImg, this.throwImg, this.hudImg, this.hdHead, this.hdMos]) p.end();
     for (const p of [this.overTxt, this.fxTxt, this.hudTxt]) p.end();
   }
 
@@ -710,8 +710,16 @@ export class Renderer {
     const up = Math.sin(m.wing) > 0 ? 'a' : 'b', bl = m.blood > 66 ? 2 : m.blood > 33 ? 1 : 0;
     if (!other) this.cos.aura(M, m.x, m.y, this.w.t);
     const skin = other ? m.skin || 'classique' : equipped('skin'), qa = Math.round(m.ang / (Math.PI / 8)) * (Math.PI / 8);
-    this.antennae(m, skin, qa, alpha);
-    this.mosImg.get(mosKey(up, bl, skin, true), m.x, m.y, 1, qa, alpha);
+    const hd = HD_CHAMPS[skin];
+    if (hd && this.scene.textures.exists(hd.tex)) {
+      // Champion HD (vue de côté) : miroir selon le sens du vol, inclinaison douce, battement d'ailes en écrasant un peu.
+      let fl = this.hdFlip.get(m) ?? false; const cx = Math.cos(m.ang); if (cx < -0.25) fl = true; else if (cx > 0.25) fl = false; this.hdFlip.set(m, fl);
+      const tilt = Math.sin(m.ang) * 0.32 * (fl ? -1 : 1), k = hd.w / this.scene.textures.get(hd.tex).getSourceImage().width, flap = up === 'a' ? 1 : 0.95;
+      this.hdMos.get(hd.tex, m.x, m.y, tilt, fl ? -k : k, k * flap, alpha);
+    } else {
+      this.antennae(m, skin, qa, alpha);
+      this.mosImg.get(mosKey(up, bl, skin, true), m.x, m.y, 1, qa, alpha);
+    }
     if (m.bite) {
       const k = m.bite.t / 0.7;
       M.ring(m.x, m.y, 22, 5, 0xff4d6a, 1, 0, 0, Math.PI * 2 * k);

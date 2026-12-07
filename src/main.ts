@@ -11,7 +11,7 @@ import '@fontsource/nunito/800.css';
 import '@fontsource/nunito/900.css';
 import { W, H } from './config';
 import { makeTextures } from './pixel/sprites';
-import { makeSkinTextures, item } from './cosmetics';
+import { makeSkinTextures, item, grant, owned } from './cosmetics';
 import { PassScene } from './scenes/PassScene';
 import { makeBoosterTextures, makeBoosterTokens } from './boosters';
 import { ShopScene, ContinueScene, PauseScene, WheelScene, LivesScene } from './scenes/ShopScene';
@@ -40,6 +40,8 @@ class BootScene extends Phaser.Scene {
   }
   create() {
     makeTextures(this); makeBoosterTextures(this); makeBoosterTokens(this); makeSkinTextures(this);
+    // TEST : Kage (HD) offert pour pouvoir le choisir — à retirer avant la sortie.
+    const kage = item('ninja', 'skin'); if (kage && !owned(kage)) grant(kage);
     document.getElementById('loading')?.remove();
     this.scene.start(new URLSearchParams(location.search).has('mamie') ? 'SleeperTest' : 'Landing');
   }
