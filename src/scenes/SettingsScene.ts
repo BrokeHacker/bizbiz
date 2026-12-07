@@ -61,8 +61,8 @@ export class SettingsScene extends Phaser.Scene {
         on ? { w: 92, h: 40, size: 17, fill: 0x7dffa8, shadow: 0x3fae6a } : { w: 92, h: 40, size: 17, ...SECONDARY });
 
     // Une ligne par réglage, toutes au même pas ; libellé à gauche, commande alignée à droite.
-    const STEP = 64;
-    let y = py + 106;
+    const STEP = inGame ? 64 : 52;
+    let y = py + (inGame ? 106 : 98);
     row(y, 'Musique'); toggle(y, o.music, b => setOpt({ music: b }));
     y += STEP; row(y, 'Effets sonores', 'Bourdonnement, piqûres, claques'); toggle(y, o.fx, b => setOpt({ fx: b }));
 
@@ -77,7 +77,7 @@ export class SettingsScene extends Phaser.Scene {
     // Sensibilité : – [5 crans] +
     y += STEP; row(y, 'Sensibilité du joystick', SENS_LABEL[o.sens]);
     const set = (k: number) => { const n = Math.max(0, Math.min(4, k)); if (n !== o.sens) { setOpt({ sens: n }); sfx.play('click'); redo(); } };
-    y += 50;
+    y += inGame ? 50 : 40;
     button(this, L + 22, y, '–', () => set(o.sens - 1), { w: 44, h: 40, size: 22, ...SECONDARY });
     button(this, R - 22, y, '+', () => set(o.sens + 1), { w: 44, h: 40, size: 22, ...SECONDARY });
     const pg = new Painter(this.add.graphics()), x0 = L + 58, x1 = R - 58, step = (x1 - x0) / 5;
@@ -87,6 +87,10 @@ export class SettingsScene extends Phaser.Scene {
       this.add.zone(bx, y - 20, step - 6, 40).setOrigin(0).setInteractive({ useHandCursor: true }).on('pointerup', () => set(i));
     }
 
+    if (!inGame) {
+      y += 50;
+      button(this, cx, y, 'Revoir le prologue', () => { sfx.play('click'); this.scene.stop(); this.scene.stop('Menu'); this.scene.start('Prologue'); }, { w: Math.min(280, sw - 56), h: 42, size: 17, ...SECONDARY });
+    }
 
     if (!inGame) closeIn(this, px, py, pw, () => close()); // même croix que les autres fenêtres
   }
