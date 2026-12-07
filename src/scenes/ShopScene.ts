@@ -18,7 +18,7 @@ import { TIER_ORDER, TIERS_INFO } from '../chestArt';
 import { lives, nextIn, fmt, addLife, watchAd, MAX_LIVES, REFILL_PRICE } from '../lives';
 import { liveAntennae } from '../antenna';
 import { mosquitoHover } from '../hover';
-import { mosKey, SEASON, passState, starsHave, NEED, ITEMS, RARITY, locked, checkQuests, owned, equipped, equip, buy, item, dailyOffers, buyOffer, msToMidnight, type Item, type Kind, type Offer } from '../cosmetics';
+import { mosKey, HD_CHAMPS, SEASON, passState, starsHave, NEED, ITEMS, RARITY, locked, checkQuests, owned, equipped, equip, buy, item, dailyOffers, buyOffer, msToMidnight, type Item, type Kind, type Offer } from '../cosmetics';
 import { preview } from '../stylePreview';
 import { BOOSTERS, PACKS, WHEEL, CONTINUE_PRICE, purchase, buyBooster, bundlePrice, isUnlocked, count, spend, give, today, wheelReady, pickWheel, doneCount, BCOL, type BId, type Pack } from '../boosters';
 
@@ -331,8 +331,8 @@ export class ShopScene extends Phaser.Scene {
       const rmk = this.make.graphics({}, false); rmk.fillStyle(0xffffff).fillRoundedRect(x + 14, wy, sw - 22, wh, 16); rays.setMask(rmk.createGeometryMask());
       add(glowAt(this, scx, sy - 10, sw * 1.1, wh * 1.1, rar[0], 0.6));
       const sh = add(this.add.ellipse(scx, sy + 46, 90, 16, 0x000000, 0.3));
-      const im = add(fit(this.add.image(scx, sy - 10, mosKey('a', 2, id)), Math.min(118 * Math.min(f, 1.4), sw - 70))); liveAntennae(this, im);
-      { let fr = 0; this.time.addEvent({ delay: 70, loop: true, callback: () => { if (im.active) im.setTexture(mosKey(++fr % 2 ? 'b' : 'a', 2, id)); } }); }
+      const hdS = HD_CHAMPS[id] && this.textures.exists(HD_CHAMPS[id].tex); const im = add(fit(this.add.image(scx, sy - 10, hdS ? HD_CHAMPS[id].tex : mosKey('a', 2, id)), Math.min(118 * Math.min(f, 1.4), sw - 70))); if (!hdS) liveAntennae(this, im);
+      if (!hdS) { let fr = 0; this.time.addEvent({ delay: 70, loop: true, callback: () => { if (im.active) im.setTexture(mosKey(++fr % 2 ? 'b' : 'a', 2, id)); } }); }
       // Vol en huit dans la scène
       { const pr = { t: 0 }, ax = (sw - 22) / 2 - 64, ay = wh * 0.16;
         this.tweens.add({ targets: pr, t: Math.PI * 2, duration: 4200, repeat: -1, onUpdate: () => {
