@@ -1,3 +1,4 @@
+import { PLACES } from '../data/places';
 import { power, type Power } from '../champions';
 import { equipped } from '../cosmetics';
 import { PERKS, perkOf, mkPerk, type PerkState } from '../powers';
@@ -141,6 +142,11 @@ export class World {
       sw: 0, swX: 0, swY: 0, sneezeT: 0, room: 0, given: 0, dzInc: 0, dzCd: {}, leaving: false, out: false, regen: 0, wokeOnce: false,
       ...d, headset: d.headset || 0, hsMax: d.headset || 0, dz: d.dz ? dzFromId(d.dz) : null,
     } as Person));
+    // Classe : à chaque partie, les élèves prennent des bureaux au hasard (et ne sont jamais pile au centre).
+    if (L.scene === 'classroom' && !L.map) {
+      const free = PLACES.classroom.spots.map(s => ({ ...s })).sort(() => Math.random() - 0.5);
+      for (const p of this.people) if (p.seat !== undefined) { const s = free.pop(); if (s) { p.x = s.x + rand(-9, 9); p.y = s.y + rand(-4, 10); } }
+    }
     for (const p of this.people) {
       if (p.seat !== undefined) { p.pose = 'seated'; p.sx = p.x; p.sy = p.y; p.face = p.seat; }
       if (p.exposed) p.exposedT = 1e9;
