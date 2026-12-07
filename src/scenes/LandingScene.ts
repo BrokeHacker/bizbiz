@@ -77,6 +77,12 @@ export class LandingScene extends Phaser.Scene {
     this.input.on('pointerdown', () => { if (hint.active) { first = true; sound(); } });
     // iPhone : le son ne se débloque qu'au relâchement du doigt (pas au toucher). On réessaie tant que le contexte ne tourne pas.
     this.input.on('pointerup', () => { if (sfx.ctx?.state !== 'running') sound(); });
+    // Filet de sécurité : écouteurs natifs (iPhone / iframe) tant que le son n'est pas réellement lancé.
+    const kick = () => { if (sfx.ctx?.state === 'running') off(); else sound(); };
+    const evs = ['touchend', 'pointerup', 'click', 'keydown'];
+    const off = () => evs.forEach(e => document.removeEventListener(e, kick, true));
+    evs.forEach(e => document.addEventListener(e, kick, true));
+    this.events.once('shutdown', off);
     mute.on('pointerup', () => { if (first) { first = false; if (!sfx.muted) return; } sfx.unlock(); sfx.toggleMute(); mute.setTexture(sfx.muted ? 'speaker_off' : 'speaker'); });
     this.events.once('shutdown', () => sfx.buzz(0));
 

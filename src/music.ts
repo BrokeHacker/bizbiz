@@ -85,20 +85,34 @@ const decoded = new Map<TrackId, Promise<AudioBuffer>>();
 // Le téléchargement commence tout de suite ; le décodage attend le contexte audio.
 const get = (id: TrackId) => (raw[id] ??= fetch(FILES[id]!).then(r => r.arrayBuffer()));
 get('main'); get('landing'); // les autres pistes se chargent à la demande
+// Décodage dès le chargement via un contexte hors ligne (aucun geste requis) : au premier toucher, la musique part sans attente.
+let decCtx: BaseAudioContext | null = null;
+function decode(ac: BaseAudioContext, b: ArrayBuffer): Promise<AudioBuffer> {
+  return new Promise((ok, ko) => { const r = ac.decodeAudioData(b, ok, ko); if (r && typeof (r as any).then === 'function') (r as Promise<AudioBuffer>).then(ok, ko); });
+}
 function bufferOf(id: TrackId, ac: BaseAudioContext) {
-  if (!decoded.has(id)) decoded.set(id, get(id).then(b => ac.decodeAudioData(b.slice(0))));
+  if (!decoded.has(id)) {
+    decoded.set(id, get(id).then(async b => {
+      try {
+        const OAC = window.OfflineAudioContext || (window as any).webkitOfflineAudioContext;
+        decCtx ??= new OAC(2, 1, 44100);
+        return await decode(decCtx!, b.slice(0));
+      } catch { return decode(ac, b.slice(0)); }
+    }));
+  }
   return decoded.get(id)!;
 }
+bufferOf('landing', null as any); bufferOf('main', null as any);
 
 /** Lecture d'un fichier en boucle, avec un fondu enchaîné à la jointure. */
 class FilePlayer {
   readonly out: GainNode;
   private timer = 0;
   private dead = false;
-  constructor(public readonly id: TrackId, ac: AudioContext, vol: number) {
+  constructor(public readonly id: TrackId, ac: AudioContext, vol: number, fadeIn = 0.12) {
     this.out = ac.createGain();
     this.out.gain.setValueAtTime(0.0001, ac.currentTime);
-    this.out.gain.setTargetAtTime(vol, ac.currentTime, 0.12);
+    this.out.gain.setTargetAtTime(vol, ac.currentTime, fadeIn);
     this.out.connect(ac.destination);
     bufferOf(id, ac).then(buf => {
       if (this.dead) return;
@@ -116,10 +130,10 @@ class FilePlayer {
       this.timer = window.setInterval(() => { if (ac.currentTime > next - 3) one(); }, 500);
     }).catch(() => { /* fichier indisponible : silence */ });
   }
-  end(ac: AudioContext) {
+  end(ac: AudioContext, tc = 0.18) {
     this.dead = true; clearInterval(this.timer);
-    const o = this.out; o.gain.cancelScheduledValues(ac.currentTime); o.gain.setTargetAtTime(0, ac.currentTime, 0.18);
-    setTimeout(() => o.disconnect(), 1400);
+    const o = this.out; o.gain.cancelScheduledValues(ac.currentTime); o.gain.setTargetAtTime(0, ac.currentTime, tc);
+    setTimeout(() => o.disconnect(), tc * 8000 + 400);
   }
 }
 
@@ -144,12 +158,14 @@ class Music {
   /** Coupe la musique en fondu. */
   stop() { this.want = null; this.drop(); }
 
-  private drop() { if (this.cur && sfx.ctx) this.cur.end(sfx.ctx); this.cur = null; }
+  private drop(tc = 0.18) { if (this.cur && sfx.ctx) (this.cur as any).end(sfx.ctx, tc); this.cur = null; }
 
   private begin() {
     const ac = sfx.ctx; if (!ac || !this.want || this.cur?.id === this.want) return;
-    this.drop();
-    this.cur = new (FILES[this.want] ? FilePlayer : Player)(this.want, ac, musicOn() ? 1 : 0.0001);
+    // Accueil → menu : vrai fondu enchaîné (l'accueil s'éteint pendant que le menu monte).
+    const slow = this.cur?.id === 'landing';
+    this.drop(slow ? 0.45 : 0.18);
+    this.cur = FILES[this.want] ? new FilePlayer(this.want, ac, musicOn() ? 1 : 0.0001, slow ? 0.45 : 0.12) : new Player(this.want, ac, musicOn() ? 1 : 0.0001);
   }
 }
 
