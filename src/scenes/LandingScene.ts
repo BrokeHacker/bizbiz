@@ -71,8 +71,10 @@ export class LandingScene extends Phaser.Scene {
     const hint = text(this, RX, Y0 + 420, 'Touche l\'écran pour le son', 17, T.gold);
     this.tweens.add({ targets: hint, alpha: 0.3, duration: 600, yoyo: true, repeat: -1 });
     const mute = this.add.image(v.x1 - 36, v.y0 + 36, sfx.muted ? 'speaker_off' : 'speaker').setScale(1.4).setDepth(5).setInteractive({ useHandCursor: true });
-    const sound = () => { sfx.unlock(); music.play('landing'); if (hint.active) hint.destroy(); };
-    if (sfx.ctx) sound();
+    const sound = () => { sfx.unlock(); music.play('landing'); if (sfx.ctx?.state === 'running' && hint.active) hint.destroy(); };
+    // Démarrage automatique dès l'affichage : on tente tout de suite, puis on réessaie toutes les 300 ms jusqu'à ce que le navigateur l'autorise.
+    sound();
+    const retry = this.time.addEvent({ delay: 300, loop: true, callback: () => { if (sfx.ctx?.state === 'running') { retry.remove(); if (hint.active) hint.destroy(); } else sound(); } });
     let first = false;
     this.input.on('pointerdown', () => { if (hint.active) { first = true; sound(); } });
     // iPhone : le son ne se débloque qu'au relâchement du doigt (pas au toucher). On réessaie tant que le contexte ne tourne pas.
