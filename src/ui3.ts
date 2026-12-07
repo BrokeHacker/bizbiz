@@ -68,6 +68,24 @@ export function gbtn(s: Phaser.Scene, x: number, y: number, w: number, h: number
   return { c, t, g };
 }
 
+/** Bouton « suivant » : libellé + trois chevrons pixel qui glissent (même contour que le texte). */
+export function gbtnNext(s: Phaser.Scene, x: number, y: number, w: number, h: number, label: string, p: Pal, onTap: () => void, size = Math.round(h * 0.44)) {
+  const b = gbtn(s, x, y, w, h, label, p, onTap, size);
+  const cw = 40, gap = 12, k = Math.max(0.8, h / 50) * 1.3, total = b.t.width + gap + cw * k;
+  b.t.x = -total / 2 + b.t.width / 2;
+  const ch: Phaser.GameObjects.Graphics[] = [], x0 = -total / 2 + b.t.width + gap;
+  for (let i = 0; i < 3; i++) {
+    const g = s.add.graphics(), cx = x0 + i * 10 * k + 4 * k, a = 7 * k, hh = 9 * k;
+    const pts = [{ x: cx - a / 2, y: -hh }, { x: cx + a / 2, y: 0 }, { x: cx - a / 2, y: hh }];
+    g.lineStyle(7 * k, OUT, 1).strokePoints(pts, false); g.lineStyle(3.4 * k, 0xffffff, 1).strokePoints(pts, false);
+    g.y = -3; g.alpha = 0.3; b.c.add(g); ch.push(g);
+    s.tweens.add({ targets: g, alpha: 1, x: 4 * k, duration: 520, yoyo: true, repeat: -1, delay: i * 150, ease: 'Sine.inOut' });
+  }
+  const dy = (v: number) => ch.forEach(g => (g.y = -3 + v));
+  b.c.on('pointerdown', () => dy(5)); b.c.on('pointerup', () => dy(0)); b.c.on('pointerout', () => dy(0));
+  return b;
+}
+
 /** Bandeau-ruban avec pointes repliées. */
 export function ribbon(s: Phaser.Scene, cx: number, cy: number, w: number, h: number, p: Pal, label: string, size = Math.round(h * 0.5)) {
   const g = s.add.graphics(), x = cx - w / 2, y = cy - h / 2, tl = 30;

@@ -1,6 +1,6 @@
 import { TEAM_CSS, TEAM_NAME, FESTIN_GOAL, ROI_GOAL } from '../data/brawl';
 import Phaser from 'phaser';
-import { ribbon, PAL, hd, card3, gbtn, gbar, fit, backdrop, softTex } from '../ui3';
+import { ribbon, PAL, hd, card3, gbtn, gbtnNext, gbar, fit, backdrop, softTex } from '../ui3';
 
 const DW = 844, DH = 390;
 import { lives } from '../lives';
@@ -236,7 +236,7 @@ export class EndScene extends Phaser.Scene {
       row([['Partager', share]]); keys(this, back, back);
     } else if (hasNext) {
       const next = () => this.scene.start('Brief', { id: nxt!.id });
-      main = gbtn(this, RC, BY, RW, 50, nxt!.ch !== L.ch ? 'CHAPITRE SUIVANT ▶' : 'NIVEAU SUIVANT ▶', PAL.green, next, 22);
+      main = gbtnNext(this, RC, BY, RW, 50, nxt!.ch !== L.ch ? 'CHAPITRE SUIVANT' : 'NIVEAU SUIVANT', PAL.green, next, 22);
       row([['Rejouer', replay], ['Partager', share], [L.ch ? 'Carte' : 'Menu', menu]]); keys(this, next, menu);
     } else if (epi) {
       main = gbtn(this, RC, BY, RW, 50, 'PARTAGER & CONTAMINER', PAL.green, share, 20);
