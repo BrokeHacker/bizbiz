@@ -22,6 +22,7 @@ import { GameScene } from './scenes/GameScene';
 import { EndScene } from './scenes/EndScene';
 import { DexScene } from './scenes/DexScene';
 import { LandingScene } from './scenes/LandingScene';
+import { PrologueScene } from './scenes/PrologueScene';
 import { AuthScene } from './scenes/AuthScene';
 import { SettingsScene } from './scenes/SettingsScene';
 import { ProfileScene } from './scenes/ProfileScene';
@@ -35,7 +36,7 @@ import { SleeperTestScene } from './scenes/SleeperTestScene';
 class BootScene extends Phaser.Scene {
   constructor() { super('Boot'); }
   preload() {
-    this.load.image('hd_ninja', 'chars/champs/ninja.png'); this.load.image('patrick', 'chars/champs/patrick.png'); this.load.image('bg_landing', 'chars/bg_landing.png'); for (let i = 0; i < 9; i++) this.load.image('hd_ninja_top' + i, `chars/champs/ninja_top${i}.png`);
+    this.load.image('hd_ninja', 'chars/champs/ninja.png'); this.load.image('patrick', 'chars/champs/patrick.png'); this.load.image('bg_landing', 'chars/bg_landing.png'); for (let i = 1; i <= 4; i++) this.load.image('pro' + i, `chars/prologue/p${i}.png`); for (let i = 0; i < 9; i++) this.load.image('hd_ninja_top' + i, `chars/champs/ninja_top${i}.png`);
     for (const k of ['head_sleep', 'head_pain', 'head_open', 'head_groggy', 'head_rage', 'blanket', 'pillow', 'hand_fist', 'hand_open', 'arm_up', 'fore_fist', 'fore_open']) this.load.image('mm_' + k, `chars/mamie/${k}.png`);
   }
   create() {
@@ -61,7 +62,7 @@ async function start() {
     pixelArt: true,
     scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 5 },
-    scene: [BootScene, LandingScene, MenuScene, ChampionsScene, BriefScene, GameScene, EndScene, DexScene, ChaptersScene, MapScene, ShopScene, ContinueScene, PauseScene, WheelScene, LivesScene, PassScene, AuthScene, ProfileScene, OnlineScene, SettingsScene, SleeperTestScene],
+    scene: [BootScene, LandingScene, PrologueScene, MenuScene, ChampionsScene, BriefScene, GameScene, EndScene, DexScene, ChaptersScene, MapScene, ShopScene, ContinueScene, PauseScene, WheelScene, LivesScene, PassScene, AuthScene, ProfileScene, OnlineScene, SettingsScene, SleeperTestScene],
   });
   // Paysage partout (façon Brawl Stars). Écran tenu en portrait : le jeu s'affiche déjà tourné.
   enableHiRes(game);

@@ -6,6 +6,7 @@ import { music } from '../music';
 import { Painter } from '../pixel/painter';
 import { text, fadeIn, logo, button } from '../ui';
 import { authChosen } from '../net/account';
+import { save } from '../save';
 
 /**
  * Écran d'accueil : un grand moustique devant la lune, la ville qui dort,
@@ -91,7 +92,7 @@ export class LandingScene extends Phaser.Scene {
       this.leaving = true; sfx.buzz(0);
       sfx.unlock(); music.play('main'); sfx.play('click');
       this.cameras.main.fadeOut(220, 11, 13, 26);
-      this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(authChosen() ? 'Menu' : 'Auth'));
+      this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(save.prologue ? (authChosen() ? 'Menu' : 'Auth') : 'Prologue'));
     };
     const btn = button(this, RX, Y0 + 336, 'ENTRER', go, { w: 280, h: 70, size: 30 });
     this.tweens.add({ targets: btn, scale: 1.06, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
