@@ -49,14 +49,22 @@ export class LandingScene extends Phaser.Scene {
     const rowTop = Math.max(0, (v.y0 - bg.y) / sc);
     bg.setCrop(0, rowTop, 256, rowBottom - rowTop + 0.5);
 
-    // Le héros : Patrick, qui flotte avec un léger roulis.
-    const hero = this.add.image(LX, Y0 + 120, 'patrick').setDepth(2);
-    const hs = 170 / hero.height; hero.setScale(hs);
+    // Le héros : Patrick, grand, au premier plan, avec halo, rayons et ombre au sol.
+    const HY = Y0 + H * 0.5, hs0 = (H * 0.84);
+    const halo = this.add.graphics().setDepth(1), hp = new Painter(halo);
+    [[150, 0.10], [118, 0.14], [88, 0.2]].forEach(([r, a]) => hp.circle(LX, HY, r * (H / 390) * 1.5, 0xfff3b0, a));
+    const rays = this.add.graphics().setDepth(1);
+    for (let i = 0; i < 12; i++) { const an = (i / 12) * Math.PI * 2, R = H * 0.95; rays.fillStyle(0xffffff, 0.12); rays.fillTriangle(0, 0, Math.cos(an - 0.09) * R, Math.sin(an - 0.09) * R, Math.cos(an + 0.09) * R, Math.sin(an + 0.09) * R); }
+    this.tweens.add({ targets: rays, angle: 360, duration: 60000, repeat: -1 });
+    rays.setPosition(LX, HY);
+    const shadow = this.add.ellipse(LX, Y0 + H * 0.95, hs0 * 0.5, 16, 0x000000, 0.28).setDepth(1);
+    const hero = this.add.image(LX, HY, 'patrick').setDepth(2);
+    const hs = hs0 / hero.height; hero.setScale(hs);
     let f = 0;
     this.time.addEvent({ delay: 60, loop: true, callback: () => {
       f++;
-      hero.x = LX + Math.sin(f * 0.07) * 14; hero.y = Y0 + 120 + Math.sin(f * 0.13) * 9;
-      hero.angle = Math.sin(f * 0.07) * 3;
+      hero.x = LX + Math.sin(f * 0.07) * 8; hero.y = HY + Math.sin(f * 0.13) * 8;
+      hero.angle = Math.sin(f * 0.07) * 3; shadow.scaleX = 1 - Math.sin(f * 0.13) * 0.08;
       if (sfx.ctx && !this.leaving) sfx.buzz(0.045 + 0.025 * Math.sin(f * 0.13), 520 + Math.sin(f * 0.07) * 70);
     } });
 
