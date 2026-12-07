@@ -64,8 +64,8 @@ export class LandingScene extends Phaser.Scene {
     hero.setDepth(2);
 
     // Titre et bouton
-    logo(this, RX, Y0 + 176, 6);
-    text(this, RX, Y0 + 262, 'Tu es un moustique. Ils veulent dormir.', 19, T.dim, { wordWrap: { width: v.VW * 0.4 } });
+    logo(this, RX, Y0 + 196, 4.5, true);
+    text(this, RX, Y0 + 250, 'Tu es un moustique. Ils veulent dormir.', 19, T.dim, { wordWrap: { width: v.VW * 0.4 } });
     // Son : actif dès le premier contact n'importe où sur l'écran
     const hint = text(this, RX, Y0 + 420, 'Touche l\'écran pour le son', 17, T.gold);
     this.tweens.add({ targets: hint, alpha: 0.3, duration: 600, yoyo: true, repeat: -1 });

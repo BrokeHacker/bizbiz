@@ -178,11 +178,12 @@ const DROP: Record<string, number> = { g: 2 };
  * Logo du jeu sur deux lignes (« Patrick's » puis « Gang ») : lettres pixel épaisses avec contour sombre,
  * ombre portée rose et reflet clair. Bien plus lisible qu'une police à cette taille.
  */
-export function logo(scene: Phaser.Scene, cx: number, cy: number, u = 9) {
-  const lines = ["Patrick's", 'Gang'], rows = 8, gap = 1, lineH = 10;
+export function logo(scene: Phaser.Scene, cx: number, cy: number, u = 9, one = false) {
+  const lines = one ? ["Patrick's Gang"] : ["Patrick's", 'Gang'], rows = 8, gap = 1, lineH = 10;
   const perLine = lines.map((word, li) => {
     let col = 0; const cs: [number, number][] = [];
     for (let i = 0; i < word.length; i++) {
+      if (word[i] === ' ') { col += 3; continue; }
       const g = GLYPH[word[i]], top = rows - g.length + (DROP[word[i]] || 0);
       g.forEach((ln, r) => [...ln].forEach((ch, c) => { if (ch === '#') cs.push([col + c, top + r + li * lineH]); }));
       col += g[0].length + gap;
@@ -190,7 +191,7 @@ export function logo(scene: Phaser.Scene, cx: number, cy: number, u = 9) {
     return { cs, w: col - gap };
   });
   // Chaque ligne est centrée sur la plus large.
-  const W = Math.max(...perLine.map(l => l.w)), totalRows = rows + lineH;
+  const W = Math.max(...perLine.map(l => l.w)), totalRows = one ? rows : rows + lineH;
   const centered: [number, number][] = [];
   for (const l of perLine) { const off = Math.floor((W - l.w) / 2); for (const [c, r] of l.cs) centered.push([c + off, r]); }
   const x0 = Math.round(cx - (W * u) / 2), y0 = Math.round(cy - (totalRows * u) / 2);

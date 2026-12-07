@@ -237,13 +237,13 @@ export class MenuScene extends Phaser.Scene {
       this.tweens.add({ targets: z, x: z.x + 30, y: z.y - 60, alpha: 0, angle: 20, duration: 1800, onComplete: () => z.destroy() });
     } });
     // Plaque du champion : niveau + nom, rôle, puis les 3 stats en jauges segmentées animées
-    const ny = base + 44;
+    const ny = base + 56;
     const nm = hd(this, cx + 16, ny, champName(id), 28).setDepth(3);
     const lb = badge(this, 0, 0, String(lvl), 0x8c60ff, 17); lb.g.setPosition(nm.x - nm.width / 2 - 24, ny).setDepth(3); lb.t.setPosition(nm.x - nm.width / 2 - 24, ny - 1).setDepth(3);
-    const rc = chip(this, cx, ny + 42, `${(ROLE[id] || 'Équilibré').toUpperCase()} · NIV. ${lvl} / 9`, p as Pal, 11); rc.g.setDepth(3); rc.t.setDepth(3);
-    const sw2 = Math.min(330, rx - L - lw - 60), sx0 = cx - sw2 / 2, SEG = 12, rowH = Math.min(34, (B - 8 - (ny + 88)) / 3);
+    const rc = chip(this, cx, ny + 44, `${(ROLE[id] || 'Équilibré').toUpperCase()} · NIV. ${lvl} / 9`, p as Pal, 11); rc.g.setDepth(3); rc.t.setDepth(3);
+    const sw2 = Math.min(330, rx - L - lw - 60), sx0 = cx - sw2 / 2, SEG = 12, rowH = Math.min(34, (B - 8 - (ny + 100)) / 3);
     (['spd', 'pow', 'res'] as StatId[]).forEach((st, i) => {
-      const y = ny + 90 + i * rowH, col = STAT_COL[st], fr = statFrac(stat(id, st)), dk = Phaser.Display.Color.IntegerToColor(col).darken(35).color;
+      const y = ny + 102 + i * rowH, col = STAT_COL[st], fr = statFrac(stat(id, st)), dk = Phaser.Display.Color.IntegerToColor(col).darken(35).color;
       const bx = sx0 + 34, bw = sw2 - 34 - 52, bh = 14, sgW = (bw - (SEG - 1) * 3) / SEG;
       const tg = this.add.graphics().setDepth(3), fg = this.add.graphics().setDepth(3), ig = this.add.graphics().setDepth(4);
       // Piste en creux
