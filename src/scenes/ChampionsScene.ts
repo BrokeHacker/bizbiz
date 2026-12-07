@@ -131,9 +131,11 @@ export class ChampionsScene extends Phaser.Scene {
     lid.add(lg);
     if (!have) { lid.add(fit(this.add.image(0, -16, 'lock'), 30)); }
     // Champion à l'intérieur (coordonnées du bocal)
-    const im = fit(this.add.image(0, -jh * 0.5, mosKey('a', 2, id)), 100);
-    if (have) liveAntennae(this, im); else im.setTint(0x0e0b22).setAlpha(0.9);
-    let f = 0; this.time.addEvent({ delay: 70, loop: true, callback: () => { f++; im.setTexture(mosKey(f % 2 ? 'b' : 'a', 2, id)); } });
+    const hdT = this.hdTex(id);
+    const im = fit(this.add.image(0, -jh * 0.5, hdT || mosKey('a', 2, id)), hdT ? 112 : 100);
+    if (hdT) { const s0 = im.scaleY; if (have) this.tweens.add({ targets: im, scaleY: s0 * 0.94, duration: 120, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); }
+    if (have) { if (!hdT) liveAntennae(this, im); } else im.setTint(0x0e0b22).setAlpha(0.9);
+    let f = 0; if (!hdT) this.time.addEvent({ delay: 70, loop: true, callback: () => { f++; im.setTexture(mosKey(f % 2 ? 'b' : 'a', 2, id)); } });
     jar.add([back, im, front, lab, lid]);
     // Vol : des cibles au hasard dans le bocal, virages penchés ; contre la vitre, « tok » et le bocal tremble
     const rx = jw / 2 - 58, ryT = -jh + 56, ryB = -80;
@@ -191,6 +193,9 @@ export class ChampionsScene extends Phaser.Scene {
   }
 
   /** Ordre de la collection (par rareté) : le même pour la rangée et le glissé. */
+  /** Champions redessinés en HD (Pixel Lab) : une image fixe, animée par un petit battement. */
+  private hdTex(id: string) { return id === 'ninja' && this.textures.exists('hd_ninja') ? 'hd_ninja' : null; }
+
   private order() { return CHAMPIONS().map(c => c.id).sort((a, b) => ORDER.indexOf(item(a, 'skin')?.rarity ?? 'base') - ORDER.indexOf(item(b, 'skin')?.rarity ?? 'base')); }
   private nav(d: number) {
     const l = this.order(), i = l.indexOf(this.sel), j = (i + d + l.length) % l.length;
@@ -389,7 +394,7 @@ export class ChampionsScene extends Phaser.Scene {
       g.fillStyle(OUT).fillRoundedRect(cx + 6, cy - 7, S - 12, 12, 4).fillStyle(have ? 0xffcc33 : 0x6d6896).fillRoundedRect(cx + 8, cy - 5, S - 16, 8, 3);
       g.fillStyle(p[0]).fillRoundedRect(cx + 14, cy + S - 8, S - 28, 4, 2); // filet de rareté
       if (on) g.fillStyle(0xffe27a).fillTriangle(cx + S / 2 - 7, cy + S + 14, cx + S / 2 + 7, cy + S + 14, cx + S / 2, cy + S + 8);
-      const im = fit(this.add.image(cx + S / 2, cy + S / 2 + 2, mosKey('a', 2, cid)), on ? 46 : 40);
+      const im = fit(this.add.image(cx + S / 2, cy + S / 2 + 2, this.hdTex(cid) || mosKey('a', 2, cid)), on ? 46 : 40);
       if (!have) im.setTint(0x1c1840).setAlpha(0.85);
       c.add([g, im]);
       if (this.enter) {
