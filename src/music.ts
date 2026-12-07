@@ -4,6 +4,7 @@ import { save } from './save';
 import './songs';
 import menuUrl from './assets/music/menu.mp3?url';
 import brawlUrl from './assets/music/brawl.mp3?url';
+import landingUrl from './assets/music/landing.mp3?url';
 import { TRACKS, type Api, type Opt, type TrackId } from './musicTracks';
 
 /**
@@ -77,13 +78,13 @@ class Player {
 }
 
 /** Pistes enregistrées (fichiers audio) : remplacent la version synthétisée quand elles existent. */
-const FILES: Partial<Record<TrackId, string>> = { main: menuUrl, brawl: brawlUrl };
+const FILES: Partial<Record<TrackId, string>> = { main: menuUrl, brawl: brawlUrl, landing: landingUrl };
 const FILE_GAIN = 0.75, XF = 1.2;
 const raw: Partial<Record<TrackId, Promise<ArrayBuffer>>> = {};
 const decoded = new Map<TrackId, Promise<AudioBuffer>>();
 // Le téléchargement commence tout de suite ; le décodage attend le contexte audio.
 const get = (id: TrackId) => (raw[id] ??= fetch(FILES[id]!).then(r => r.arrayBuffer()));
-get('main'); // les autres pistes se chargent à la demande
+get('main'); get('landing'); // les autres pistes se chargent à la demande
 function bufferOf(id: TrackId, ac: BaseAudioContext) {
   if (!decoded.has(id)) decoded.set(id, get(id).then(b => ac.decodeAudioData(b.slice(0))));
   return decoded.get(id)!;

@@ -75,7 +75,7 @@ export class LandingScene extends Phaser.Scene {
     const hint = text(this, RX, Y0 + 420, 'Touche l\'écran pour le son', 17, T.gold);
     this.tweens.add({ targets: hint, alpha: 0.3, duration: 600, yoyo: true, repeat: -1 });
     const mute = this.add.image(v.x1 - 36, v.y0 + 36, sfx.muted ? 'speaker_off' : 'speaker').setScale(1.4).setDepth(5).setInteractive({ useHandCursor: true });
-    const sound = () => { sfx.unlock(); music.play(); hint.destroy(); };
+    const sound = () => { sfx.unlock(); music.play('landing'); hint.destroy(); };
     if (sfx.ctx) sound();
     let first = false;
     this.input.on('pointerdown', () => { if (hint.active) { first = true; sound(); } });
@@ -84,7 +84,7 @@ export class LandingScene extends Phaser.Scene {
 
     const go = () => {
       this.leaving = true; sfx.buzz(0);
-      sfx.unlock(); music.play(); sfx.play('click');
+      sfx.unlock(); music.play('main'); sfx.play('click');
       this.cameras.main.fadeOut(220, 11, 13, 26);
       this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(authChosen() ? 'Menu' : 'Auth'));
     };

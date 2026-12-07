@@ -8,7 +8,7 @@
  *  - brawl     : Bzzrawl! — épique, basse au galop, accords de puissance, tambours
  */
 
-export type TrackId = 'main' | 'campagne' | 'coop' | 'brawl';
+export type TrackId = 'main' | 'campagne' | 'coop' | 'brawl' | 'landing';
 
 export interface Opt { f0?: number; cut?: number; atk?: number }
 export interface Api {
@@ -292,4 +292,4 @@ const brawl: Track = {
   },
 };
 
-export const TRACKS: Record<TrackId, Track> = { main, campagne, coop, brawl };
+export const TRACKS: Record<TrackId, Track> = { main, campagne, coop, brawl, landing: main };
