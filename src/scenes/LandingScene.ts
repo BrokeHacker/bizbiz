@@ -4,7 +4,7 @@ import { view, responsiveMenu } from '../view';
 import { sfx } from '../audio';
 import { music } from '../music';
 import { Painter } from '../pixel/painter';
-import { text, starfield, fadeIn, logo, button } from '../ui';
+import { text, fadeIn, logo, button } from '../ui';
 import { authChosen } from '../net/account';
 
 /**
@@ -18,54 +18,51 @@ export class LandingScene extends Phaser.Scene {
 
   create() {
     this.leaving = false;
-    responsiveMenu(this); fadeIn(this); starfield(this);
-    // Paysage : héros à gauche, titre et bouton à droite, ville endormie en bas.
+    responsiveMenu(this); fadeIn(this);
+    // Paysage : Patrick à gauche, titre et bouton à droite, la route de l'aventure derrière.
     const v = view(this), LX = v.x0 + v.VW * 0.3, RX = v.x0 + v.VW * 0.72, Y0 = v.y0;
-    const g = this.add.graphics(); const p = new Painter(g);
+    const g = this.add.graphics().setDepth(-3); const p = new Painter(g);
 
-    // Lune et halo
-    const mx = v.x0 + v.VW * 0.83, my = Y0 + 70;
-    p.circle(mx, my, 84, 0xffd166, 0.05); p.circle(mx, my, 66, 0xffd166, 0.08);
-    p.circle(mx, my, 48, 0xfff1c1); p.circle(mx - 22, my - 18, 16, 0xf3dc9a); p.circle(mx + 30, my + 24, 11, 0xf3dc9a); p.circle(mx + 12, my - 40, 7, 0xf3dc9a);
-
-    // La ville endormie (silhouettes et quelques fenêtres encore allumées)
-    const base = v.y1;
-    const blds: [number, number, number][] = [];
-    for (let x = v.x0 - 60, i = 0; x < v.x1; i++) { const w = 80 + (i * 37) % 60, h = 110 + (i * 53) % 110; blds.push([x, h, w]); x += w - 4; }
-    blds.forEach(([x, h, w], i) => {
-      p.rect(x, base - h, w, h + (v.y1 - base) + 4, i % 2 ? 0x161433 : 0x12102a);
-      for (let wy = base - h + 24; wy < base - 20; wy += 36) for (let wx = x + 16; wx < x + w - 20; wx += 30) {
-        const lit = ((Math.abs(wx) * 7 + wy * 13 + i) % 11) === 0;
-        p.rect(wx, wy, 12, 15, lit ? 0xffd166 : 0x221f45);
-      }
-    });
-    p.rect(v.x0, base, v.VW, v.y1 - base + 4, 0x12102a);
-
-    // Zzz qui montent des fenêtres
-    for (let i = 0; i < 4; i++) {
-      const z = text(this, v.x0 + 80 + i * v.VW / 4.5, v.y1 - 90, 'z', 22 + (i % 2) * 8, T.dim).setAlpha(0);
-      this.tweens.add({ targets: z, y: v.y1 - 200, alpha: { from: 0.8, to: 0 }, duration: 2600, delay: i * 650, repeat: -1 });
+    // Ciel de jour (dégradé en bandes) : le décor pixel art a un ciel transparent.
+    const top = [0x5fa8ff, 0x8fc2ff], mid = [0xffd0e8, 0xffe3c2];
+    const H = v.y1 - v.y0, N = 14;
+    for (let i = 0; i < N; i++) {
+      const t = i / (N - 1), lerp = (a: number, b: number) => a + (b - a) * t;
+      const c = (sh: number) => Math.round(lerp(((top[0] >> sh) & 255), ((mid[0] >> sh) & 255)));
+      p.rect(v.x0, Y0 + (H * i) / N, v.VW, H / N + 2, (c(16) << 16) | (c(8) << 8) | c(0));
     }
+    // Soleil doux
+    const mx = v.x0 + v.VW * 0.86, my = Y0 + 64;
+    p.circle(mx, my, 78, 0xfff0b0, 0.18); p.circle(mx, my, 54, 0xfff0b0, 0.3); p.circle(mx, my, 36, 0xfff7d0);
 
-    // Le héros, avec traînée de vol
-    const hero = this.add.image(LX, Y0 + 250, 'hero_a').setScale(1.6);
-    const trail = this.add.graphics().setDepth(-0);
-    const pts: { x: number; y: number }[] = [];
+    // Nuages pixel qui dérivent derrière le décor (le ciel du décor est transparent).
+    const cl = this.add.graphics().setDepth(-2.5), cp = new Painter(cl);
+    const cloud = (x: number, y: number, k: number) => { cp.rect(x + 6 * k, y, 22 * k, 6 * k, 0xffffff, 0.92); cp.rect(x, y + 6 * k, 40 * k, 6 * k, 0xffffff, 0.92); cp.rect(x + 10 * k, y + 12 * k, 28 * k, 3 * k, 0xffd9ec, 0.9); };
+    cloud(0, 0, 3); cloud(-260, 50, 2); cloud(-520, 20, 4);
+    cl.setPosition(v.x0 + 40, Y0 + 20);
+    this.tweens.add({ targets: cl, x: v.x0 + v.VW + 600, duration: 70000, repeat: -1 });
+    this.tweens.add({ targets: [], duration: 1 });
+
+    // Décor pixel art (labo, route, confettis), recadré pour remplir le paysage.
+    const sc = v.VW / 256, rowBottom = 222;
+    const bg = this.add.image(v.x0, v.y1 - rowBottom * sc, 'bg_landing').setOrigin(0, 0).setScale(sc).setDepth(-2);
+    const rowTop = Math.max(0, (v.y0 - bg.y) / sc);
+    bg.setCrop(0, rowTop, 256, rowBottom - rowTop + 0.5);
+
+    // Le héros : Patrick, qui flotte avec un léger roulis.
+    const hero = this.add.image(LX, Y0 + 120, 'patrick').setDepth(2);
+    const hs = 170 / hero.height; hero.setScale(hs);
     let f = 0;
     this.time.addEvent({ delay: 60, loop: true, callback: () => {
-      f++; hero.setTexture(f % 2 ? 'hero_b' : 'hero_a');
-      hero.x = LX + Math.sin(f * 0.07) * 26; hero.y = Y0 + 250 + Math.sin(f * 0.13) * 14;
-      hero.angle = Math.sin(f * 0.07) * 4;
+      f++;
+      hero.x = LX + Math.sin(f * 0.07) * 14; hero.y = Y0 + 120 + Math.sin(f * 0.13) * 9;
+      hero.angle = Math.sin(f * 0.07) * 3;
       if (sfx.ctx && !this.leaving) sfx.buzz(0.045 + 0.025 * Math.sin(f * 0.13), 520 + Math.sin(f * 0.07) * 70);
-      pts.push({ x: hero.x + 170, y: hero.y + 40 }); if (pts.length > 18) pts.shift();
-      trail.clear(); const tp = new Painter(trail);
-      pts.forEach((q, i) => { if (i % 2 === 0) tp.rect(q.x + (pts.length - i) * 9, q.y, 6, 6, 0x9be7ff, i / pts.length * 0.5); });
     } });
-    hero.setDepth(2);
 
     // Titre et bouton
     logo(this, RX, Y0 + 196, 4.5, true);
-    text(this, RX, Y0 + 250, 'Tu es un moustique. Ils veulent dormir.', 19, T.dim, { wordWrap: { width: v.VW * 0.4 } });
+    text(this, RX, Y0 + 250, 'Patrick s\'est évadé. L\'aventure commence !', 19, T.dim, { wordWrap: { width: v.VW * 0.4 } });
     // Son : actif dès le premier contact n'importe où sur l'écran
     const hint = text(this, RX, Y0 + 420, 'Touche l\'écran pour le son', 17, T.gold);
     this.tweens.add({ targets: hint, alpha: 0.3, duration: 600, yoyo: true, repeat: -1 });
