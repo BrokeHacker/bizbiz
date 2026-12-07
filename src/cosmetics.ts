@@ -132,7 +132,7 @@ export const item = (id: string, kind?: Kind) => ITEMS.find(i => i.id === id && 
 export const key = (i: Item) => `${i.kind}:${i.id}`;
 export const owned = (i: Item) => i.rarity === 'base' || !!save.owned?.[key(i)];
 /** Champions redessinés en HD (Pixel Lab) : texture + largeur à l'écran (unités du monde). */
-export const HD_CHAMPS: Record<string, { tex: string; w: number }> = { ninja: { tex: 'hd_ninja', w: 62 } };
+export const HD_CHAMPS: Record<string, { tex: string; w: number; top?: string; topW?: number }> = { ninja: { tex: 'hd_ninja', w: 62, top: 'hd_ninja_top', topW: 58 } };
 /** Texture d'un moustique pour les écrans (menus, profil…) : version HD si le champion en a une, sinon le sprite classique. */
 export const mosTex = (scene: Phaser.Scene, up: 'a' | 'b', bl: number, skin = equipped('skin')) => { const h = HD_CHAMPS[skin]; return h && scene.textures.exists(h.tex) ? h.tex : mosKey(up, bl, skin); };
 export const equipped = (kind: Kind) => (save.equip?.[kind]) || (kind === 'trail' ? 'aucune' : 'classique');

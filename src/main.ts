@@ -35,7 +35,7 @@ import { SleeperTestScene } from './scenes/SleeperTestScene';
 class BootScene extends Phaser.Scene {
   constructor() { super('Boot'); }
   preload() {
-    this.load.image('hd_ninja', 'chars/champs/ninja.png');
+    this.load.image('hd_ninja', 'chars/champs/ninja.png'); this.load.image('hd_ninja_top', 'chars/champs/ninja_top.png');
     for (const k of ['head_sleep', 'head_pain', 'head_open', 'head_groggy', 'head_rage', 'blanket', 'pillow', 'hand_fist', 'hand_open', 'arm_up', 'fore_fist', 'fore_open']) this.load.image('mm_' + k, `chars/mamie/${k}.png`);
   }
   create() {
