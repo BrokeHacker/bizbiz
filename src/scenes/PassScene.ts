@@ -108,6 +108,14 @@ export class PassScene extends Phaser.Scene {
     const xOf = (i: number) => X0 + i * PITCH, yOfCol = (i: number) => gy0 + (i % 2 ? zig : 0);
 
     // Panneau fixe : le grand prix
+    {
+      // panneau fixe de gauche, opaque : les alvéoles glissent dessous (comme Brawl Stars), bord net + ombre douce
+      const pg = U(this.add.graphics()) as Phaser.GameObjects.Graphics, py0 = Y0 + HEAD, py1 = B - FOOT, px0 = L - 40;
+      pg.fillGradientStyle(0x3a2096, 0x3a2096, 0x24106a, 0x24106a, 1).fillRect(px0, py0, TX0 - px0 - 2, py1 - py0);
+      for (let k = 0; k < 14; k++) pg.fillStyle(0x0a0430, 0.32 * Math.pow(1 - k / 14, 2)).fillRect(TX0 - 2 + k * 2, py0, 2, py1 - py0);
+      pg.fillStyle(0x8a6cff, 0.45).fillRect(TX0 - 4, py0, 2, py1 - py0);
+      ui.sendToBack(pg);
+    }
     const last = TIERS[n - 1][1], gpx = L + LAB / 2 - 6, gpy = Math.round((top + bot) / 2);
     const rays = U(this.add.graphics().setPosition(gpx, gpy - 4)) as Phaser.GameObjects.Graphics;
     for (let k = 0; k < 10; k++) { const a0 = (k / 10) * Math.PI * 2, a1 = a0 + 0.2, rr = h * 1.3; rays.fillStyle(0xffe27a, 0.28).fillPoints([{ x: 0, y: 0 }, { x: Math.cos(a0) * rr, y: Math.sin(a0) * rr }, { x: Math.cos(a1) * rr, y: Math.sin(a1) * rr }], true); }
