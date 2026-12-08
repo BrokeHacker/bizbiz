@@ -5,7 +5,7 @@ import { addLife } from './lives';
 import { ITEMS, owned, grant, passState, passTier, NEED, starsHave, type Item, type Rarity } from './cosmetics';
 import { TIER_ORDER, type Tier } from './chestArt';
 import type { Level } from './data/levels';
-import { pickFragTargets, addFrags, champName } from './champions';
+import { pickFragTargets, addFrags, addPool, champName } from './champions';
 
 /* ======================================================================
  * Coffres cachés dans les niveaux de campagne (un par niveau, une seule fois).
@@ -57,7 +57,8 @@ export function rollLoot(t: Tier): Loot[] {
   // Fragments d'ADN de champions (le champion équipé en premier) : le cœur de la progression.
   const F: Record<Tier, [number, number, number]> = { bois: [3, 6, 1], argent: [10, 18, 1], magique: [25, 40, 2], or: [60, 100, 3] };
   const [fa, fb, fk] = F[t];
-  for (const id of pickFragTargets(fk)) out.push({ k: 'frags', id, n: ri(fa, fb) });
+  // Réserve commune : le Bzzlood de coffre se dépense sur n'importe quel champion (id '*').
+  void pickFragTargets; out.push({ k: 'frags', id: '*', n: Array.from({ length: fk }, () => ri(fa, fb)).reduce((a, b) => a + b, 0) });
   // Cosmétique : rare, jamais un objet de défi ou du pass, jamais une rareté pas encore débloquée.
   // Un nouveau champion (skin) ne sort jamais d'un coffre en bois : rare au minimum.
   const pc = { bois: 0.01, argent: 0.05, magique: 0.25, or: 0.6 }[t];
@@ -75,7 +76,7 @@ export function applyLoot(levelId: string, loot: Loot[]) {
     else if (l.k === 'boost') give(l.id, l.n);
     else if (l.k === 'xp') passState().xp += l.n;
     else if (l.k === 'life') addLife(l.n);
-    else if (l.k === 'frags') addFrags(l.id, l.n);
+    else if (l.k === 'frags') { if (l.id === '*') addPool(l.n); else addFrags(l.id, l.n); }
     else grant(l.item);
   }
   save.chests = { ...(save.chests || {}), [levelId]: true };
@@ -84,4 +85,4 @@ export function applyLoot(levelId: string, loot: Loot[]) {
   return passTier() > before;
 }
 
-export const lootLabel = (l: Loot) => l.k === 'gems' ? `+${bz(l.n)} Bzz` : l.k === 'boost' ? `+${l.n} ${BOOSTERS.find(b => b.id === l.id)!.name}` : l.k === 'xp' ? `+${l.n} XP Pass` : l.k === 'life' ? `+${l.n} vie (cœur)` : l.k === 'frags' ? `+${l.n} Bzzlood ${champName(l.id)}` : l.item.name;
+export const lootLabel = (l: Loot) => l.k === 'gems' ? `+${bz(l.n)} Bzz` : l.k === 'boost' ? `+${l.n} ${BOOSTERS.find(b => b.id === l.id)!.name}` : l.k === 'xp' ? `+${l.n} XP Pass` : l.k === 'life' ? `+${l.n} vie (cœur)` : l.k === 'frags' ? l.id === '*' ? `+${l.n} Bzzlood` : `+${l.n} Bzzlood ${champName(l.id)}` : l.item.name;

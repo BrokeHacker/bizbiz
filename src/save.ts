@@ -52,6 +52,8 @@ export interface SaveData {
   /** Champions : niveau (1-9) et fragments d'ADN par moustique. */
   clvl?: Record<string, number>;
   frags?: Record<string, number>;
+  /** Réserve commune de Bzzlood (coffres, Pass) : à dépenser sur n'importe quel champion. */
+  pool?: number;
   auth?: 'guest' | 'account';
   at?: number;
 }

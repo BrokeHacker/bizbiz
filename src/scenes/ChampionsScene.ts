@@ -12,7 +12,7 @@ import { mosquitoHover } from '../hover';
 import { mosKey, equipped, equip, item, NEED, RARITY, HD_CHAMPS, type Rarity } from '../cosmetics';
 import {
   CHAMPIONS, vial, feed, hasChamp, level, frags, nextCost, stat, statFrac, canUpgrade, upgrade, champName, ROLE,
-  STAT_NAME, STAT_COL, ONLINE_CAP, type StatId,
+  STAT_NAME, STAT_COL, ONLINE_CAP, type StatId, pool, poolUse, spendPool,
 } from '../champions';
 
 /** Maquette de référence (planche « Champions A — Vitrine ») : tout est placé dans ce repère puis mis à l'échelle. */
@@ -300,7 +300,15 @@ export class ChampionsScene extends Phaser.Scene {
 
     // Débloqué : une action principale (NOURRIR tant qu'il manque du Bzzlood, sinon AMÉLIORER), puis ÉQUIPER + ⓘ
     const ay = 220;
-    if (vl) {
+    const pu = poolUse(id);
+    if (pu > 0) {
+      const b = gbtn(this, x + w / 2, ay, w - 6, 46, `UTILISER ${pu} Bzzlood`, PAL.green, () => {
+        const n = spendPool(id); if (!n) return;
+        sfx.play('fanfare'); this.cameras.main.flash(200, 255, 120, 140); this.time.delayedCall(220, () => this.scene.restart({ id }));
+      }, 19);
+      this.tweens.add({ targets: b.c, scale: 1.04, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      hd(this, x + w / 2, ay - 30, `Ta réserve : ${pool()} Bzzlood`, 12, '#ff9fab');
+    } else if (vl) {
       const b = gbtnIco(this, x + w / 2, ay, w - 6, 46, `NOURRIR +${vl.n} · ${bz(vl.price)}`, PAL.red, () => this.feedIt(id), 20);
       this.tweens.add({ targets: b.c, scale: 1.03, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
       if (vl.deal) { const dg = this.add.graphics(), dt = hd(this, 0, -1, '−50 %', 12), dc = this.add.container(x + w - 22, ay - 25, [dg, dt]); dg.fillStyle(OUT).fillRoundedRect(-32, -11, 64, 22, 9).fillStyle(0xffcc33).fillRoundedRect(-30, -9, 60, 18, 7); this.tweens.add({ targets: dc, angle: { from: -6, to: 6 }, duration: 500, yoyo: true, repeat: -1 }); }

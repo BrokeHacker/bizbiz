@@ -1,4 +1,4 @@
-import { addFrags } from './champions';
+import { addPool } from './champions';
 import Phaser from 'phaser';
 import { bz } from './ui';
 import { PX } from './config';
@@ -224,7 +224,7 @@ export function claim(i: number, prem: boolean) {
   p.got[`${i}${prem ? 'p' : 'f'}`] = true;
   if ('gems' in r) save.gems += r.gems;
   else if ('boost' in r) give(r.boost, r.n);
-  else if ('frags' in r) addFrags(equipped('skin'), r.frags);
+  else if ('frags' in r) addPool(r.frags);
   else { const itm = item(r.item, r.kind); grant(itm); equip(itm); }
   persist(); return r;
 }

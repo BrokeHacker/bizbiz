@@ -428,11 +428,11 @@ export class EndScene extends Phaser.Scene {
       else if (l.k === 'boost') ic.add(this.add.image(0, 0, 'b_' + l.id).setScale(0.6 * k));
       else if (l.k === 'life') ic.add(this.add.image(0, 0, 'heart').setScale(0.9 * k));
       else if (l.k === 'xp') { const g = this.add.graphics(), p = Math.max(2, Math.round(5 * k)); g.fillStyle(0x1a1530, 1); pxRect(g, -4 * p, -3 * p, 8 * p, 6 * p, p); g.fillStyle(0xff5d73, 1); pxRect(g, -4 * p + p, -3 * p + p, 6 * p, 4 * p, p); g.fillStyle(0xffffff, 0.45).fillRect(-3 * p, -2 * p, 4 * p, p / 2 > 1 ? Math.round(p / 2) : 1); ic.add([g, pxText(this, 0, 1, 'XP', Math.round(15 * k), '#1a1530', { stroke: undefined, strokeThickness: 0, shadow: undefined })]); }
-      else if (l.k === 'frags') ic.add([this.add.image(0, 0, mosKey('a', 2, l.id)).setScale(0.9 * k), fit(this.add.image(15 * k, 6 * k, 'bzzlood'), 22 * k)]);
+      else if (l.k === 'frags') ic.add(l.id === '*' ? [fit(this.add.image(0, 0, 'bzzlood'), 40 * k)] : [this.add.image(0, 0, mosKey('a', 2, l.id)).setScale(0.9 * k), fit(this.add.image(15 * k, 6 * k, 'bzzlood'), 22 * k)]);
       else for (const o of preview(this, l.item, 0, 0, 0.45 * k)) ic.add(o);
       return ic;
     };
-    const KIND = (l: Loot) => l.k === 'gems' ? 'Bzz' : l.k === 'boost' ? lootLabel(l).replace(/^\+\d+ /, '') : l.k === 'life' ? 'Vie' : l.k === 'xp' ? 'Bzz Pass' : l.k === 'frags' ? `Bzzlood · ${champName(l.id)}` : 'NOUVEAU COSMÉTIQUE !';
+    const KIND = (l: Loot) => l.k === 'gems' ? 'Bzz' : l.k === 'boost' ? lootLabel(l).replace(/^\+\d+ /, '') : l.k === 'life' ? 'Vie' : l.k === 'xp' ? 'Bzz Pass' : l.k === 'frags' ? l.id === '*' ? 'Bzzlood' : `Bzzlood · ${champName(l.id)}` : 'NOUVEAU COSMÉTIQUE !';
     const LCOL = (l: Loot) => l.k === 'item' ? '#9dffbf' : l.k === 'gems' ? T.gold : l.k === 'frags' ? '#d6c8ff' : l.k === 'xp' ? '#ff8a9a' : T.white;
     const short = (l: Loot) => l.k === 'gems' ? bz(l.n) : l.k === 'item' ? l.item.name : l.k === 'frags' ? `+${l.n} Bzzlood` : l.k === 'xp' ? `+${l.n} XP` : l.k === 'life' ? `+${l.n} vie` : `+${l.n}`;
     // Mise en page PAYSAGE : l'icône à gauche, le texte à droite, la rangée de butin déjà vu en haut.

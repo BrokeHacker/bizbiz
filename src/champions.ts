@@ -87,6 +87,18 @@ export function upgrade(id: string) {
   save.clvl = { ...(save.clvl || {}), [id]: level(id) + 1 };
   persist(); return true;
 }
+/** Réserve commune de Bzzlood : gagnée en coffre / Pass, dépensable pour n'importe quel champion. */
+export const pool = () => save.pool || 0;
+export function addPool(n: number) { save.pool = pool() + n; persist(); }
+/** Combien de Bzzlood de la réserve on peut verser au champion (sans dépasser ce qu'il lui manque pour le niveau suivant). */
+export function poolUse(id: string): number {
+  const nc = nextCost(id); if (!nc || !hasChamp(id)) return 0;
+  return Math.max(0, Math.min(pool(), nc.frags - frags(id)));
+}
+export function spendPool(id: string): number {
+  const n = poolUse(id); if (n <= 0) return 0;
+  save.pool = pool() - n; addFrags(id, n); return n;
+}
 export function addFrags(id: string, n: number) {
   save.frags = { ...(save.frags || {}), [id]: frags(id) + n }; persist();
 }
