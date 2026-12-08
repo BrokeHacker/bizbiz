@@ -315,6 +315,7 @@ export class World {
     if (c?.opening) return;
     if (this.baby) { const bh = this.babyHead(); if (dist(m.x, m.y, bh.x, bh.y) < 45) { this.float(m.x, m.y - 24, 'Pas le bébé, malheureux !', '#9be7ff'); return; } }
     const s = this.findBiteSpot();
+    if (!s) { const dry = this.L.bloodCap ? this.findBiteSpot(true) : null; if (dry) { this.float(m.x, m.y - 30, dry.p.name + ' est À SEC !', '#ffd166', true); this.float(m.x, m.y - 6, 'Va piquer ailleurs', '#9ab3c9'); this.onSfx('miss'); return; } }
     if (s) m.bite = { p: s.p, zone: s.zone, t: 0, x: m.x, y: m.y };
     else { this.float(m.x, m.y - 24, 'Rien à piquer ici', '#9ab3c9'); this.onSfx('miss'); }
   }
@@ -412,11 +413,12 @@ export class World {
   upSpot(p: Person) { if (p.seat !== undefined) return { x: p.x, y: p.y }; const b = this.box(p), s = p.upSide || (p.y - b.y0 < 480 ? -1 : 1); return { x: clamp(p.x + 30 * p.dir, b.x0 + 50, b.x1 - 50), y: clamp(p.y + 92 * s, b.y0 + 180, b.y1 - 40) }; }
 
   /** Zone de piqûre : tolérante (marge) pour que « j'étais dessus » compte toujours, surtout au doigt. */
-  findBiteSpot() {
+  findBiteSpot(withDry = false) {
     const m = this.m; if (m.dead > 0) return null;
     for (const grace of [0, 22]) {
       for (const p of this.people) {
         if (p.state === 'rage' || p.out) continue;
+        if (!withDry && this.L.bloodCap && p.given >= this.L.bloodCap) continue; // à sec : on ne perd pas de temps dessus
         for (const z of this.geo(p).zones) {
           if (z.c ? dist(m.x, m.y, z.x!, z.y!) < z.r! + grace : segDist(m.x, m.y, z.x1!, z.y1!, z.x2!, z.y2!) < z.w! + grace) return { p, zone: z.name };
         }
