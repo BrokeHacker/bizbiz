@@ -133,7 +133,7 @@ const DEFS: Def[][] = [
   [
     N('room', { name: 'Gérard dort', icon: 'bulb', pitch: 'Ton tout premier dormeur.', dur: 120,
       rule: 'Approche-toi de Gérard : ton bourdonnement l’agace. Pique-le (bouton PIQUER) pour remplir ta jauge de sang. Quand sa jauge d’énervement est pleine, il craque.',
-      people: [room(0, 'Gérard', { alertMul: 0.7 })], ...crack(1), stars3: fast(60), throws: ['slipper'] }),
+      people: [room(0, 'Gérard', { alertMul: 0.7 })], ...crack(1), stars3: fast(60), throws: [] }),
     { ...LEVELS[0] } as Def,
     N('room', { name: 'Canicule', icon: 'bulb', pitch: 'Il fait 32 °C. Tout le monde dort ventre à l’air… et à cran.', dur: 80,
       rule: 'Pique 5 ventres, mais personne ne doit craquer (bouclier bleu) : un ventre piqué énerve très vite, alors répartis-toi entre les trois. Le ventilo te déporte.',
