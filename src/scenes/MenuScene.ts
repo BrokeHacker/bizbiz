@@ -192,11 +192,15 @@ export class MenuScene extends Phaser.Scene {
     lines(wheel, 'Roue du jour', ready ? '1 tour gratuit !' : 'Reviens demain', ready ? '#7dffa8' : '#d9d3ff');
     if (ready) {
       this.badge(wheel, lw, th, '!');
-      // Cadre doré qui clignote doucement tant que le tour gratuit du jour n'est pas pris
+      // Cadre doré bien visible : halo + double trait + léger battement de la carte
+      const halo = this.add.image(0, 0, 'ch_glow').setTint(0xffd23f).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(lw * 1.5, th * 1.9).setAlpha(0);
+      wheel.addAt(halo, 0);
       const fr = this.add.graphics();
-      fr.lineStyle(5, 0xffd166, 1).strokeRoundedRect(-lw / 2 - 2, -th / 2 - 2, lw + 4, th + 4, 20);
-      fr.setAlpha(0.15); wheel.add(fr);
-      this.tweens.add({ targets: fr, alpha: 0.95, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      fr.lineStyle(10, 0xffe14a, 1).strokeRoundedRect(-lw / 2 - 5, -th / 2 - 5, lw + 10, th + 10, 22);
+      fr.lineStyle(3, 0xffffff, 1).strokeRoundedRect(-lw / 2 - 1, -th / 2 - 1, lw + 2, th + 2, 19);
+      fr.setAlpha(0); wheel.add(fr);
+      this.tweens.add({ targets: [fr, halo], alpha: { from: 0, to: 1 }, duration: 380, hold: 260, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      this.tweens.add({ targets: wheel, scaleX: 1.04, scaleY: 1.04, duration: 640, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     }
     enter(wheel, -60);
 
