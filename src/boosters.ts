@@ -98,7 +98,7 @@ export function pickWheel() {
 }
 export const today = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
 /** Tant que UNLOCK_ALL est actif (tests), la roue est tournable à volonté. */
-export const wheelReady = () => UNLOCK_ALL || save.wheel !== today();
+export const wheelReady = () => save.wheel !== today();
 
 /* ---------- Icônes ---------- */
 export function makeBoosterTextures(scene: Phaser.Scene) {
