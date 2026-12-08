@@ -16,6 +16,7 @@ export class PassScene extends Phaser.Scene {
   private from = '';
   private track!: Phaser.GameObjects.Container;
   private ui: Phaser.GameObjects.Container | null = null;
+  private taps: { x: number; y: number; w: number; h: number; fn: () => void }[] = [];
   private minX = 0; private scroll = 0;
   private tx0 = 0; private contentW = 1; private viewW = 1;
   private thumb: Phaser.GameObjects.Graphics | null = null; private thumbRect = { x: 0, y: 0, w: 1 };
@@ -54,6 +55,7 @@ export class PassScene extends Phaser.Scene {
 
   private build(first = false) {
     const keep = this.track ? this.track.x : null;
+    this.taps = [];
     this.track?.destroy(); this.ui?.destroy();
     const v = view(this), L = v.x0 + 18, R = v.x1 - 18, Y0 = v.y0, B = v.y1;
     const ui = this.ui = this.add.container(0, 0).setDepth(10);
@@ -157,6 +159,12 @@ export class PassScene extends Phaser.Scene {
     // ---- Défilement au doigt ----
     const zone = this.add.zone(TX0, top - 16, TX1 - TX0, bot - top + 30).setOrigin(0).setInteractive(); ui.add(zone); zone.setDepth(-1);
     zone.on('pointerdown', (pt: Phaser.Input.Pointer) => { this.dragX = pt.x; this.dragStart = this.track.x; this.dragged = 0; });
+    zone.on('pointerup', (pt: Phaser.Input.Pointer) => {
+      if (this.dragged >= 10) return;
+      const lx = pt.worldX - this.track.x, ly = pt.worldY - this.track.y;
+      const hit = this.taps.find(t => Math.abs(lx - t.x) < t.w * 0.45 && Math.abs(ly - t.y) < t.h * 0.5);
+      hit?.fn();
+    });
     ui.sendToBack(zone);
     let focus = tier; for (let i = 0; i < n; i++) if (claimable(i, false) || claimable(i, true)) { focus = i; break; }
     const want = TX0 + (TX1 - TX0) * 0.4 - xOf(focus);
@@ -248,20 +256,15 @@ export class PassScene extends Phaser.Scene {
       const st = this.add.star(sx, sy, 4, sz * 0.3, sz, cl).setAlpha(0); c.add(st);
       this.tweens.add({ targets: st, alpha: 1, scale: 1.5, angle: 45, duration: 550, yoyo: true, repeat: -1, delay: dl + (i % 5) * 160, repeatDelay: 700 });
     }
-    if (lockP) {
-      const z = this.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true }); c.add(z);
-      z.on('pointerup', () => {
-        if (this.dragged >= 10) return;
-        sfx.play('miss');
-        this.tweens.add({ targets: c, x: x + 5, duration: 50, yoyo: true, repeat: 3, onComplete: () => { c.x = x; } });
-        this.toast('🔒 Réservé au Bzz Pass Premium', '#ffd166', 'Débloque-le avec le bouton en bas !');
-      });
-    }
+    if (lockP) this.taps.push({ x, y, w, h, fn: () => {
+      sfx.play('miss');
+      this.tweens.add({ targets: c, x: x + 5, duration: 50, yoyo: true, repeat: 3, onComplete: () => { c.x = x; } });
+      this.toast('Réservé au Bzz Pass Premium', '#ffd166', 'Débloque-le avec le bouton en bas !');
+    } });
     if (can) {
       const bd = badge(this, 0, 0, '!', 0x5fd63b, 12); bd.g.setPosition(w * 0.3, -h * 0.32); bd.t.setPosition(w * 0.3 + bd.t.x, -h * 0.32 + bd.t.y); c.add([bd.g, bd.t]);
       this.tweens.add({ targets: c, y: y - 5, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: (i % 4) * 90 });
-      const z = this.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true }); c.add(z);
-      z.on('pointerup', () => { if (this.dragged < 10) this.claimOne(i, prem, c); });
+      this.taps.push({ x, y, w, h, fn: () => this.claimOne(i, prem, c) });
     }
     return c;
   }
