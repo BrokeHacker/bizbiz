@@ -333,12 +333,15 @@ export class PassScene extends Phaser.Scene {
     const v = view(this), cx = (v.x0 + v.x1) / 2, cy = (v.y0 + v.y1) / 2 - 10, W = 560, H = 96;
     const c = this.add.container(cx, cy).setDepth(60).setScale(0.6).setAlpha(0);
     const g = this.add.graphics();
-    g.fillStyle(0x000000, 0.35).fillRoundedRect(-W / 2, -H / 2 + 6, W, H, 18);
-    g.fillStyle(OUT).fillRoundedRect(-W / 2 - 4, -H / 2 - 4, W + 8, H + 8, 20);
-    g.fillStyle(0xffd166).fillRoundedRect(-W / 2, -H / 2, W, H, 16);
-    g.fillStyle(0xfff4b8).fillRoundedRect(-W / 2 + 3, -H / 2 + 3, W - 6, H * 0.4, { tl: 13, tr: 13, bl: 4, br: 4 });
-    g.fillStyle(0x3a1a8a).fillRoundedRect(-W / 2 + 8, -H / 2 + 8, W - 16, H - 16, 11);
-    c.add([g, hd(this, 0, -16, 'Réservé au BzzPass', 30, '#ffd166'), hd(this, 0, 20, 'Débloque-le pour avoir accès aux plus belles récompenses !', 18, '#ffffff')]);
+    g.fillStyle(0x000000, 0.35).fillRoundedRect(-W / 2, -H / 2 + 7, W, H, 20);
+    g.fillStyle(OUT).fillRoundedRect(-W / 2 - 4, -H / 2 - 4, W + 8, H + 8, 22);
+    g.fillStyle(0x8c60ff).fillRoundedRect(-W / 2, -H / 2, W, H, 18);
+    g.fillStyle(0xc6adff).fillRoundedRect(-W / 2 + 2, -H / 2 + 2, W - 4, H * 0.3, { tl: 16, tr: 16, bl: 2, br: 2 });
+    g.fillStyle(OUT).fillRoundedRect(-W / 2 + 9, -H / 2 + 9, W - 18, H - 18, 12);
+    g.fillStyle(0xcf8710).fillRoundedRect(-W / 2 + 12, -H / 2 + 12, W - 24, H - 24, 10);
+    g.fillStyle(0xffcc33).fillRoundedRect(-W / 2 + 12, -H / 2 + 12, W - 24, H - 24 - 8, 10);
+    g.fillStyle(0xffeb9a).fillRoundedRect(-W / 2 + 16, -H / 2 + 15, W - 32, 6, 3);
+    c.add([g, hd(this, 0, -14, 'Réservé au BzzPass', 30, '#ffffff'), hd(this, 0, 20, 'Débloque-le pour avoir accès aux plus belles récompenses !', 17, '#ffffff')]);
     this.tweens.add({ targets: c, scale: 1, alpha: 1, duration: 220, ease: 'Back.out' });
     this.tweens.add({ targets: c, alpha: 0, y: cy - 20, delay: 1900, duration: 350, onComplete: () => c.destroy() });
   }
