@@ -5,6 +5,7 @@
  * - recharge : 1 vie en regardant une pub, ou le plein en payant en Bzz.
  */
 import { save, persist } from './save';
+import { UNLOCK_ALL } from './data/campaign';
 
 export const MAX_LIVES = 5;
 export const REGEN_MS = 20 * 60 * 1000;
@@ -22,7 +23,8 @@ export function tick() {
   }
 }
 
-export function lives() { tick(); return save.lives; }
+/** Version de test (UNLOCK_ALL) : vies illimitées, on ne peut jamais être bloqué. */
+export function lives() { if (UNLOCK_ALL) { save.lives = MAX_LIVES; return MAX_LIVES; } tick(); return save.lives; }
 
 /** Millisecondes avant la prochaine vie (0 si plein). */
 export function nextIn() { tick(); return save.lives >= MAX_LIVES ? 0 : Math.max(0, save.livesAt + REGEN_MS - Date.now()); }
@@ -33,6 +35,7 @@ export function fmt(ms: number) {
 }
 
 export function loseLife() {
+  if (UNLOCK_ALL) return;
   tick();
   if (save.lives >= MAX_LIVES) save.livesAt = Date.now(); // le compte à rebours démarre à la 1re vie perdue
   save.lives = Math.max(0, save.lives - 1); persist();
