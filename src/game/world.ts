@@ -460,7 +460,7 @@ export class World {
       if (bl <= 0) this.float(b.x, b.y - 50, 'À SEC ! Va voir ailleurs', '#9ab3c9');
       else if (p.given >= this.L.bloodCap) this.float(b.x, b.y - 50, p.name + ' est à sec !', '#ffb36e');
     }
-    this.sucked += Math.min(bl, 100 - m.blood); this.zoneBites[b.zone] = (this.zoneBites[b.zone] || 0) + 1;
+    this.sucked += bl; this.zoneBites[b.zone] = (this.zoneBites[b.zone] || 0) + 1;
     m.blood = Math.min(100, m.blood + bl);
     const pts = Math.round(Z.pts * this.combo * (this.boost.trompe > 0 ? 2 : 1) * this.pow.bite); this.score += pts; this.bites++;
     const hs = p.headset > 0;
