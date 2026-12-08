@@ -58,7 +58,7 @@ export class PassScene extends Phaser.Scene {
     const ui = this.ui = this.add.container(0, 0).setDepth(10);
     const p = passState(), tier = passTier(), maxed = tier >= TIERS.length;
     const U = <O extends Phaser.GameObjects.GameObject>(o: O) => { ui.add(o); return o; };
-    const HEAD = 58, FOOT = 54, BAR = 0x2d1480;
+    const HEAD = 50, FOOT = 46, BAR = 0x2d1480;
     let todo = 0;
     for (let i = 0; i < TIERS.length; i++) for (const pr of [false, true]) if (TIERS[i][pr ? 1 : 0] && claimable(i, pr)) todo++;
 
@@ -91,8 +91,8 @@ export class PassScene extends Phaser.Scene {
     U(hd(this, bx + bw / 2, cy, maxed ? 'MAX' : `${into} / ${XP_PER_TIER} XP`, 14));
 
     // ---- La ruche : alvéoles hexagonales (premium au-dessus, gratuit en dessous), centrée en hauteur ----
-    const LAB = 138, TX0 = L + LAB, TX1 = R + 8, top = Y0 + HEAD + 6, bot = B - FOOT - 8, avail = bot - top;
-    const h = Math.min(108, Math.floor(avail / 2.78)), w = Math.round(h * 1.16), zig = Math.round(h / 2), lidH = p.premium ? 0 : Math.round(h * 0.23), gy0 = Math.round(top + lidH + (avail - lidH - (2 * h + zig)) / 2);
+    const LAB = 138, TX0 = L + LAB, TX1 = R + 8, top = Y0 + HEAD + 3, bot = B - FOOT - 3, avail = bot - top;
+    const h = Math.min(150, Math.floor(avail / 2.74)), w = Math.round(h * 1.16), zig = Math.round(h / 2), lidH = p.premium ? 0 : Math.round(h * 0.23), gy0 = Math.round(top + lidH + (avail - lidH - (2 * h + zig)) / 2);
     this.tx0 = TX0;
     const PITCH = Math.round(w * 0.75), n = TIERS.length, X0 = Math.round(w / 2) + 6, contentW = X0 + (n - 1) * PITCH + w / 2 + 70;
     const tr = this.track = this.add.container(TX0, 0);
@@ -202,14 +202,14 @@ export class PassScene extends Phaser.Scene {
       g.fillStyle(OUT).fillPoints(slice(w, h, 0, 1), true);
       bands(w - 6, h - 6, [0xfff2a8, 0xffd96b, 0xffb92e]);
       g.fillStyle(OUT).fillPoints(slice(w - 14, h - 14, 0, 1), true);
-      bands(w - 20, h - 20, cos ? [0xffe27a, 0xffb52e, 0xf08a10] : [0xd94bff, 0xa21de0, 0x6a12c0]);
+      bands(w - 20, h - 20, cos ? [0xffe27a, 0xffb52e, 0xf08a10] : [0xea3cff, 0xd01cf2, 0xb810e0]);
     } else {
       g.fillStyle(can ? 0x7dff6a : OUT).fillPoints(slice(w, h, 0, 1), true);
-      bands(w - 8, h - 8, [0x58d2ff, 0x1f9bff, 0x0e6be0]);
-      g.fillStyle(0xffffff, 0.22).fillPoints(slice(w - 14, h - 16, 0.04, 0.2), true);
+      bands(w - 8, h - 8, [0x2cc0ff, 0x16a2ff, 0x0e86f2]);
+      g.fillStyle(0xffffff, 0.1).fillPoints(slice(w - 14, h - 16, 0.04, 0.2), true);
     }
     if (can) { const gw = glowAt(this, 0, 0, w * 1.6, h * 1.6, 0x7dff6a, 0.8); c.addAt(gw, 0); this.tweens.add({ targets: gw, alpha: 0.2, duration: 520, yoyo: true, repeat: -1 }); }
-    const icg = glowAt(this, 0, -h * 0.12, h * 0.95, h * 0.95, 0xffffff, prem ? 0.35 : 0.3); c.add(icg);
+    const icg = glowAt(this, 0, -h * 0.12, h * 0.95, h * 0.95, 0xffffff, prem ? 0.14 : 0.12); c.add(icg);
     const isz = h * 0.54, iy = -h * 0.12, ICO: Record<string, number> = { trail: 13, crack: 11, win: 11, chest: 12 };
     const sheet = (k: string) => { const im = this.add.image(0, iy, 'pass_ico', ICO[k] ?? 14); im.setScale(isz / 64); return im; };
     if ('gems' in r) c.add(fit(this.add.image(0, iy, 'globule'), isz));
@@ -222,7 +222,7 @@ export class PassScene extends Phaser.Scene {
     if (lockP) {
       // Bocal : verre brillant + couvercle doré percé
       const gl = this.add.graphics(); c.add(gl);
-      gl.fillStyle(0xffffff, 0.05).fillPoints(slice(w - 20, h - 20, 0, 1), true).fillStyle(0xffffff, 0.07).fillPoints(slice(w - 20, h - 20, 0, 0.4), true);
+      gl.fillStyle(0xffffff, 0.02).fillPoints(slice(w - 20, h - 20, 0, 1), true).fillStyle(0xffffff, 0.04).fillPoints(slice(w - 20, h - 20, 0, 0.4), true);
       const stripe = (sx: number, sy: number, len: number, th: number, a: number, al: number) => {
         const ca = Math.cos(a), sa = Math.sin(a), pts = [[-len / 2, -th / 2], [len / 2, -th / 2], [len / 2, th / 2], [-len / 2, th / 2]].map(([x, y]) => new Phaser.Geom.Point(sx + x * ca - y * sa, sy + x * sa + y * ca));
         gl.fillStyle(0xffffff, al).fillPoints(pts, true);
