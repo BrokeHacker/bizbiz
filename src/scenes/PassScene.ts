@@ -335,8 +335,9 @@ export class PassScene extends Phaser.Scene {
     const g = this.add.graphics();
     g.fillStyle(0x000000, 0.35).fillRoundedRect(-W / 2, -H / 2 + 7, W, H, 20);
     g.fillStyle(OUT).fillRoundedRect(-W / 2 - 4, -H / 2 - 4, W + 8, H + 8, 22);
-    g.fillStyle(0x8c60ff).fillRoundedRect(-W / 2, -H / 2, W, H, 18);
-    g.fillStyle(0xc6adff).fillRoundedRect(-W / 2 + 2, -H / 2 + 2, W - 4, H * 0.3, { tl: 16, tr: 16, bl: 2, br: 2 });
+    g.fillStyle(0x4a2aa8).fillRoundedRect(-W / 2, -H / 2, W, H, 18);
+    g.fillStyle(0x7650ee).fillRoundedRect(-W / 2, -H / 2, W, H - 8, 18);
+    g.fillStyle(0xa68aff).fillRoundedRect(-W / 2 + 3, -H / 2 + 3, W - 6, 6, 3);
     g.fillStyle(OUT).fillRoundedRect(-W / 2 + 9, -H / 2 + 9, W - 18, H - 18, 12);
     g.fillStyle(0xcf8710).fillRoundedRect(-W / 2 + 12, -H / 2 + 12, W - 24, H - 24, 10);
     g.fillStyle(0xffcc33).fillRoundedRect(-W / 2 + 12, -H / 2 + 12, W - 24, H - 24 - 8, 10);
