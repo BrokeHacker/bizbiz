@@ -41,9 +41,10 @@ export class PassScene extends Phaser.Scene {
     g.fillGradientStyle(0x4a2cb0, 0x4a2cb0, 0x2a1678, 0x2a1678, 1).fillRect(v.x0 - 40, v.y0 - 40, v.VW + 80, v.VH + 80);
     g.fillStyle(0x8a6cff, 0.3).fillCircle(v.x0 + v.VW * 0.8, v.y0 + v.VH * 1.0, v.VH * 0.75);
     g.fillStyle(0x4fb8ff, 0.2).fillCircle(v.x0 + v.VW * 0.1, v.y0 - v.VH * 0.05, v.VH * 0.65);
+    g.fillStyle(0xffc933, 0.12).fillCircle(v.x0 + v.VW * 0.5, v.y0 + v.VH * 0.55, v.VH * 0.6);
     const cols = [0xffe27a, 0xff7ad9, 0x7affd9, 0xffffff, 0x8fd3ff];
-    for (let k = 0; k < 26; k++) {
-      const x = v.x0 + Math.random() * v.VW, y0 = v.y0 + v.VH * (0.1 + Math.random() * 0.9), sz = 3 + Math.random() * 5;
+    for (let k = 0; k < 34; k++) {
+      const x = v.x0 + Math.random() * v.VW, y0 = v.y0 + v.VH * (0.1 + Math.random() * 0.9), sz = 5 + Math.random() * 8;
       const st = this.add.star(x, y0, 4, sz * 0.4, sz, cols[k % cols.length], 0.0).setDepth(-15);
       this.tweens.add({ targets: st, y: y0 - 60 - Math.random() * 80, alpha: { from: 0, to: 0.85 }, angle: 90, duration: 2600 + Math.random() * 2600, yoyo: false, repeat: -1, delay: Math.random() * 3000, onRepeat: () => { st.y = y0; } });
     }
@@ -202,13 +203,15 @@ export class PassScene extends Phaser.Scene {
       g.fillStyle(OUT).fillPoints(slice(w, h, 0, 1), true);
       bands(w - 6, h - 6, [0xfff2a8, 0xffd96b, 0xffb92e]);
       g.fillStyle(OUT).fillPoints(slice(w - 14, h - 14, 0, 1), true);
-      bands(w - 20, h - 20, cos ? [0xffe27a, 0xffb52e, 0xf08a10] : [0xd2baff, 0xc2a4ff, 0xb08cf5]);
+      bands(w - 20, h - 20, cos ? [0xffe27a, 0xffb52e, 0xf08a10] : [0xf0e0ff, 0xdcc0ff, 0xc29aff]);
     } else {
       g.fillStyle(can ? 0x7dff6a : OUT).fillPoints(slice(w, h, 0, 1), true);
       bands(w - 8, h - 8, [0x2cc0ff, 0x16a2ff, 0x0e86f2]);
       g.fillStyle(0xffffff, 0.1).fillPoints(slice(w - 14, h - 16, 0.04, 0.2), true);
     }
     if (can) { const gw = glowAt(this, 0, 0, w * 1.6, h * 1.6, 0x7dff6a, 0.8); c.addAt(gw, 0); this.tweens.add({ targets: gw, alpha: 0.2, duration: 520, yoyo: true, repeat: -1 }); }
+    if (prem && !can && !cos) { const aura = glowAt(this, 0, 0, w * 1.7, h * 1.7, 0xffc933, 0.5); c.addAt(aura, 0); this.tweens.add({ targets: aura, alpha: 0.2, duration: 1100, yoyo: true, repeat: -1, delay: (i % 5) * 200 }); }
+    if (prem && !cos) c.add(glowAt(this, 0, -h * 0.12, h * 0.9, h * 0.9, 0xffd166, 0.5));
     const icg = glowAt(this, 0, -h * 0.12, h * 0.95, h * 0.95, 0xffffff, prem ? 0.14 : 0.12); c.add(icg);
     const isz = h * 0.54, iy = -h * 0.12, ICO: Record<string, number> = { trail: 13, crack: 11, win: 11, chest: 12 };
     const sheet = (k: string) => { const im = this.add.image(0, iy, 'pass_ico', ICO[k] ?? 14); im.setScale(isz / 64); return im; };
@@ -241,9 +244,9 @@ export class PassScene extends Phaser.Scene {
       const ck = this.add.graphics(), kx = 0, ky = -h * 0.02; ck.fillStyle(OUT).fillCircle(kx, ky, 17).fillStyle(0x5fd63b).fillCircle(kx, ky, 13)
         .lineStyle(4, 0xffffff).beginPath().moveTo(kx - 6, ky).lineTo(kx - 1, ky + 5).lineTo(kx + 7, ky - 6).strokePath(); c.add(ck);
     }
-    if (prem) for (const [sx, sy, sz, dl] of [[-w * 0.4, -h * 0.05, 7, 0], [w * 0.4, h * 0.2, 6, 700]] as const) {
-      const st = this.add.star(sx, sy, 4, sz * 0.35, sz, 0xffffff).setAlpha(0); c.add(st);
-      this.tweens.add({ targets: st, alpha: 1, scale: 1.4, angle: 45, duration: 600, yoyo: true, repeat: -1, delay: dl + (i % 5) * 160, repeatDelay: 900 });
+    if (prem) for (const [sx, sy, sz, dl, cl] of [[-w * 0.38, -h * 0.2, 13, 0, 0xffffff], [w * 0.36, h * 0.18, 11, 600, 0xfff2a0], [w * 0.3, -h * 0.34, 9, 1100, 0xffffff], [-w * 0.3, h * 0.3, 8, 300, 0xffe27a]] as const) {
+      const st = this.add.star(sx, sy, 4, sz * 0.3, sz, cl).setAlpha(0); c.add(st);
+      this.tweens.add({ targets: st, alpha: 1, scale: 1.5, angle: 45, duration: 550, yoyo: true, repeat: -1, delay: dl + (i % 5) * 160, repeatDelay: 700 });
     }
     if (can) {
       const bd = badge(this, 0, 0, '!', 0x5fd63b, 12); bd.g.setPosition(w * 0.3, -h * 0.32); bd.t.setPosition(w * 0.3 + bd.t.x, -h * 0.32 + bd.t.y); c.add([bd.g, bd.t]);
