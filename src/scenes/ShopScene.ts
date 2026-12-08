@@ -864,6 +864,8 @@ export class LivesScene extends Phaser.Scene {
       if (ready && d.onReady) d.onReady();
     };
     c.add(closeIn(this, CX - pw / 2, py, pw, () => close(false)).c);
+    // sortie de secours : retour au menu quoi qu'il arrive
+    if (d.from !== 'Menu') c.add(gbtn(this, CX - pw / 2 + 112, py + ph - 36, 190, 44, 'Retour au menu', PAL.grey, () => { this.scene.stop(); this.scene.stop(d.from); this.scene.start('Menu'); }, 15).c);
     well(g, CX - 170, py + 40, 340, 74, 18, 0x2a2270);
     c.add(glowAt(this, CX, py + 77, 420, 140, 0xff5d73, 0.35));
     for (let i = 0; i < MAX_LIVES; i++) {
