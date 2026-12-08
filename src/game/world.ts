@@ -71,6 +71,8 @@ export interface Mos {
   /** Pouvoir signature du champion (null = aucun). */
   pk?: PerkState | null;
 }
+/** Durée d'une piqûre (s). */
+const BITE_T = 0.5;
 const mkMos = (): Mos => ({ x: 470, y: 700, vx: 0, vy: 0, tx: 470, ty: 700, lives: 3, blood: 70, bite: null, inv: 0, wing: 0, dead: 0, ang: 0, germ: null, blow: 0, id: '', name: '', skin: '', team: 0, room: 0, stun: 0, dash: 0, dashCd: 0, dashHit: false, respawn: 0, spawn: 0, dep: 0 });
 
 /** Coffre : % de chances d'apparaître dans les 7 premières secondes (sinon forcé avant 30 s). */
@@ -296,8 +298,12 @@ export class World {
     for (const p of this.people) if (!p.out && p.state === 'sleep' && (!this.plan || p.room === c.room)) { p.alert += 18 * p.alertMul; if (p.alert > 30) this.say(p, 'Hein ? CRIIIC ?', 1.2); }
   }
 
+  /** Appui sur PIQUER pendant un recul/étourdissement : mémorisé 0,3 s puis rejoué. */
+  biteBuf = 0;
   tryBite() {
-    const m = this.m; if (m.bite || m.dead > 0 || m.stun > 0 || this.over) return;
+    const m = this.m; if (m.bite || this.over) return;
+    if (m.dead > 0 || m.stun > 0 || m.blow > 0) { this.biteBuf = 0.3; return; }
+    this.biteBuf = 0;
     const c = this.chest;
     if (c && c.open <= 0 && !c.opening && dist(m.x, m.y, c.x, c.y - 6) < 72) {
       if (c.win > 0) { c.opening = true; c.t = 0; this.onSfx('click'); return; }
@@ -403,15 +409,27 @@ export class World {
   bodyPos(p: Person) { return p.pose === 'lying' ? { x: p.x, y: p.y } : { x: p.sx, y: p.sy }; }
   upSpot(p: Person) { if (p.seat !== undefined) return { x: p.x, y: p.y }; const b = this.box(p), s = p.upSide || (p.y - b.y0 < 480 ? -1 : 1); return { x: clamp(p.x + 30 * p.dir, b.x0 + 50, b.x1 - 50), y: clamp(p.y + 92 * s, b.y0 + 180, b.y1 - 40) }; }
 
+  /** Zone de piqûre : tolérante (marge) pour que « j'étais dessus » compte toujours, surtout au doigt. */
   findBiteSpot() {
     const m = this.m; if (m.dead > 0) return null;
-    for (const p of this.people) {
-      if (p.state === 'rage' || p.out) continue;
-      for (const z of this.geo(p).zones) {
-        if (z.c ? dist(m.x, m.y, z.x!, z.y!) < z.r! : segDist(m.x, m.y, z.x1!, z.y1!, z.x2!, z.y2!) < z.w!) return { p, zone: z.name };
+    for (const grace of [0, 22]) {
+      for (const p of this.people) {
+        if (p.state === 'rage' || p.out) continue;
+        for (const z of this.geo(p).zones) {
+          if (z.c ? dist(m.x, m.y, z.x!, z.y!) < z.r! + grace : segDist(m.x, m.y, z.x1!, z.y1!, z.x2!, z.y2!) < z.w! + grace) return { p, zone: z.name };
+        }
       }
     }
     return null;
+  }
+
+  /** Piqûre interrompue : si elle était bien avancée, elle compte quand même (pas de frustration). */
+  private abortBite(msg = 'Piqûre ratée !') {
+    const b = this.m.bite; if (!b) return;
+    const dur = this.boost.trompe > 0 ? 0.15 : BITE_T / this.pow.bite;
+    this.m.bite = null;
+    if (!this.puppet && b.t >= dur * 0.45) this.finishBite(b);
+    else this.float(this.m.x, this.m.y - 30, msg, '#ffb3c0');
   }
 
   nightFactor() { return this.L.infinite ? 1 + Math.min(this.t / 150, 3) * 0.6 : 1 + this.t / this.dur * 0.6; }
@@ -664,7 +682,7 @@ export class World {
     this.combo = Math.min(this.combo + 1, 5); this.comboT = 14; this.maxCombo = Math.max(this.maxCombo, this.combo); this.shake = 12; this.onSfx('rage');
     if (!this.L.noLight && !this.L.day) { this.light = 3.2; this.lightRoom = p.room; }
     if (this.baby) { this.baby.alert += 22; this.float(this.baby.x, this.baby.y - 70, 'Chuuut !', '#9be7ff'); }
-    if (this.m.bite && this.m.bite.p === p) this.m.bite = null;
+    if (this.m.bite && this.m.bite.p === p) this.abortBite();
   }
   /** Pouvoir signature d'un moustique (créé à la demande). */
   pk(m: Mos = this.m): PerkState | null {
@@ -734,7 +752,7 @@ export class World {
     if (m.dead > 0) { m.vy += 900 * dt; m.y = Math.min(this.bounds.y1 - 24, m.y + m.vy * dt); return; }
     if (m.bite) {
       const b = m.bite; b.t += dt; const k = Math.min(1, dt * 20); m.x += (b.x - m.x) * k; m.y += (b.y - m.y) * k; m.vx = 0; m.vy = 0;
-      if (!this.puppet && b.t >= (this.boost.trompe > 0 ? 0.15 : 0.7 / this.pow.bite)) { this.finishBite(b); m.bite = null; }
+      if (!this.puppet && b.t >= (this.boost.trompe > 0 ? 0.15 : BITE_T / this.pow.bite)) { this.finishBite(b); m.bite = null; }
       return;
     }
     if (m.blow > 0) {
@@ -914,7 +932,7 @@ export class World {
         this.bumpWarn -= dt;
         if (this.bumpWarn <= 0) {
           const s = L.bumps; this.shake = Math.max(this.shake, 8 + s * 4); this.onSfx('slap');
-          if (m.dead <= 0) { m.vx += rand(-1, 1) * 420 * s; m.vy += rand(-1, 1) * 420 * s; m.blow = 0.18 + 0.06 * s; if (m.bite) { m.bite = null; this.float(m.x, m.y - 30, 'Piqûre ratée !', '#ffb3c0'); } }
+          if (m.dead <= 0) { m.vx += rand(-1, 1) * 420 * s; m.vy += rand(-1, 1) * 420 * s; m.blow = 0.18 + 0.06 * s; if (m.bite) this.abortBite(); }
           for (const q of this.people) if (q.state === 'sleep') q.alert = Math.min(100, q.alert + 4 * s);
           this.bumpT = rand(5, 9) / (0.7 + 0.3 * s);
         }
@@ -1021,6 +1039,7 @@ export class World {
   }
 
   update(dt: number) {
+    if (this.biteBuf > 0) { this.biteBuf -= dt; const mm = this.m; if (mm.dead <= 0 && mm.stun <= 0 && mm.blow <= 0 && !mm.bite && !this.over) this.tryBite(); }
     if (this.over) return;
     this.t += dt;
     this.updDoors();
