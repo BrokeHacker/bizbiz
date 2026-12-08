@@ -54,9 +54,10 @@ export class PassScene extends Phaser.Scene {
 
   private close() { this.scene.stop(); this.scene.resume(this.from); this.scene.get(this.from).events.emit('shopClosed'); }
 
+  private cells: { i: number; prem: boolean; c: Phaser.GameObjects.Container }[] = [];
   private build(first = false) {
     const keep = this.track ? this.track.x : null;
-    this.taps = [];
+    this.taps = []; this.cells = [];
     this.track?.destroy(); this.ui?.destroy();
     const v = view(this), L = v.x0 + 18, R = v.x1 - 18, Y0 = v.y0, B = v.y1;
     const ui = this.ui = this.add.container(0, 0).setDepth(10);
@@ -231,6 +232,11 @@ export class PassScene extends Phaser.Scene {
       bands(w - 8, h - 8, [0x2cc0ff, 0x16a2ff, 0x0e86f2]);
       g.fillStyle(0xffffff, 0.1).fillPoints(slice(w - 14, h - 16, 0.04, 0.2), true);
     }
+    if (can) {
+      // anneau vert pulsant derrière l'alvéole : toute la case dit « prends-moi »
+      const ring = this.add.graphics(); ring.fillStyle(0x7dff6a).fillPoints(slice(w + 14, h + 14, 0, 1), true); c.addAt(ring, 0);
+      this.tweens.add({ targets: ring, alpha: 0.25, duration: 520, yoyo: true, repeat: -1 });
+    }
     if (can) { const gw = glowAt(this, 0, 0, w * 1.6, h * 1.6, 0x7dff6a, 0.8); c.addAt(gw, 0); this.tweens.add({ targets: gw, alpha: 0.2, duration: 520, yoyo: true, repeat: -1 }); }
     if (prem && !can && !cos) { const aura = glowAt(this, 0, 0, w * 1.7, h * 1.7, 0xffc933, 0.5); c.addAt(aura, 0); this.tweens.add({ targets: aura, alpha: 0.2, duration: 1100, yoyo: true, repeat: -1, delay: (i % 5) * 200 }); }
     if (prem && !cos) c.add(glowAt(this, 0, -h * 0.12, h * 0.9, h * 0.9, 0xffd166, 0.5));
@@ -276,7 +282,7 @@ export class PassScene extends Phaser.Scene {
       this.lockMsg();
     } });
     if (can) {
-      const bd = badge(this, 0, 0, '!', 0x5fd63b, 12); bd.g.setPosition(w * 0.3, -h * 0.32); bd.t.setPosition(w * 0.3 + bd.t.x, -h * 0.32 + bd.t.y); c.add([bd.g, bd.t]);
+      this.cells.push({ i, prem, c });
       this.tweens.add({ targets: c, y: y - 5, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: (i % 4) * 90 });
       this.taps.push({ x, y, w, h, fn: () => this.claimOne(i, prem, c) });
     }
@@ -312,7 +318,7 @@ export class PassScene extends Phaser.Scene {
     } else if (lockP) c.add(fit(this.add.image(R0 * 0.7, -R0 * 0.7, 'lock'), 20));
     else if (!reached) c.setAlpha(0.8);
     if (can) {
-      const bd = badge(this, 0, 0, '!', 0x5fd63b, 12); bd.g.setPosition(R0 * 0.75, -R0 * 0.8); bd.t.setPosition(R0 * 0.75 + bd.t.x, -R0 * 0.8 + bd.t.y); c.add([bd.g, bd.t]);
+      this.cells.push({ i, prem, c });
       this.tweens.add({ targets: c, y: y - 6, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: (i % 4) * 90 });
       const z = this.add.zone(0, 0, R0 * 2 + 16, R0 * 2 + 16).setInteractive({ useHandCursor: true }); c.add(z);
       z.on('pointerup', () => { if (this.dragged < 10) this.claimOne(i, prem, c); });
@@ -327,20 +333,84 @@ export class PassScene extends Phaser.Scene {
       this.tweens.add({ targets: s, x: wx + Math.cos(a) * 70, y: wy + Math.sin(a) * 70, alpha: 0, angle: 180, duration: 550, ease: 'Quad.out', onComplete: () => s.destroy() });
     }
   }
+  /** Chiffre qui monte au-dessus de la case puis s'efface. */
+  private rise(c: Phaser.GameObjects.Container, str: string) {
+    const m = this.track.getWorldTransformMatrix(), wx = c.x + m.tx, wy = c.y + m.ty;
+    const t = hd(this, wx, wy - 10, str, 30, '#ffe27a').setDepth(35).setScale(0.4);
+    this.tweens.add({ targets: t, scale: 1, duration: 160, ease: 'Back.out' });
+    this.tweens.add({ targets: t, y: wy - 90, alpha: 0, delay: 250, duration: 750, ease: 'Cubic.out', onComplete: () => t.destroy() });
+  }
+  /** Skin : plein écran, rayons qui tournent, la récompense grandit au centre. */
+  private grand(got: Reward, done: () => void) {
+    const v = view(this), cx = (v.x0 + v.x1) / 2, cy = (v.y0 + v.y1) / 2, W = v.x1 - v.x0, H = v.y1 - v.y0;
+    const root = this.add.container(0, 0).setDepth(90);
+    const veil = this.add.rectangle(cx, cy, W + 40, H + 40, 0x0a0430, 0.82).setAlpha(0).setInteractive();
+    const rays = this.add.graphics().setPosition(cx, cy - 6);
+    for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; rays.fillStyle(k % 2 ? 0xffe27a : 0xffffff, 0.2).fillTriangle(0, 0, Math.cos(a) * 520, Math.sin(a) * 520, Math.cos(a + 0.2) * 520, Math.sin(a + 0.2) * 520); }
+    rays.setScale(0).setAlpha(0);
+    const hero = 'item' in got ? fit(this.add.image(cx, cy - 6, mosKey('a', 2, got.item)), Math.min(H * 0.62, 260)) : null;
+    const heroS = hero ? hero.scaleX : 1; hero?.setScale(0);
+    const nm = hd(this, cx, cy + Math.min(H * 0.36, 150), rewardLabel(got), 34, '#ffe27a').setAlpha(0);
+    const sub = hd(this, cx, cy + Math.min(H * 0.36, 150) + 34, 'Équipé · touche pour continuer', 16, '#ffffff').setAlpha(0);
+    root.add([veil, rays, ...(hero ? [hero] : []), nm, sub]);
+    sfx.play('fanfare'); this.cameras.main.flash(160, 255, 240, 170);
+    this.tweens.add({ targets: veil, alpha: 1, duration: 220 });
+    this.tweens.add({ targets: rays, scale: 1, alpha: 1, duration: 400, ease: 'Cubic.out' });
+    this.tweens.add({ targets: rays, angle: 360, duration: 14000, repeat: -1 });
+    if (hero) {
+      this.tweens.add({ targets: hero, scale: heroS, duration: 520, delay: 120, ease: 'Back.out', onComplete: () => this.tweens.add({ targets: hero, y: hero.y - 8, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' }) });
+    }
+    this.tweens.add({ targets: [nm, sub], alpha: 1, duration: 300, delay: 450 });
+    for (let k = 0; k < 18; k++) {
+      const a = (k / 18) * Math.PI * 2, st = this.add.star(cx, cy, 5, 4, 10, k % 2 ? 0xffe27a : 0xffffff).setDepth(91);
+      this.tweens.add({ targets: st, x: cx + Math.cos(a) * (140 + (k % 3) * 40), y: cy + Math.sin(a) * (110 + (k % 3) * 30), alpha: 0, angle: 200, delay: 200, duration: 800, ease: 'Quad.out', onComplete: () => st.destroy() });
+    }
+    this.time.delayedCall(700, () => veil.once('pointerup', () => {
+      this.tweens.add({ targets: root, alpha: 0, duration: 250, onComplete: () => { root.destroy(); done(); } });
+    }));
+  }
   private claimOne(i: number, prem: boolean, c: Phaser.GameObjects.Container) {
     const got = claim(i, prem); if (!got) return;
-    sfx.play('coin'); this.burst(c);
-    this.tweens.add({ targets: c, scale: 1.4, duration: 140, yoyo: true, onComplete: () => this.build() });
+    sfx.play('coin');
+    if ('item' in got) {
+      if (got.kind === 'skin') { this.burst(c); this.grand(got, () => this.build()); return; }
+      // œuf qui craque : la case tremble, grossit, puis éclate
+      sfx.play('power');
+      this.tweens.add({ targets: c, scale: 1.3, duration: 480, ease: 'Sine.in' });
+      this.tweens.add({ targets: c, angle: { from: -9, to: 9 }, duration: 70, yoyo: true, repeat: 5, onComplete: () => {
+        c.angle = 0; this.cameras.main.flash(140, 255, 255, 255); this.burst(c); this.time.delayedCall(120, () => this.burst(c));
+        this.rise(c, rewardLabel(got)); this.tweens.add({ targets: c, scale: 0, duration: 200, onComplete: () => this.time.delayedCall(450, () => this.build()) });
+      } });
+    } else if ('boost' in got) {
+      this.burst(c); this.rise(c, `${got.n}×`); this.tweens.add({ targets: c, scale: 1.4, duration: 140, yoyo: true, onComplete: () => this.build() });
+    } else {
+      this.rise(c, 'gems' in got ? `+${got.gems}` : `+${got.frags}`);
+      this.tweens.add({ targets: c, scale: 1.3, duration: 120, yoyo: true, onComplete: () => this.time.delayedCall(500, () => this.build()) });
+    }
     this.toast('+ ' + ('boost' in got ? `${got.n} bonus` : rewardLabel(got)) + ('item' in got ? ' · équipé' : ''));
   }
+  /** Tout récupérer : les cases s'ouvrent en cascade, d'une alvéole à l'autre. */
   private claimAll() {
-    let n = 0;
-    for (let i = 0; i < TIERS.length; i++) for (const pr of [false, true]) if (claim(i, pr)) n++;
-    if (!n) return;
+    const list: [number, boolean][] = [];
+    for (let i = 0; i < TIERS.length; i++) for (const pr of [false, true]) if (claimable(i, pr)) list.push([i, pr]);
+    if (!list.length) return;
+    const step = Math.min(150, 1800 / list.length); let skin: Reward | null = null, n = 0;
     sfx.play('power');
-    this.cameras.main.flash(180, 255, 230, 150);
-    this.toast(`${n} récompense${n > 1 ? 's' : ''} récupérée${n > 1 ? 's' : ''} !`);
-    this.build();
+    list.forEach(([i, pr], k) => {
+      const got = claim(i, pr); if (!got) return; n++;
+      if ('item' in got && got.kind === 'skin' && !skin) skin = got;
+      const cell = this.cells.find(o => o.i === i && o.prem === pr);
+      this.time.delayedCall(k * step, () => {
+        sfx.play('coin'); if (!cell) return;
+        this.burst(cell.c); this.rise(cell.c, 'boost' in got ? `${got.n}×` : 'gems' in got ? `+${got.gems}` : 'frags' in got ? `+${got.frags}` : rewardLabel(got));
+        this.tweens.add({ targets: cell.c, scale: 1.3, duration: 120, yoyo: true });
+      });
+    });
+    this.time.delayedCall(list.length * step + 500, () => {
+      this.toast(`${n} récompense${n > 1 ? 's' : ''} récupérée${n > 1 ? 's' : ''} !`);
+      this.build();
+      const sk = skin as Reward | null; if (sk) this.grand(sk, () => undefined);
+    });
   }
 
   private lockMsg() {
