@@ -207,9 +207,12 @@ export class ChampionsScene extends Phaser.Scene {
     const p = RP[rar], x = 22, have = hasChamp(id), lvl = level(id), nc = nextCost(id);
     const tg = this.add.graphics(), lab = hd(this, 0, 79, RARITY[rar].label.toUpperCase(), 12).setOrigin(0, 0.5);
     bevel(tg, x, 67, lab.width + 18, 22, 8, p, 4); lab.setX(x + 9); this.children.bringToTop(lab);
-    const n = hd(this, x, 118, champName(id), 40).setOrigin(0, 0.5);
+    const n = hd(this, x, 114, champName(id), 38).setOrigin(0, 0.5);
     if (n.width > 200) n.setScale(200 / n.width);
-    text(this, x + 1, 147, ROLE[id] || 'Équilibré', 14, RARITY[rar].css).setOrigin(0, 0.5);
+    // Rôle : placé sous le nom d'après sa hauteur réelle (trait + ombre inclus), jamais en recouvrement, quel que soit le champion
+    const nameBottom = n.y + n.displayHeight / 2 - 4;
+    const rl = hd(this, x + 1, Math.max(nameBottom + 9, 144), ROLE[id] || 'Équilibré', 13, RARITY[rar].css).setOrigin(0, 0.5);
+    if (rl.width > 190) rl.setScale(190 / rl.width);
     // Compétences
     const y = 166, w = 190, h = 82, g = this.add.graphics();
     card3(g, x - 2, y, w, h, PAL.blue, { face: 0x2c2470, r: 14 });
