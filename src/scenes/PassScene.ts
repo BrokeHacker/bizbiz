@@ -248,6 +248,15 @@ export class PassScene extends Phaser.Scene {
       const st = this.add.star(sx, sy, 4, sz * 0.3, sz, cl).setAlpha(0); c.add(st);
       this.tweens.add({ targets: st, alpha: 1, scale: 1.5, angle: 45, duration: 550, yoyo: true, repeat: -1, delay: dl + (i % 5) * 160, repeatDelay: 700 });
     }
+    if (lockP) {
+      const z = this.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true }); c.add(z);
+      z.on('pointerup', () => {
+        if (this.dragged >= 10) return;
+        sfx.play('miss');
+        this.tweens.add({ targets: c, x: x + 5, duration: 50, yoyo: true, repeat: 3, onComplete: () => { c.x = x; } });
+        this.toast('🔒 Réservé au Bzz Pass Premium', '#ffd166', 'Débloque-le avec le bouton en bas !');
+      });
+    }
     if (can) {
       const bd = badge(this, 0, 0, '!', 0x5fd63b, 12); bd.g.setPosition(w * 0.3, -h * 0.32); bd.t.setPosition(w * 0.3 + bd.t.x, -h * 0.32 + bd.t.y); c.add([bd.g, bd.t]);
       this.tweens.add({ targets: c, y: y - 5, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: (i % 4) * 90 });
@@ -317,8 +326,9 @@ export class PassScene extends Phaser.Scene {
     this.build();
   }
 
-  private toast(s: string) {
-    const v = view(this), t = hd(this, (v.x0 + v.x1) / 2, v.y1 - 90, s, 26, '#7dffa8').setDepth(40);
-    this.tweens.add({ targets: t, y: v.y1 - 140, alpha: 0, duration: 1400, ease: 'Cubic.out', onComplete: () => t.destroy() });
+  private toast(s: string, col = '#7dffa8', sub?: string) {
+    const v = view(this), cx = (v.x0 + v.x1) / 2, t = hd(this, cx, v.y1 - 90, s, 26, col).setDepth(40);
+    const u = sub ? hd(this, cx, v.y1 - 62, sub, 16, '#ffffff').setDepth(40) : null;
+    this.tweens.add({ targets: [t, ...(u ? [u] : [])], y: '-=50', alpha: 0, delay: sub ? 900 : 0, duration: 1400, ease: 'Cubic.out', onComplete: () => { t.destroy(); u?.destroy(); } });
   }
 }
