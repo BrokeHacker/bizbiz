@@ -259,7 +259,7 @@ export class PassScene extends Phaser.Scene {
     if (lockP) this.taps.push({ x, y, w, h, fn: () => {
       sfx.play('miss');
       this.tweens.add({ targets: c, x: x + 5, duration: 50, yoyo: true, repeat: 3, onComplete: () => { c.x = x; } });
-      this.toast('Réservé au Bzz Pass Premium', '#ffd166', 'Débloque-le avec le bouton en bas !');
+      this.lockMsg();
     } });
     if (can) {
       const bd = badge(this, 0, 0, '!', 0x5fd63b, 12); bd.g.setPosition(w * 0.3, -h * 0.32); bd.t.setPosition(w * 0.3 + bd.t.x, -h * 0.32 + bd.t.y); c.add([bd.g, bd.t]);
@@ -327,6 +327,20 @@ export class PassScene extends Phaser.Scene {
     this.cameras.main.flash(180, 255, 230, 150);
     this.toast(`${n} récompense${n > 1 ? 's' : ''} récupérée${n > 1 ? 's' : ''} !`);
     this.build();
+  }
+
+  private lockMsg() {
+    const v = view(this), cx = (v.x0 + v.x1) / 2, cy = (v.y0 + v.y1) / 2 - 10, W = 400, H = 92;
+    const c = this.add.container(cx, cy).setDepth(60).setScale(0.6).setAlpha(0);
+    const g = this.add.graphics();
+    g.fillStyle(0x000000, 0.35).fillRoundedRect(-W / 2, -H / 2 + 6, W, H, 18);
+    g.fillStyle(OUT).fillRoundedRect(-W / 2 - 4, -H / 2 - 4, W + 8, H + 8, 20);
+    g.fillStyle(0xffd166).fillRoundedRect(-W / 2, -H / 2, W, H, 16);
+    g.fillStyle(0xfff4b8).fillRoundedRect(-W / 2 + 3, -H / 2 + 3, W - 6, H * 0.4, { tl: 13, tr: 13, bl: 4, br: 4 });
+    g.fillStyle(0x3a1a8a).fillRoundedRect(-W / 2 + 8, -H / 2 + 8, W - 16, H - 16, 11);
+    c.add([g, hd(this, 0, -16, 'Réservé au Bzz Pass Premium', 26, '#ffd166'), hd(this, 0, 20, 'Débloque-le avec le bouton en bas !', 18, '#ffffff')]);
+    this.tweens.add({ targets: c, scale: 1, alpha: 1, duration: 220, ease: 'Back.out' });
+    this.tweens.add({ targets: c, alpha: 0, y: cy - 20, delay: 1900, duration: 350, onComplete: () => c.destroy() });
   }
 
   private toast(s: string, col = '#7dffa8', sub?: string) {
