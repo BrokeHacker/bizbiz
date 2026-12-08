@@ -90,7 +90,7 @@ export class MenuScene extends Phaser.Scene {
 
   /** Première arrivée du jour sur le menu : la roue s'ouvre toute seule (une fois par jour). */
   private autoWheel() {
-    if (prologueState.now) return; // juste après le prologue : pas de roue (trop d'un coup)
+    return; // plus d'ouverture automatique : le cadre de la carte clignote à la place
     if (!wheelReady() || wheelAuto === today()) return;
     wheelAuto = today();
     this.time.delayedCall(7000, () => { if (this.scene.isActive() && !this.scene.isPaused()) { this.scene.launch('Wheel', { from: 'Menu' }); this.scene.pause(); } });
@@ -190,7 +190,14 @@ export class MenuScene extends Phaser.Scene {
     wg.setPosition(ix, mid); wheel.add(wg);
     this.tweens.add({ targets: wg, angle: 360, duration: ready ? 2600 : 14000, repeat: -1 });
     lines(wheel, 'Roue du jour', ready ? '1 tour gratuit !' : 'Reviens demain', ready ? '#7dffa8' : '#d9d3ff');
-    if (ready) this.badge(wheel, lw, th, '!');
+    if (ready) {
+      this.badge(wheel, lw, th, '!');
+      // Cadre doré qui clignote doucement tant que le tour gratuit du jour n'est pas pris
+      const fr = this.add.graphics();
+      fr.lineStyle(5, 0xffd166, 1).strokeRoundedRect(-lw / 2 - 2, -th / 2 - 2, lw + 4, th + 4, 20);
+      fr.setAlpha(0.15); wheel.add(fr);
+      this.tweens.add({ targets: fr, alpha: 0.95, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    }
     enter(wheel, -60);
 
     const tier = passTier(), xp = passState().xp % XP_PER_TIER, full = tier >= TIERS.length;
