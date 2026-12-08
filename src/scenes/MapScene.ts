@@ -80,7 +80,7 @@ export class ChaptersScene extends Phaser.Scene {
       const tg = this.add.graphics(), tgT = i === curI ? hd(this, 0, 0, 'EN COURS', 13) : null;
       const chk = s.done >= 10 ? this.add.graphics() : null;
       const go = () => this.scene.start('Map', { ch: ch.id });
-      const cta = gbtn(this, 0, 0, EW - 44, 56, s.next ? (s.done ? 'CONTINUER' : 'JOUER') : 'NIVEAUX', PAL.green, () => s.next ? this.scene.start('Brief', { id: s.next.id }) : go(), 26);
+      const cta = gbtn(this, 0, 0, EW - 44, 56, s.next ? (s.done ? 'CONTINUER' : 'JOUER') : 'NIVEAUX', PAL.green, go, 26);
       const nextT = hd(this, 0, 0, s.next ? `Niveau ${s.next.num} · ${clean(s.next.name)}` : '', 14, '#ffffff').setOrigin(0, 1);
       const zone = this.add.zone(0, top, 10, H).setOrigin(0).setInteractive({ useHandCursor: true });
       this.children.bringToTop(cta.c);
