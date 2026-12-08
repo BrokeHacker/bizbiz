@@ -658,7 +658,7 @@ export class World {
   crack(p: Person) {
     p.state = 'rage'; p.st = 0; p.hand = null; p.throwing = null; p.lvl++; p.cracked++; this.cracks++; this.lastCrack = p;
     this.say(p, pick(this.L.noLight ? LINES.rageWhisper : p.leaves ? LINES.leave : LINES.rage), 2.6);
-    if (p.protect === 'crack' && !this.pending) { this.pending = 'protect'; this.endT = 1.6; this.shake = 18; }
+    if (p.protect === 'crack' && !this.pending && !this.L.done?.(this)) { this.pending = 'protect'; this.endT = 1.6; this.shake = 18; }
     const pts = 1000 * this.combo; this.score += pts; this.float(p.x, p.y - 95, 'CRAQUAGE ! +' + pts, '#ff5d73', true);
     if (p.hsMax && p.headsetBack) { p.headset = p.hsMax; this.float(p.x, p.y + 80, 'Il remet son casque !', '#9be7ff'); }
     this.combo = Math.min(this.combo + 1, 5); this.comboT = 14; this.maxCombo = Math.max(this.maxCombo, this.combo); this.shake = 12; this.onSfx('rage');
@@ -803,7 +803,7 @@ export class World {
     if (p.awake) p.alert = Math.max(p.alert, 70);
     if (p.protect) this.protectMax = Math.max(this.protectMax, p.protect === 'wake' ? p.alert : p.annoy);
     if (p.state === 'sleep') {
-      if (p.alert >= 62 && p.protect === 'wake' && !this.pending) { this.pending = 'protect'; this.endT = 1.6; this.shake = 14; this.say(p, 'HEIN ?!'); }
+      if (p.alert >= 62 && p.protect === 'wake' && !this.pending && !this.L.done?.(this)) { this.pending = 'protect'; this.endT = 1.6; this.shake = 14; this.say(p, 'HEIN ?!'); }
       if (p.alert >= 62) { this.woke++; p.wokeOnce = true; if (p.sw > 0) { p.sw = 0; this.float(g.hx, g.hy - 50, 'Hein ? Où je suis ?', '#c9b8ec'); } p.state = 'awake'; p.slaps = this.rollSlaps(p); this.resetAtk(p, 0.2, 0.6); this.say(p, p.slaps ? pick(LINES.wake) : '…bof, flemme.'); this.onSfx('wake'); }
       else if (p.alert > 30 && p.bubT <= 0 && Math.random() < dt * 0.6) this.say(p, pick(LINES.grumble));
     } else if (p.state === 'awake') {
