@@ -858,14 +858,14 @@ export class LivesScene extends Phaser.Scene {
   constructor() { super('Lives'); }
   create(d: { from: string; onReady?: () => void }) {
     const k = lives(), full = k >= MAX_LIVES;
-    const { CX, py, pw, ph, g, c } = popup(this, full ? 'VIES AU MAX' : k ? 'TES VIES' : 'PLUS DE VIES !', PAL.red, 600, full && !d.onReady ? 230 : 380, 0.9);
+    const { CX, py, pw, ph, g, c } = popup(this, full ? 'VIES AU MAX' : k ? 'TES VIES' : 'PLUS DE VIES !', PAL.red, 600, full && !d.onReady ? 270 : 440, 0.9);
     const close = (ready = false) => {
       this.scene.stop(); this.scene.resume(d.from); this.scene.get(d.from).events.emit('shopClosed');
       if (ready && d.onReady) d.onReady();
     };
     c.add(closeIn(this, CX - pw / 2, py, pw, () => close(false)).c);
     // sortie de secours : retour au menu quoi qu'il arrive
-    if (d.from !== 'Menu') c.add(gbtn(this, CX - pw / 2 + 112, py + ph - 36, 190, 44, 'Retour au menu', PAL.grey, () => { this.scene.stop(); this.scene.stop(d.from); this.scene.start('Menu'); }, 15).c);
+    if (d.from !== 'Menu') c.add(gbtn(this, CX, py + ph - 40, 210, 44, 'Retour au menu', PAL.grey, () => { this.scene.stop(); this.scene.stop(d.from); this.scene.start('Menu'); }, 15).c);
     well(g, CX - 170, py + 40, 340, 74, 18, 0x2a2270);
     c.add(glowAt(this, CX, py + 77, 420, 140, 0xff5d73, 0.35));
     for (let i = 0; i < MAX_LIVES; i++) {
@@ -880,14 +880,14 @@ export class LivesScene extends Phaser.Scene {
     upd(); this.time.addEvent({ delay: 1000, loop: true, callback: upd });
     c.add(text(this, CX, py + 164, 'Une vie revient toutes les 20 min', 13, '#d9d3ff'));
     if (!full) {
-      const bw = (pw - 80) / 2, by = py + ph - 80;
+      const bw = (pw - 80) / 2, by = py + ph - 132;
       c.add(gbtn(this, CX - bw / 2 - 10, by, bw, 60, 'PUB · +1 VIE', PAL.blue, () => this.ad(() => { addLife(1); sfx.play('power'); close(true); }), 19).c);
       c.add(gbtnIco(this, CX + bw / 2 + 10, by, bw, 60, `LE PLEIN · ${bz(REFILL_PRICE)}`, PAL.green, () => {
         if (spend(REFILL_PRICE)) { addLife(MAX_LIVES); sfx.play('coin'); close(true); }
         else { this.scene.launch('Shop', { from: 'Lives', tab: 'gems', need: REFILL_PRICE }); this.scene.pause(); }
       }, 18).c);
       c.add(hd(this, CX + bw / 2 + 10, by + 44, `Tu as ${bz(save.gems)} Bzz`, 12, '#d9d3ff'));
-    } else if (d.onReady) c.add(gbtn(this, CX, py + ph - 70, 260, 60, 'JOUER', PAL.green, () => close(true), 24).c);
+    } else if (d.onReady) c.add(gbtn(this, CX, py + ph - 126, 260, 60, 'JOUER', PAL.green, () => close(true), 24).c);
     this.events.on('shopClosed', () => this.scene.restart(d));
   }
 
