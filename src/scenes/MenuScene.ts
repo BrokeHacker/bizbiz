@@ -93,7 +93,7 @@ export class MenuScene extends Phaser.Scene {
     if (prologueState.now) return; // juste après le prologue : pas de roue (trop d'un coup)
     if (!wheelReady() || wheelAuto === today()) return;
     wheelAuto = today();
-    this.time.delayedCall(450, () => { if (this.scene.isActive()) { this.scene.launch('Wheel', { from: 'Menu' }); this.scene.pause(); } });
+    this.time.delayedCall(7000, () => { if (this.scene.isActive() && !this.scene.isPaused()) { this.scene.launch('Wheel', { from: 'Menu' }); this.scene.pause(); } });
   }
 
   /** Quelqu'un t'a envoyé une souche : on propose de riposter. */
