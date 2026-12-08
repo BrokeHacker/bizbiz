@@ -111,7 +111,7 @@ export class GameScene extends Phaser.Scene {
       if (!mouse) touchSeen = true; else if (touchSeen) return;
       sfx.unlock();
       // Un doigt qui sert à un bouton ne pilote jamais le moustique (même s'il réutilise l'identifiant d'un ancien doigt).
-      if (!mouse && this.steer === p.id) this.steer = null;
+      if (!mouse && this.steer === p.id) { this.steer = null; JOY.on = false; JOY.dx = JOY.dy = 0; }
       const bb = BOOST_BTN.find(b => hit(p, b, 14)); if (bb) { boost(bb.id); return; }
       if (!mouse && inDash(p)) { this.dash(); return; }
       if (!mouse && inBiteZone(p)) { this.bite(); return; }
@@ -167,7 +167,7 @@ export class GameScene extends Phaser.Scene {
 
   private pauseGame() {
     const w = this.world; if (w.over || this.ended || this.scene.isActive('Settings')) return;
-    this.steer = null; sfx.buzz(0);
+    this.steer = null; JOY.on = false; JOY.dx = JOY.dy = 0; sfx.buzz(0);
     const L = w.L;
     this.scene.launch('Settings', { name: L.name, obj: L.objText(w), online: !!this.room,
       onResume: () => { if (!this.room) this.scene.resume(); },
@@ -225,6 +225,14 @@ export class GameScene extends Phaser.Scene {
   update(_t: number, dms: number) {
     const w = this.world;
     if (!w.over) {
+      // Filet de sécurité anti-joystick bloqué : le joystick n'est actif que si SON doigt est réellement posé.
+      if (JOY.on) {
+        const fp = this.steer === null ? undefined : this.input.manager.pointers.find(q => q.id === this.steer);
+        if (!fp || !fp.isDown) { this.steer = null; JOY.on = false; JOY.dx = JOY.dy = 0; const m = w.m; w.setTarget(m.x, m.y); }
+      } else if (this.steer !== null) {
+        const fp = this.input.manager.pointers.find(q => q.id === this.steer);
+        if (!fp || !fp.isDown) this.steer = null;
+      }
       w.joy = JOY.on ? joyVel(JOY.dx, JOY.dy, JOY.R) : null;
       w.update(Math.min(0.033, dms / 1000));
       sfx.buzz(w.buzzVol, w.buzzFreq * buzzMul());
