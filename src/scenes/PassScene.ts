@@ -3,7 +3,8 @@ import { W } from '../config';
 import { centerCam, view } from '../view';
 import { sfx } from '../audio';
 import { text } from '../ui';
-import { gbar, hd, PAL, OUT, backdrop, gbtn, closeBtn3, chip, fit, glowAt, softTex, badge, type Pal } from '../ui3';
+import { hd, PAL, OUT, backdrop, gbtn, backBtn3, chip, fit, glowAt, softTex, badge, type Pal } from '../ui3';
+import { save } from '../save';
 import { SEASON, TIERS, XP_PER_TIER, passState, passTier, claimable, claim, buyPremium, item, mosKey, rewardLabel, equipped, HD_CHAMPS, type Reward } from '../cosmetics';
 import { preview } from '../stylePreview';
 
@@ -43,31 +44,45 @@ export class PassScene extends Phaser.Scene {
     const ui = this.ui = this.add.container(0, 0).setDepth(10);
     const p = passState(), tier = passTier(), maxed = tier >= TIERS.length;
     const U = <O extends Phaser.GameObjects.GameObject>(o: O) => { ui.add(o); return o; };
+    const HEAD = 58, FOOT = 54, BAR = 0x2a1760;
+    let todo = 0;
+    for (let i = 0; i < TIERS.length; i++) for (const pr of [false, true]) if (TIERS[i][pr ? 1 : 0] && claimable(i, pr)) todo++;
 
-    // ---- En-tête ----
-    U(hd(this, L, Y0 + 26, 'BZZ PASS', 30, '#ff8a9a').setOrigin(0, 0.5));
+    // ---- Fond : lueur dorée + rayons autour de la zone de jeu ----
+    const bg = U(this.add.graphics()).setDepth(-5) as Phaser.GameObjects.Graphics;
+    ui.sendToBack(bg);
+    const gx0 = v.x0 + v.VW * 0.22, gy0b = Y0 + v.VH * 0.55;
+    for (let k = 0; k < 18; k++) { const a0 = (k / 18) * Math.PI * 2, a1 = a0 + 0.17, r = v.VW * 1.2; bg.fillStyle(0xffffff, 0.06).fillPoints([{ x: gx0, y: gy0b }, { x: gx0 + Math.cos(a0) * r, y: gy0b + Math.sin(a0) * r }, { x: gx0 + Math.cos(a1) * r, y: gy0b + Math.sin(a1) * r }], true); }
+    const glow = U(glowAt(this, v.x0 + v.VW * 0.5, Y0 + v.VH * 0.58, v.VW * 0.9, v.VH * 0.9, 0xffd166, 0.22)); ui.sendToBack(glow);
+
+    // ---- Barre du haut ----
+    const hb = U(this.add.graphics());
+    hb.fillStyle(OUT).fillRect(v.x0 - 40, Y0 - 40, v.VW + 80, HEAD + 40 + 4).fillStyle(BAR).fillRect(v.x0 - 40, Y0 - 40, v.VW + 80, HEAD + 40).fillStyle(0xffffff, 0.08).fillRect(v.x0 - 40, Y0 + HEAD - 5, v.VW + 80, 5);
+    const cy = Y0 + HEAD / 2 - 1;
+    U(backBtn3(this, L + 28, cy, () => this.close()).c);
+    const ttl = U(hd(this, L + 66, cy - 1, 'BZZ PASS', 32, '#ffd166').setOrigin(0, 0.5)) as Phaser.GameObjects.Text;
     const days = Math.max(0, Math.ceil((SEASON.ends - Date.now()) / 86400000));
-    U(hd(this, L, Y0 + 54, `${SEASON.name} · fin dans ${days} j`, 13, '#e4def9').setOrigin(0, 0.5));
-    const into = maxed ? XP_PER_TIER : p.xp - tier * XP_PER_TIER, gx = L + 220, gw = Math.max(160, R - 300 - gx - 40);
+    const s1 = U(hd(this, 0, cy - 9, SEASON.name.toUpperCase(), 14, '#d9d3ff').setOrigin(0, 0.5)) as Phaser.GameObjects.Text;
+    const s2 = U(hd(this, 0, cy + 10, `fin dans ${days} j`, 15, '#ffffff').setOrigin(0, 0.5)) as Phaser.GameObjects.Text;
+    const sx = L + 66 + ttl.displayWidth + 16; s1.x = sx; s2.x = sx;
+    const into = maxed ? XP_PER_TIER : p.xp - tier * XP_PER_TIER;
+    const tcx = sx + Math.max(s1.displayWidth, s2.displayWidth) + 34, ctr = this.gemsPill(R - 6, cy, U);
     const hg = U(this.add.graphics());
-    hg.fillStyle(OUT).fillCircle(gx, Y0 + 34, 24).fillStyle(0xae2138).fillCircle(gx, Y0 + 36, 21).fillStyle(0xff5166).fillCircle(gx, Y0 + 33, 20);
-    U(hd(this, gx, Y0 + 34, String(tier), 20));
-    gbar(hg, gx + 32, Y0 + 24, gw, 20, into / XP_PER_TIER, 0xff5166);
-    U(hd(this, gx + 32 + gw / 2, Y0 + 34, maxed ? 'MAX' : `${into} / ${XP_PER_TIER} XP`, 13));
-    U(text(this, gx + 32 + gw / 2, Y0 + 58, 'XP : victoire +20, chaque étoile +10, défaite +6', 11, '#d9d3ff'));
-    if (!p.premium) {
-      const pb = gbtn(this, R - 60 - 112, Y0 + 32, 210, 46, `PREMIUM · ${SEASON.price}`, PAL.yellow, () => { buyPremium(); sfx.play('power'); this.toast('Pass premium activé !'); this.build(); }, 16);
-      U(pb.c); this.tweens.add({ targets: pb.c, scale: 1.05, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    } else { const c = chip(this, R - 60 - 112, Y0 + 32, 'PREMIUM ACTIVÉ', PAL.yellow, 15); U(c.g); U(c.t); }
-    U(closeBtn3(this, R - 23, Y0 + 32, () => this.close()).c);
+    hg.fillStyle(OUT).fillCircle(tcx, cy, 22).fillStyle(0xae2138).fillCircle(tcx, cy + 2, 19).fillStyle(0xff5166).fillCircle(tcx, cy, 19).fillStyle(0xffffff, 0.35).fillEllipse(tcx - 3, cy - 10, 20, 6);
+    U(hd(this, tcx, cy - 1, String(tier), 20));
+    const bx = tcx + 24, bw = Math.max(120, ctr - 14 - bx);
+    hg.fillStyle(OUT).fillRoundedRect(bx, cy - 13, bw, 26, 7).fillStyle(0x1a1550).fillRoundedRect(bx + 3, cy - 10, bw - 6, 20, 5);
+    const fw = Math.max(8, (bw - 6) * Math.min(1, into / XP_PER_TIER));
+    hg.fillStyle(0xff5166).fillRoundedRect(bx + 3, cy - 10, fw, 20, 5).fillStyle(0xffffff, 0.38).fillRoundedRect(bx + 5, cy - 9, Math.max(4, fw - 4), 6, 3);
+    U(hd(this, bx + bw / 2, cy, maxed ? 'MAX' : `${into} / ${XP_PER_TIER} XP`, 14));
 
     // ---- La ruche : alvéoles hexagonales (premium au-dessus, gratuit en dessous), centrée en hauteur ----
-    const LAB = 132, TX0 = L + LAB, TX1 = R, top = Y0 + 84, bot = B - 62, avail = bot - top;
-    const h = Math.min(98, Math.floor(avail / 2.62)), w = Math.round(h * 1.16), zig = Math.round(h / 2), gy0 = Math.round(top + (avail - (2 * h + zig)) / 2);
+    const LAB = 138, TX0 = L + LAB, TX1 = R + 8, top = Y0 + HEAD + 10, bot = B - FOOT - 8, avail = bot - top;
+    const h = Math.min(108, Math.floor(avail / 2.56)), w = Math.round(h * 1.16), zig = Math.round(h / 2), gy0 = Math.round(top + (avail - (2 * h + zig)) / 2);
     this.tx0 = TX0;
-    const PITCH = Math.round(w * 0.75), n = TIERS.length, X0 = Math.round(w / 2) + 6, contentW = X0 + (n - 1) * PITCH + w / 2 + 60;
+    const PITCH = Math.round(w * 0.75), n = TIERS.length, X0 = Math.round(w / 2) + 6, contentW = X0 + (n - 1) * PITCH + w / 2 + 70;
     const tr = this.track = this.add.container(TX0, 0);
-    const mk = this.make.graphics({}, false); mk.fillStyle(0xffffff).fillRect(TX0, top - 14, TX1 - TX0, bot - top + 28);
+    const mk = this.make.graphics({}, false); mk.fillStyle(0xffffff).fillRect(TX0 - 4, top - 16, TX1 - TX0 + 4, bot - top + 30);
     tr.setMask(mk.createGeometryMask());
     this.minX = Math.min(TX0, TX1 - contentW);
     this.contentW = contentW; this.viewW = TX1 - TX0;
@@ -75,16 +90,14 @@ export class PassScene extends Phaser.Scene {
     const xOf = (i: number) => X0 + i * PITCH, yOfCol = (i: number) => gy0 + (i % 2 ? zig : 0);
 
     // Panneau fixe : le grand prix
-    const last = TIERS[n - 1][1], gpx = L + LAB / 2 - 4, gpy = Math.round((top + bot) / 2);
-    U(hd(this, gpx, gpy - h * 0.95, 'GRAND PRIX', 14, '#ffd166'));
-    if ('item' in last && last.kind === 'skin') {
-      const hdS = HD_CHAMPS[last.item] && this.textures.exists(HD_CHAMPS[last.item].tex);
-      U(fit(this.add.image(gpx, gpy - 4, hdS ? HD_CHAMPS[last.item].tex : mosKey('a', 2, last.item)), Math.min(96, h * 1.05)));
-    } else { const gc = this.capsule(last, n - 1, true, gpx, gpy - 4, true, false); U(gc); }
-    U(hd(this, gpx, gpy + h * 0.62, rewardLabel(last).toUpperCase(), 17));
-    U(hd(this, gpx, gpy + h * 0.62 + 20, `PALIER ${n}`, 12, '#ffe9a8'));
+    const last = TIERS[n - 1][1], gpx = L + LAB / 2 - 6, gpy = Math.round((top + bot) / 2);
+    const gg = U(glowAt(this, gpx, gpy - 4, h * 2.4, h * 2.4, 0xffd166, 0.55)); this.tweens.add({ targets: gg, alpha: 0.25, duration: 900, yoyo: true, repeat: -1 });
+    U(hd(this, gpx, gpy - h * 1.0, 'GRAND PRIX', 15, '#ffd166'));
+    const gi = U(fit(this.add.image(gpx, gpy - 2, 'item' in last && last.kind === 'skin' && this.textures.exists('patrick') ? 'patrick' : 'bzzlood'), Math.min(112, h * 1.08)));
+    this.tweens.add({ targets: gi, y: gi.y - 6, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    U(hd(this, gpx, gpy + h * 0.66, 'SKIN ' + rewardLabel(last).toUpperCase(), 17));
+    U(hd(this, gpx, gpy + h * 0.66 + 20, `PALIER ${n}`, 13, '#ffe9a8'));
 
-    let todo = 0;
     const hexPts = (cx: number, cy: number, ww: number, hh: number) => [
       new Phaser.Geom.Point(cx - ww / 2 + ww * 0.25, cy - hh / 2), new Phaser.Geom.Point(cx + ww / 2 - ww * 0.25, cy - hh / 2),
       new Phaser.Geom.Point(cx + ww / 2, cy), new Phaser.Geom.Point(cx + ww / 2 - ww * 0.25, cy + hh / 2),
@@ -93,41 +106,54 @@ export class PassScene extends Phaser.Scene {
       const x = xOf(i), yt = yOfCol(i), reached = i < tier, cur = i === tier;
       const [fr, pr] = TIERS[i];
       for (const [r, prem] of [[pr, true], [fr, false]] as const) {
-        const cy = yt + (prem ? h / 2 : h * 1.5), can = !!r && claimable(i, prem);
-        if (!r) { T(this.add.graphics()).fillStyle(OUT, 0.4).fillPoints(hexPts(x, cy, w - 6, h - 6), true); continue; }
-        if (can) todo++;
-        T(this.hexCell(r, i, prem, x, cy, w, h, reached, can, hexPts));
+        const cyh = yt + (prem ? h / 2 : h * 1.5), can = !!r && claimable(i, prem);
+        if (!r) { T(this.add.graphics()).fillStyle(OUT, 0.35).fillPoints(hexPts(x, cyh, w - 8, h - 8), true); continue; }
+        T(this.hexCell(r, i, prem, x, cyh, w, h, reached, can));
       }
       // Pastille du palier, à la jonction des deux alvéoles
-      const nb = T(this.add.graphics()).setDepth(3), rr = Math.round(h * 0.17) + (cur ? 2 : 0), ny = yt + h;
-      nb.fillStyle(OUT).fillCircle(x, ny, rr + 3).fillStyle(cur ? 0xffd166 : reached ? 0xff5166 : 0x4b2a9c).fillCircle(x, ny, rr);
-      const nt = T(hd(this, x, ny, String(i + 1), cur ? 15 : 13, cur ? '#2a1760' : '#ffffff')).setDepth(4);
-      if (cur) this.tweens.add({ targets: nb, alpha: 0.55, duration: 500, yoyo: true, repeat: -1 });
+      const nb = T(this.add.graphics()).setDepth(3), rr = 14 + (cur ? 2 : 0), ny = yt + h;
+      nb.fillStyle(OUT).fillCircle(x, ny, rr + 4).fillStyle(cur ? 0xffd166 : reached ? 0xff5166 : 0x4b2a9c).fillCircle(x, ny, rr).fillStyle(0xffffff, 0.3).fillEllipse(x - 2, ny - rr * 0.5, rr * 1.2, rr * 0.45);
+      T(hd(this, x, ny - 1, String(i + 1), cur ? 16 : 14, cur ? '#2a1760' : '#ffffff', cur ? { stroke: '#ffe9a8', strokeThickness: 2, shadow: undefined } : {})).setDepth(4);
+      if (cur) this.tweens.add({ targets: nb, alpha: 0.6, duration: 450, yoyo: true, repeat: -1 });
     }
-    // ---- Bas : barre de défilement + un seul gros bouton pour tout récupérer ----
-    const by = B - 32, cx = (L + R) / 2;
-    this.thumb = U(this.add.graphics()) as Phaser.GameObjects.Graphics; this.thumbRect = { x: L + 90, y: by + 22, w: R - L - 180 };
+    // Fondu à droite : la ruche continue
+    const fade = U(this.add.graphics()).setDepth(20) as Phaser.GameObjects.Graphics;
+    fade.fillGradientStyle(0x5a1f96, 0x5a1f96, 0x5a1f96, 0x5a1f96, 0, 1, 0, 1).fillRect(R - 18, top - 16, 40, bot - top + 30);
+
+    // ---- Barre du bas : premium, défilement, récupérer tout ----
+    const fb = U(this.add.graphics()), fy = B - FOOT, fcy = fy + FOOT / 2 + 1;
+    fb.fillStyle(OUT).fillRect(v.x0 - 40, fy - 4, v.VW + 80, FOOT + 44).fillStyle(BAR).fillRect(v.x0 - 40, fy, v.VW + 80, FOOT + 40);
+    let leftEnd: number;
+    if (!p.premium) {
+      const pb = gbtn(this, L + 138, fcy - 2, 262, 40, `DÉBLOQUER PREMIUM · ${SEASON.price}`, PAL.yellow, () => { buyPremium(); sfx.play('power'); this.toast('Pass premium activé !'); this.build(); }, 17); U(pb.c);
+      this.tweens.add({ targets: pb.c, scale: 1.04, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); leftEnd = L + 276;
+    } else { const c = chip(this, L + 90, fcy - 2, 'PREMIUM ACTIVÉ', PAL.yellow, 16, 170); U(c.g); U(c.t); leftEnd = L + 180; }
+    let rightStart = R;
     if (todo > 0) {
-      const gb = gbtn(this, cx, by - 4, 300, 48, `TOUT RÉCUPÉRER · ${todo}`, PAL.green, () => this.claimAll(), 20); U(gb.c);
-      this.tweens.add({ targets: gb.c, scale: 1.05, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    } else if (!maxed) {
-      U(hd(this, cx, by - 4, `Encore ${XP_PER_TIER - into} XP pour le palier ${tier + 1} · joue une mission !`, 16, '#e4def9'));
-    } else U(hd(this, cx, by - 4, 'Pass terminé, bravo !', 18, '#ffe27a'));
-    const go = (d: number) => this.scrollTo(this.track.x + d * PITCH * 4, true);
-    U(gbtn(this, L + 40, by - 4, 56, 44, '‹', PAL.blue, () => go(1), 24).c);
-    U(gbtn(this, R - 40, by - 4, 56, 44, '›', PAL.blue, () => go(-1), 24).c);
-    const S = PITCH, xOfFocus = xOf;
+      const gb = gbtn(this, R - 100, fcy - 2, 200, 40, `TOUT RÉCUPÉRER · ${todo}`, PAL.green, () => this.claimAll(), 16); U(gb.c);
+      this.tweens.add({ targets: gb.c, scale: 1.05, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); rightStart = R - 214;
+    } else { const t = U(hd(this, R, fcy - 1, maxed ? 'Pass terminé, bravo !' : `+${XP_PER_TIER - into} XP pour le palier ${tier + 1}`, 14, '#d9d3ff').setOrigin(1, 0.5)) as Phaser.GameObjects.Text; rightStart = R - t.displayWidth - 14; }
+    this.thumb = U(this.add.graphics()) as Phaser.GameObjects.Graphics; this.thumbRect = { x: leftEnd + 16, y: fcy - 7, w: Math.max(60, rightStart - leftEnd - 32) };
 
     // ---- Défilement au doigt ----
-    const zone = this.add.zone(TX0, top - 14, TX1 - TX0, bot - top + 28).setOrigin(0).setInteractive(); ui.add(zone); zone.setDepth(-1);
+    const zone = this.add.zone(TX0, top - 16, TX1 - TX0, bot - top + 30).setOrigin(0).setInteractive(); ui.add(zone); zone.setDepth(-1);
     zone.on('pointerdown', (pt: Phaser.Input.Pointer) => { this.dragX = pt.x; this.dragStart = this.track.x; this.dragged = 0; });
     ui.sendToBack(zone);
-    // Position : là où ça se passe (première récompense à prendre, sinon le moustique)
     let focus = tier; for (let i = 0; i < n; i++) if (claimable(i, false) || claimable(i, true)) { focus = i; break; }
-    const want = TX0 + (TX1 - TX0) * 0.4 - xOfFocus(focus);
+    const want = TX0 + (TX1 - TX0) * 0.4 - xOf(focus);
     this.scrollTo(keep ?? want, false);
     if (first && keep === null) { this.track.x = Phaser.Math.Clamp(want + 300, this.minX, TX0); this.scrollTo(want, true); }
   }
+
+  /** Compteur de Bzz (en haut à droite) ; renvoie son bord gauche. */
+  private gemsPill(rx: number, cy: number, U: <O extends Phaser.GameObjects.GameObject>(o: O) => O) {
+    const str = String(save.gems).replace(/\B(?=(\d{3})+(?!\d))/g, ' '), t = hd(this, rx - 12, cy - 1, str, 20, '#ffffff').setOrigin(1, 0.5);
+    const wd = t.displayWidth + 44, x = rx - wd, g = U(this.add.graphics()) as Phaser.GameObjects.Graphics;
+    g.fillStyle(OUT).fillRoundedRect(x, cy - 18, wd, 36, 18); g.fillStyle(0x1a1550).fillRoundedRect(x + 3, cy - 15, wd - 6, 30, 15);
+    U(t); U(fit(this.add.image(x + 20, cy, 'globule'), 28));
+    return x;
+  }
+
   update() {
     const t = this.thumb; if (!t || !this.track) return;
     const { x, y, w } = this.thumbRect, tw = Math.min(1, this.viewW / this.contentW), range = Math.max(1, this.tx0 - this.minX), p = range ? (this.tx0 - this.track.x) / range : 0;
@@ -141,34 +167,41 @@ export class PassScene extends Phaser.Scene {
   }
 
   /** Une alvéole hexagonale de récompense, dessinée autour de (x, y). */
-  private hexCell(r: Reward, i: number, prem: boolean, x: number, y: number, w: number, h: number, reached: boolean, can: boolean, hexPts: (cx: number, cy: number, ww: number, hh: number) => Phaser.Geom.Point[]) {
+  private hexCell(r: Reward, i: number, prem: boolean, x: number, y: number, w: number, h: number, reached: boolean, can: boolean) {
     const p = passState(), got = !!p.got[`${i}${prem ? 'p' : 'f'}`], lockP = prem && !p.premium, cos = 'item' in r;
     const c = this.add.container(x, y), g = this.add.graphics(); c.add(g);
-    const base = cos ? 0xd4811e : prem ? 0x7a3fd1 : 0x2f7fd8, lite = cos ? 0xffd166 : prem ? 0xb86bff : 0x5db8ff;
-    const rim = can ? 0x7dff6a : got ? OUT : reached ? 0xffd166 : OUT;
-    const P = (ww: number, hh: number) => hexPts(0, 0, ww, hh);
-    g.fillStyle(rim).fillPoints(P(w - 2, h - 2), true);
-    g.fillStyle(base).fillPoints(P(w - 10, h - 10), true);
-    const q = P(w - 10, h - 10); g.fillStyle(lite, 0.9).fillPoints([q[0], q[1], q[2], new Phaser.Geom.Point(q[5].x, q[5].y)], true);
-    g.fillStyle(base).fillPoints(P(w - 22, h - 20), true);
-    g.fillStyle(0xffffff, 0.16).fillPoints([P(w - 22, h - 20)[0], P(w - 22, h - 20)[1], new Phaser.Geom.Point(P(w - 22, h - 20)[2].x - 6, P(w - 22, h - 20)[2].y - 6), new Phaser.Geom.Point(P(w - 22, h - 20)[5].x + 6, P(w - 22, h - 20)[5].y - 6)], true);
-    if (can) { const gw = glowAt(this, 0, 0, w * 1.5, h * 1.5, 0x7dff6a, 0.8); c.addAt(gw, 0); this.tweens.add({ targets: gw, alpha: 0.25, duration: 520, yoyo: true, repeat: -1 }); }
-    const isz = h * 0.4, iy = -h * 0.1;
+    const base = cos ? 0xd4811e : prem ? 0x7a3fd1 : 0x2f7fd8, lite = cos ? 0xffd166 : prem ? 0xb86bff : 0x5db8ff, dark = cos ? 0xa85d10 : prem ? 0x5a2aa8 : 0x1f5fb0;
+    const rim = can ? 0x7dff6a : !prem && reached ? 0xffd166 : OUT;
+    // tranche de l'hexagone entre deux hauteurs relatives (0 = haut, 1 = bas)
+    const slice = (ww: number, hh: number, t1: number, t2: number) => {
+      const hw = (t: number) => ww * (t <= 0.5 ? 0.25 + 0.5 * t : 0.25 + 0.5 * (1 - t)), ys = [t1, ...[0.5].filter(m => m > t1 && m < t2), t2];
+      return [...ys.map(t => new Phaser.Geom.Point(-hw(t), (t - 0.5) * hh)), ...ys.reverse().map(t => new Phaser.Geom.Point(hw(t), (t - 0.5) * hh))];
+    };
+    g.fillStyle(rim).fillPoints(slice(w - 2, h - 2, 0, 1), true);
+    const bw = w - 12, bh = h - 12;
+    g.fillStyle(dark).fillPoints(slice(bw, bh, 0, 1), true);
+    g.fillStyle(base).fillPoints(slice(bw, bh, 0, 0.86), true);
+    g.fillStyle(lite).fillPoints(slice(bw, bh, 0, 0.4), true);
+    g.fillStyle(0xffffff, 0.3).fillPoints(slice(bw - 8, bh - 4, 0.04, 0.13), true);
+    if (can) { const gw = glowAt(this, 0, 0, w * 1.6, h * 1.6, 0x7dff6a, 0.8); c.addAt(gw, 0); this.tweens.add({ targets: gw, alpha: 0.2, duration: 520, yoyo: true, repeat: -1 }); }
+    const isz = h * 0.47, iy = -h * 0.12, ICO: Record<string, number> = { trail: 13, crack: 11, win: 11, chest: 12 };
+    const sheet = (k: string) => { const im = this.add.image(0, iy, 'pass_ico', ICO[k] ?? 14); im.setScale(isz / 64); return im; };
     if ('gems' in r) c.add(fit(this.add.image(0, iy, 'globule'), isz));
     else if ('boost' in r) c.add(fit(this.add.image(0, iy, 'bb_' + r.boost), isz));
-    else if ('frags' in r) c.add(fit(this.add.image(0, iy, 'bzzlood'), isz * 0.95));
-    else if (r.kind === 'skin') c.add(fit(this.add.image(0, iy, mosKey('a', 2, r.item)), isz * 1.3));
-    else for (const o of preview(this, item(r.item, r.kind), 0, iy, 0.36)) c.add(o);
-    const lab = 'boost' in r ? `${r.n}×` : 'gems' in r ? String(r.gems) : 'frags' in r ? `${r.frags}` : rewardLabel(r);
-    c.add(hd(this, 0, h * 0.28, lab, cos ? 12 : 15, '#ffffff'));
+    else if ('frags' in r) c.add(fit(this.add.image(0, iy, 'bzzlood'), isz * 1.05));
+    else if (r.kind === 'skin') c.add(fit(this.add.image(0, iy, mosKey('a', 2, r.item)), isz * 1.35));
+    else c.add(sheet(r.kind));
+    const lab = 'boost' in r ? `${r.n}×` : 'gems' in r ? String(r.gems) : 'frags' in r ? `+${r.frags}` : rewardLabel(r);
+    c.add(hd(this, 0, h * 0.2, lab, cos ? 14 : 18, '#ffffff'));
     if (got) {
-      g.fillStyle(0x14112a, 0.55).fillPoints(P(w - 10, h - 10), true);
-      const ck = this.add.graphics(), kx = w * 0.26, ky = -h * 0.28; ck.fillStyle(OUT).fillCircle(kx, ky, 12).fillStyle(0x5fd63b).fillCircle(kx, ky, 9)
-        .lineStyle(3, 0xffffff).beginPath().moveTo(kx - 4, ky).lineTo(kx - 1, ky + 3).lineTo(kx + 5, ky - 4).strokePath(); c.add(ck);
-    } else if (lockP) c.add(fit(this.add.image(w * 0.26, -h * 0.28, 'lock'), 20));
-    else if (!reached) c.setAlpha(0.85);
+      g.fillStyle(0x14112a, 0.6).fillPoints(slice(bw, bh, 0, 1), true);
+      const ck = this.add.graphics(), kx = 0, ky = -h * 0.02; ck.fillStyle(OUT).fillCircle(kx, ky, 17).fillStyle(0x5fd63b).fillCircle(kx, ky, 13)
+        .lineStyle(4, 0xffffff).beginPath().moveTo(kx - 6, ky).lineTo(kx - 1, ky + 5).lineTo(kx + 7, ky - 6).strokePath(); c.add(ck);
+    } else if (lockP) {
+      const lk = this.add.graphics(); lk.fillStyle(OUT).fillCircle(w * 0.27, -h * 0.3, 12); c.add(lk); c.add(fit(this.add.image(w * 0.27, -h * 0.3, 'lock'), 17));
+    } else if (!reached && !can) c.setAlpha(0.92);
     if (can) {
-      const bd = badge(this, 0, 0, '!', 0x5fd63b, 12); bd.g.setPosition(w * 0.28, -h * 0.3); bd.t.setPosition(w * 0.28 + bd.t.x, -h * 0.3 + bd.t.y); c.add([bd.g, bd.t]);
+      const bd = badge(this, 0, 0, '!', 0x5fd63b, 12); bd.g.setPosition(w * 0.3, -h * 0.32); bd.t.setPosition(w * 0.3 + bd.t.x, -h * 0.32 + bd.t.y); c.add([bd.g, bd.t]);
       this.tweens.add({ targets: c, y: y - 5, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: (i % 4) * 90 });
       const z = this.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true }); c.add(z);
       z.on('pointerup', () => { if (this.dragged < 10) this.claimOne(i, prem, c); });
@@ -237,7 +270,7 @@ export class PassScene extends Phaser.Scene {
   }
 
   private toast(s: string) {
-    const t = hd(this, W / 2, 470, s, 26, '#7dffa8').setDepth(40);
-    this.tweens.add({ targets: t, y: 420, alpha: 0, duration: 1400, ease: 'Cubic.out', onComplete: () => t.destroy() });
+    const v = view(this), t = hd(this, (v.x0 + v.x1) / 2, v.y1 - 90, s, 26, '#7dffa8').setDepth(40);
+    this.tweens.add({ targets: t, y: v.y1 - 140, alpha: 0, duration: 1400, ease: 'Cubic.out', onComplete: () => t.destroy() });
   }
 }
