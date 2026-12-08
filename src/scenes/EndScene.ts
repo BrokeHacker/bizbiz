@@ -428,7 +428,7 @@ export class EndScene extends Phaser.Scene {
       else if (l.k === 'boost') ic.add(this.add.image(0, 0, 'b_' + l.id).setScale(0.6 * k));
       else if (l.k === 'life') ic.add(this.add.image(0, 0, 'heart').setScale(0.9 * k));
       else if (l.k === 'xp') { const g = this.add.graphics(), p = Math.max(2, Math.round(5 * k)); g.fillStyle(0x1a1530, 1); pxRect(g, -4 * p, -3 * p, 8 * p, 6 * p, p); g.fillStyle(0xff5d73, 1); pxRect(g, -4 * p + p, -3 * p + p, 6 * p, 4 * p, p); g.fillStyle(0xffffff, 0.45).fillRect(-3 * p, -2 * p, 4 * p, p / 2 > 1 ? Math.round(p / 2) : 1); ic.add([g, pxText(this, 0, 1, 'XP', Math.round(15 * k), '#1a1530', { stroke: undefined, strokeThickness: 0, shadow: undefined })]); }
-      else if (l.k === 'frags') ic.add([this.add.image(0, 0, mosKey('a', 2, l.id)).setScale(0.9 * k), this.pxDrop(15 * k, 11 * k, 7 * k)]);
+      else if (l.k === 'frags') ic.add([this.add.image(0, 0, mosKey('a', 2, l.id)).setScale(0.9 * k), fit(this.add.image(15 * k, 6 * k, 'bzzlood'), 22 * k)]);
       else for (const o of preview(this, l.item, 0, 0, 0.45 * k)) ic.add(o);
       return ic;
     };

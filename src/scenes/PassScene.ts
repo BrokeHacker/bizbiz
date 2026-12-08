@@ -155,7 +155,7 @@ export class PassScene extends Phaser.Scene {
     const isz = R0 * 1.25;
     if ('gems' in r) c.add(fit(this.add.image(0, 0, 'globule'), isz));
     else if ('boost' in r) c.add(fit(this.add.image(0, 0, 'bb_' + r.boost), isz));
-    else if ('frags' in r) c.add(fit(this.add.image(0, 0, 'drop'), isz * 0.9));
+    else if ('frags' in r) c.add(fit(this.add.image(0, 0, 'bzzlood'), isz * 0.9));
     else if (r.kind === 'skin') c.add(fit(this.add.image(0, 0, mosKey('a', 2, r.item)), isz * 1.3));
     else for (const o of preview(this, item(r.item, r.kind), 0, 0, 0.42)) c.add(o);
     const lab = 'boost' in r ? `${r.n}×` : 'gems' in r ? String(r.gems) : 'frags' in r ? `${r.frags}` : rewardLabel(r);

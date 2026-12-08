@@ -353,7 +353,7 @@ export class ShopScene extends Phaser.Scene {
         const now = Math.min(1, frags(id) / nc.frags), after = Math.min(1, (frags(id) + best) / nc.frags);
         if (!ready && after > now) { const gp = add(this.add.graphics()); gp.fillStyle(0xffffff, 0.85).fillRoundedRect(bx + bw * now, by, Math.max(6, bw * (after - now)), 22, 10); this.tweens.add({ targets: gp, alpha: 0.25, duration: 700, yoyo: true, repeat: -1 }); }
         add(hd(this, scx + 12, by + 10, `${frags(id)} / ${nc.frags}`, 14));
-        const dr = add(fit(this.add.image(bx - 6, by + 10, 'drop'), 34)); this.tweens.add({ targets: dr, scale: dr.scale * 1.15, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+        const dr = add(fit(this.add.image(bx - 6, by + 10, 'bzzlood'), 34)); this.tweens.add({ targets: dr, scale: dr.scale * 1.15, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
         if (ready && multi) {
           const ub = add(gbtn(this, scx, y + ch - 34, sw - 30, 48, `NIVEAU ${level(id) + 1} ↑`, PAL.green, () => { const fr = this.from; this.scene.stop(fr); this.scene.start('Champions', { id }); }, 18).c);
           this.tweens.add({ targets: ub, scale: 1.06, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
@@ -389,7 +389,7 @@ export class ShopScene extends Phaser.Scene {
           const rows = nd === 1 ? [1] : nd === 3 ? [1, 2] : [1, 2, 3], ds = Math.min(34, tW / 3.4) * (nd === 1 ? 1.3 : 1);
           rows.forEach((cnt, r) => { for (let q = 0; q < cnt; q++) {
             const dx = tcx + (q - (cnt - 1) / 2) * ds * 0.78, dy = py - (rows.length - 1) * ds * 0.36 + r * ds * 0.62;
-            const d = add(fit(this.add.image(dx, dy, 'drop'), ds)); if (done) d.setAlpha(0.35);
+            const d = add(fit(this.add.image(dx, dy, 'bzzlood'), ds)); if (done) d.setAlpha(0.35);
             else this.tweens.add({ targets: d, y: dy - 4, duration: 600 + q * 90 + r * 70, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: (q + r) * 120 });
           } });
           add(hd(this, tcx, ty + tH * 0.68, `+${o.n}`, Math.min(30, tW / 3.6), done ? '#c9c3ee' : '#ff5d73')).setAlpha(done ? 0.6 : 1);

@@ -268,7 +268,7 @@ export class ChampionsScene extends Phaser.Scene {
           this.tweens.add({ targets: gp, alpha: 0.2, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
         }
         hd(this, bx + bw2 / 2 + 8, py - 1, `${n2} / ${nc.frags}  →  NIV ${lvl + 1}`, 12);
-        fit(this.add.image(bx - 2, py, 'drop'), 28);
+        fit(this.add.image(bx - 2, py, 'bzzlood'), 28);
       }
     }
     const by = 166;
@@ -331,7 +331,7 @@ export class ChampionsScene extends Phaser.Scene {
     const n = feed(id); if (!n || !this.root) return;
     sfx.play('coin'); this.input.enabled = false;
     for (let k = 0; k < Math.min(8, 3 + Math.floor(n / 4)); k++) {
-      const d = fit(this.add.image(362 + Phaser.Math.Between(-50, 50), 40, 'drop'), 26).setAlpha(0); this.root.add(d);
+      const d = fit(this.add.image(362 + Phaser.Math.Between(-50, 50), 40, 'bzzlood'), 26).setAlpha(0); this.root.add(d);
       this.tweens.add({ targets: d, y: 200 + Phaser.Math.Between(-10, 20), alpha: { from: 1, to: 0.9 }, duration: 420, delay: k * 60, ease: 'Quad.in', onComplete: () => {
         d.destroy(); if (k === 0) sfx.play('bite');
       } });
@@ -357,7 +357,7 @@ export class ChampionsScene extends Phaser.Scene {
     ];
     let y = y0 + 70;
     rows.forEach(([a, b]) => {
-      objs.push(fit(this.add.image(L + 10, y + 10, 'drop'), 22).setDepth(51));
+      objs.push(fit(this.add.image(L + 10, y + 10, 'bzzlood'), 22).setDepth(51));
       objs.push(hd(this, L + 30, y, a, 17, '#ffe27a').setOrigin(0, 0).setDepth(51));
       const tb = text(this, L + 30, y + 22, b, 14, '#e4def9', { align: 'left', lineSpacing: 2 }).setOrigin(0, 0).setDepth(51); objs.push(tb);
       y += 32 + tb.height;
