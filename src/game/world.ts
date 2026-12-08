@@ -1,4 +1,4 @@
-import { throwSpeedMul, wakeMul } from '../data/balance';
+import { throwSpeedMul, wakeMul, atkGap } from '../data/balance';
 import { PLACES } from '../data/places';
 import { power, type Power } from '../champions';
 import { equipped } from '../cosmetics';
@@ -632,6 +632,15 @@ export class World {
   }
 
   /* ---------- Se lever / marcher ---------- */
+  /** Une seule attaque de dormeur à la fois (claque, lancer ou lever), avec une pause entre deux : lisibilité avant tout. */
+  atkCd = 0; private wasAct = false;
+  private actingNow(except?: Person) { return this.people.some(q => q !== except && !q.out && (q.throwing || q.hand || q.pose === 'rising')); }
+  private atkFree(p: Person) { return this.atkCd <= 0 && !this.actingNow(p); }
+  private atkTick(dt: number) {
+    const act = this.actingNow();
+    if (this.wasAct && !act) this.atkCd = atkGap(this.L.ch);
+    this.wasAct = act; if (this.atkCd > 0) this.atkCd -= dt;
+  }
   getUp(p: Person) {
     p.pose = 'rising'; p.poseT = 0; const s = this.upSpot(p); p.sx = s.x; p.sy = s.y; p.upT = 0; if (!p.exposed) p.exposedT = 0;
     this.say(p, pick(LINES.getUp), 1.4); this.onSfx('wake');
@@ -832,7 +841,7 @@ export class World {
       if (p.throwing) this.updThrow(p, dt);
       else if (!p.hand) {
         if (!busy) {
-          const bp = this.bodyPos(p), reach = this.light > 0 ? 520 : (standing ? 200 : 285), d = dist(m.x, m.y, bp.x, bp.y), ready = m.dead <= 0 && !this.hid(m) && p.st > p.pause && this.here(p);
+          const bp = this.bodyPos(p), reach = this.light > 0 ? 520 : (standing ? 200 : 285), d = dist(m.x, m.y, bp.x, bp.y), ready = m.dead <= 0 && !this.hid(m) && p.st > p.pause && this.here(p) && this.atkFree(p);
           if (p.slaps <= 0 && p.awake) {
             // Éveillé en permanence : il reprend des forces au lieu de se rendormir.
             if (standing) p.pose = 'returning';
@@ -1052,7 +1061,7 @@ export class World {
     for (const p of this.people) { this.use(this.nearest(p.x, p.y)); this.updPerson(p, dt); }
     // Lampes, vent, lampe torche, bébé : un moustique par image (à tour de rôle) en ligne.
     this.use(n > 1 ? this.cyc++ % n : 0);
-    this.updProj(dt); this.updTorch(dt); this.updBaby(dt); this.updEnv(dt);
+    this.atkTick(dt); this.updProj(dt); this.updTorch(dt); this.updBaby(dt); this.updEnv(dt);
     this.use(this.me);
     if (this.brawl) this.updBrawl(dt);
     this.updRest(dt);
