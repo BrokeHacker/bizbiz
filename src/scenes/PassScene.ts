@@ -6,11 +6,9 @@ import { text } from '../ui';
 import { gbar, hd, PAL, OUT, backdrop, gbtn, closeBtn3, chip, fit, glowAt, softTex, badge, type Pal } from '../ui3';
 import { SEASON, TIERS, XP_PER_TIER, passState, passTier, claimable, claim, buyPremium, item, mosKey, rewardLabel, equipped, HD_CHAMPS, type Reward } from '../cosmetics';
 import { preview } from '../stylePreview';
-import { mosquitoHover } from '../hover';
-import { liveAntennae } from '../antenna';
 
-/** Bzz Pass : le tube de Bzzlood. L'XP remplit un gros tube de sang que le moustique aspire ;
- *  les récompenses premium pendent au-dessus, les gratuites en dessous. On fait défiler au doigt. */
+/** Bzz Pass : la ruche. Des alvéoles hexagonales en quinconce (premium au-dessus, gratuit en dessous), centrées en hauteur ;
+ *  le grand prix est fixé à gauche. On fait défiler au doigt. */
 export class PassScene extends Phaser.Scene {
   constructor() { super('Pass'); }
   landscapeReady = true;
@@ -18,7 +16,8 @@ export class PassScene extends Phaser.Scene {
   private track!: Phaser.GameObjects.Container;
   private ui: Phaser.GameObjects.Container | null = null;
   private minX = 0; private scroll = 0;
-  private STEP = 96;
+  private tx0 = 0; private contentW = 1; private viewW = 1;
+  private thumb: Phaser.GameObjects.Graphics | null = null; private thumbRect = { x: 0, y: 0, w: 1 };
 
   create(d: { from: string }) {
     this.from = d.from;
@@ -29,7 +28,7 @@ export class PassScene extends Phaser.Scene {
     this.input.on('pointermove', (pt: Phaser.Input.Pointer) => {
       if (this.dragX === null || !pt.isDown || !this.track) return;
       const d = (pt.x - this.dragX) / this.cameras.main.zoom; this.dragged = Math.max(this.dragged, Math.abs(d));
-      this.track.x = Phaser.Math.Clamp(this.dragStart + d, this.minX, view(this).x0 + 18 + 96);
+      this.track.x = Phaser.Math.Clamp(this.dragStart + d, this.minX, this.tx0);
     });
     this.input.on('pointerup', () => (this.dragX = null));
     this.build(true);
@@ -62,80 +61,119 @@ export class PassScene extends Phaser.Scene {
     } else { const c = chip(this, R - 60 - 112, Y0 + 32, 'PREMIUM ACTIVÉ', PAL.yellow, 15); U(c.g); U(c.t); }
     U(closeBtn3(this, R - 23, Y0 + 32, () => this.close()).c);
 
-    // ---- Piste défilante ----
-    const LAB = 96, TX0 = L + LAB, TX1 = R, top = Y0 + 84, bot = B - 70, ty = Math.round((top + bot) / 2);
-    const S = this.STEP, X0 = 56, n = TIERS.length, contentW = X0 + (n + 0.6) * S;
+    // ---- La ruche : alvéoles hexagonales (premium au-dessus, gratuit en dessous), centrée en hauteur ----
+    const LAB = 132, TX0 = L + LAB, TX1 = R, top = Y0 + 84, bot = B - 62, avail = bot - top;
+    const h = Math.min(98, Math.floor(avail / 2.62)), w = Math.round(h * 1.16), zig = Math.round(h / 2), gy0 = Math.round(top + (avail - (2 * h + zig)) / 2);
+    this.tx0 = TX0;
+    const PITCH = Math.round(w * 0.75), n = TIERS.length, X0 = Math.round(w / 2) + 6, contentW = X0 + (n - 1) * PITCH + w / 2 + 60;
     const tr = this.track = this.add.container(TX0, 0);
-    const mk = this.make.graphics({}, false); mk.fillStyle(0xffffff).fillRect(TX0, top - 10, TX1 - TX0, bot - top + 20);
+    const mk = this.make.graphics({}, false); mk.fillStyle(0xffffff).fillRect(TX0, top - 14, TX1 - TX0, bot - top + 28);
     tr.setMask(mk.createGeometryMask());
     this.minX = Math.min(TX0, TX1 - contentW);
+    this.contentW = contentW; this.viewW = TX1 - TX0;
     const T = <O extends Phaser.GameObjects.GameObject>(o: O) => { tr.add(o); return o; };
-    const xOf = (i: number) => X0 + (i + 1) * S, fillX = Math.min(xOf(n - 1), X0 + (p.xp / XP_PER_TIER) * S);
-    // Libellés de rangées (fixes)
-    const lbl = (y: number, s: string, c: Pal) => { const k = chip(this, L + LAB / 2 - 6, y, s, c, 12); U(k.g); U(k.t); };
-    const yP = ty - 104, yF = ty + 92;
-    lbl(yP, 'PREMIUM', PAL.yellow); lbl(yF, 'GRATUIT', PAL.blue);
-    // Tube
-    const g = T(this.add.graphics());
-    g.fillStyle(OUT).fillRoundedRect(X0 - 30, ty - 27, contentW - X0 + 50, 54, 27).fillStyle(0x2a2270).fillRoundedRect(X0 - 26, ty - 23, contentW - X0 + 42, 46, 23);
-    const fg = T(this.add.graphics());
-    fg.fillStyle(0xc8102e).fillRoundedRect(X0 - 22, ty - 19, fillX - X0 + 22, 38, 19).fillStyle(0xff4d6d).fillRoundedRect(X0 - 22, ty - 19, fillX - X0 + 22, 28, { tl: 19, tr: 19, bl: 6, br: 6 })
-      .fillStyle(0xff9fab, 0.8).fillRoundedRect(X0 - 12, ty - 14, Math.max(0, fillX - X0), 6, 3);
-    const gl = T(this.add.graphics()); gl.fillStyle(0xffffff, 0.16).fillRoundedRect(X0 - 20, ty - 18, contentW - X0 + 30, 8, 4);
-    // Bulles qui remontent dans le sang
-    this.time.addEvent({ delay: 260, loop: true, callback: () => {
-      if (!tr.active || fillX < X0 + 20) return;
-      const b = T(this.add.circle(X0 + Math.random() * (fillX - X0), ty + 12, 2 + Math.random() * 4, 0xffb3c1, 0.85));
-      this.tweens.add({ targets: b, y: ty - 12, x: b.x + 12, alpha: 0, duration: 900 + Math.random() * 500, onComplete: () => b.destroy() });
-    } });
+    const xOf = (i: number) => X0 + i * PITCH, yOfCol = (i: number) => gy0 + (i % 2 ? zig : 0);
+
+    // Panneau fixe : le grand prix
+    const last = TIERS[n - 1][1], gpx = L + LAB / 2 - 4, gpy = Math.round((top + bot) / 2);
+    U(hd(this, gpx, gpy - h * 0.95, 'GRAND PRIX', 14, '#ffd166'));
+    if ('item' in last && last.kind === 'skin') {
+      const hdS = HD_CHAMPS[last.item] && this.textures.exists(HD_CHAMPS[last.item].tex);
+      U(fit(this.add.image(gpx, gpy - 4, hdS ? HD_CHAMPS[last.item].tex : mosKey('a', 2, last.item)), Math.min(96, h * 1.05)));
+    } else { const gc = this.capsule(last, n - 1, true, gpx, gpy - 4, true, false); U(gc); }
+    U(hd(this, gpx, gpy + h * 0.62, rewardLabel(last).toUpperCase(), 17));
+    U(hd(this, gpx, gpy + h * 0.62 + 20, `PALIER ${n}`, 12, '#ffe9a8'));
+
     let todo = 0;
+    const hexPts = (cx: number, cy: number, ww: number, hh: number) => [
+      new Phaser.Geom.Point(cx - ww / 2 + ww * 0.25, cy - hh / 2), new Phaser.Geom.Point(cx + ww / 2 - ww * 0.25, cy - hh / 2),
+      new Phaser.Geom.Point(cx + ww / 2, cy), new Phaser.Geom.Point(cx + ww / 2 - ww * 0.25, cy + hh / 2),
+      new Phaser.Geom.Point(cx - ww / 2 + ww * 0.25, cy + hh / 2), new Phaser.Geom.Point(cx - ww / 2, cy)];
     for (let i = 0; i < n; i++) {
-      const x = xOf(i), reached = i < tier, cur = i === tier;
-      const nb = T(this.add.graphics()).setDepth(2), rr = cur ? 15 : 12;
-      nb.fillStyle(OUT).fillCircle(x, ty, rr + 3).fillStyle(cur ? 0xffcc33 : reached ? 0xae2138 : 0x4a3fb0).fillCircle(x, ty, rr);
-      T(hd(this, x, ty, String(i + 1), cur ? 15 : 12, '#ffffff'));
+      const x = xOf(i), yt = yOfCol(i), reached = i < tier, cur = i === tier;
       const [fr, pr] = TIERS[i];
       for (const [r, prem] of [[pr, true], [fr, false]] as const) {
-        if (!r) continue;
-        const cy = prem ? yP : yF, big = prem && (i + 1) % 5 === 0;
-        g.fillStyle(OUT).fillRect(x - 3, prem ? cy + 20 : ty + 23, 6, prem ? ty - 23 - cy - 20 : cy - 20 - ty - 23).fillStyle(prem ? 0xffcc33 : 0x8fd3ff).fillRect(x - 1, prem ? cy + 20 : ty + 23, 2, prem ? ty - 23 - cy - 20 : cy - 20 - ty - 23);
-        if (claimable(i, prem)) todo++;
-        T(this.capsule(r, i, prem, x, cy, big, reached));
+        const cy = yt + (prem ? h / 2 : h * 1.5), can = !!r && claimable(i, prem);
+        if (!r) { T(this.add.graphics()).fillStyle(OUT, 0.4).fillPoints(hexPts(x, cy, w - 6, h - 6), true); continue; }
+        if (can) todo++;
+        T(this.hexCell(r, i, prem, x, cy, w, h, reached, can, hexPts));
       }
+      // Pastille du palier, à la jonction des deux alvéoles
+      const nb = T(this.add.graphics()).setDepth(3), rr = Math.round(h * 0.17) + (cur ? 2 : 0), ny = yt + h;
+      nb.fillStyle(OUT).fillCircle(x, ny, rr + 3).fillStyle(cur ? 0xffd166 : reached ? 0xff5166 : 0x4b2a9c).fillCircle(x, ny, rr);
+      const nt = T(hd(this, x, ny, String(i + 1), cur ? 15 : 13, cur ? '#2a1760' : '#ffffff')).setDepth(4);
+      if (cur) this.tweens.add({ targets: nb, alpha: 0.55, duration: 500, yoyo: true, repeat: -1 });
     }
-
-    // Le moustique boit au bout du tube
-    const hdP = HD_CHAMPS[equipped('skin')] && this.textures.exists(HD_CHAMPS[equipped('skin')].tex), mos = T(hdP ? fit(this.add.image(fillX + 6, ty - 46, HD_CHAMPS[equipped('skin')].tex), 100).setAngle(-14) : this.add.image(fillX + 6, ty - 46, mosKey('a', 2, equipped('skin'))).setScale(2.2).setAngle(-14)); liveAntennae(this, mos);
-    mosquitoHover(this, mos, equipped('skin'), 3);
-    const xpc = chip(this, fillX + 6, ty + 38, maxed ? 'MAX' : `+${XP_PER_TIER - into} XP`, PAL.red, 11); T(xpc.g); T(xpc.t);
-
-    // ---- Bas : un seul gros bouton pour tout récupérer ----
-    const by = B - 36, cx = (L + R) / 2;
+    // ---- Bas : barre de défilement + un seul gros bouton pour tout récupérer ----
+    const by = B - 32, cx = (L + R) / 2;
+    this.thumb = U(this.add.graphics()) as Phaser.GameObjects.Graphics; this.thumbRect = { x: L + 90, y: by + 22, w: R - L - 180 };
     if (todo > 0) {
-      const gb = gbtn(this, cx, by, 300, 54, `TOUT RÉCUPÉRER · ${todo}`, PAL.green, () => this.claimAll(), 20); U(gb.c);
-      this.tweens.add({ targets: gb.c, scale: 1.06, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      const gb = gbtn(this, cx, by - 4, 300, 48, `TOUT RÉCUPÉRER · ${todo}`, PAL.green, () => this.claimAll(), 20); U(gb.c);
+      this.tweens.add({ targets: gb.c, scale: 1.05, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     } else if (!maxed) {
-      U(hd(this, cx, by, `Encore ${XP_PER_TIER - into} XP pour le palier ${tier + 1} · joue une mission !`, 16, '#e4def9'));
-    } else U(hd(this, cx, by, 'Pass terminé, bravo !', 18, '#ffe27a'));
-    const go = (d: number) => this.scrollTo(this.track.x + d * S * 4, true);
-    U(gbtn(this, L + 40, by, 56, 44, '‹', PAL.blue, () => go(1), 24).c);
-    U(gbtn(this, R - 40, by, 56, 44, '›', PAL.blue, () => go(-1), 24).c);
+      U(hd(this, cx, by - 4, `Encore ${XP_PER_TIER - into} XP pour le palier ${tier + 1} · joue une mission !`, 16, '#e4def9'));
+    } else U(hd(this, cx, by - 4, 'Pass terminé, bravo !', 18, '#ffe27a'));
+    const go = (d: number) => this.scrollTo(this.track.x + d * PITCH * 4, true);
+    U(gbtn(this, L + 40, by - 4, 56, 44, '‹', PAL.blue, () => go(1), 24).c);
+    U(gbtn(this, R - 40, by - 4, 56, 44, '›', PAL.blue, () => go(-1), 24).c);
+    const S = PITCH, xOfFocus = xOf;
 
     // ---- Défilement au doigt ----
-    const zone = this.add.zone(TX0, top, TX1 - TX0, bot - top).setOrigin(0).setInteractive(); ui.add(zone); zone.setDepth(-1);
+    const zone = this.add.zone(TX0, top - 14, TX1 - TX0, bot - top + 28).setOrigin(0).setInteractive(); ui.add(zone); zone.setDepth(-1);
     zone.on('pointerdown', (pt: Phaser.Input.Pointer) => { this.dragX = pt.x; this.dragStart = this.track.x; this.dragged = 0; });
     ui.sendToBack(zone);
     // Position : là où ça se passe (première récompense à prendre, sinon le moustique)
     let focus = tier; for (let i = 0; i < n; i++) if (claimable(i, false) || claimable(i, true)) { focus = i; break; }
-    const want = TX0 + (TX1 - TX0) * 0.4 - xOf(focus);
+    const want = TX0 + (TX1 - TX0) * 0.4 - xOfFocus(focus);
     this.scrollTo(keep ?? want, false);
     if (first && keep === null) { this.track.x = Phaser.Math.Clamp(want + 300, this.minX, TX0); this.scrollTo(want, true); }
+  }
+  update() {
+    const t = this.thumb; if (!t || !this.track) return;
+    const { x, y, w } = this.thumbRect, tw = Math.min(1, this.viewW / this.contentW), range = Math.max(1, this.tx0 - this.minX), p = range ? (this.tx0 - this.track.x) / range : 0;
+    t.clear().fillStyle(OUT).fillRoundedRect(x, y, w, 10, 5).fillStyle(0xffd166).fillRoundedRect(x + 2 + (w - 4) * (1 - tw) * Phaser.Math.Clamp(p, 0, 1), y + 2, Math.max(16, (w - 4) * tw), 6, 3);
   }
   private dragged = 0; private dragX: number | null = null; private dragStart = 0;
 
   private scrollTo(x: number, anim: boolean) {
-    const v = view(this), TX0 = v.x0 + 18 + 96, t = Phaser.Math.Clamp(x, this.minX, TX0);
+    const t = Phaser.Math.Clamp(x, this.minX, this.tx0);
     if (anim) this.tweens.add({ targets: this.track, x: t, duration: 450, ease: 'Cubic.out' }); else this.track.x = t;
+  }
+
+  /** Une alvéole hexagonale de récompense, dessinée autour de (x, y). */
+  private hexCell(r: Reward, i: number, prem: boolean, x: number, y: number, w: number, h: number, reached: boolean, can: boolean, hexPts: (cx: number, cy: number, ww: number, hh: number) => Phaser.Geom.Point[]) {
+    const p = passState(), got = !!p.got[`${i}${prem ? 'p' : 'f'}`], lockP = prem && !p.premium, cos = 'item' in r;
+    const c = this.add.container(x, y), g = this.add.graphics(); c.add(g);
+    const base = cos ? 0xd4811e : prem ? 0x7a3fd1 : 0x2f7fd8, lite = cos ? 0xffd166 : prem ? 0xb86bff : 0x5db8ff;
+    const rim = can ? 0x7dff6a : got ? OUT : reached ? 0xffd166 : OUT;
+    const P = (ww: number, hh: number) => hexPts(0, 0, ww, hh);
+    g.fillStyle(rim).fillPoints(P(w - 2, h - 2), true);
+    g.fillStyle(base).fillPoints(P(w - 10, h - 10), true);
+    const q = P(w - 10, h - 10); g.fillStyle(lite, 0.9).fillPoints([q[0], q[1], q[2], new Phaser.Geom.Point(q[5].x, q[5].y)], true);
+    g.fillStyle(base).fillPoints(P(w - 22, h - 20), true);
+    g.fillStyle(0xffffff, 0.16).fillPoints([P(w - 22, h - 20)[0], P(w - 22, h - 20)[1], new Phaser.Geom.Point(P(w - 22, h - 20)[2].x - 6, P(w - 22, h - 20)[2].y - 6), new Phaser.Geom.Point(P(w - 22, h - 20)[5].x + 6, P(w - 22, h - 20)[5].y - 6)], true);
+    if (can) { const gw = glowAt(this, 0, 0, w * 1.5, h * 1.5, 0x7dff6a, 0.8); c.addAt(gw, 0); this.tweens.add({ targets: gw, alpha: 0.25, duration: 520, yoyo: true, repeat: -1 }); }
+    const isz = h * 0.4, iy = -h * 0.1;
+    if ('gems' in r) c.add(fit(this.add.image(0, iy, 'globule'), isz));
+    else if ('boost' in r) c.add(fit(this.add.image(0, iy, 'bb_' + r.boost), isz));
+    else if ('frags' in r) c.add(fit(this.add.image(0, iy, 'bzzlood'), isz * 0.95));
+    else if (r.kind === 'skin') c.add(fit(this.add.image(0, iy, mosKey('a', 2, r.item)), isz * 1.3));
+    else for (const o of preview(this, item(r.item, r.kind), 0, iy, 0.36)) c.add(o);
+    const lab = 'boost' in r ? `${r.n}×` : 'gems' in r ? String(r.gems) : 'frags' in r ? `${r.frags}` : rewardLabel(r);
+    c.add(hd(this, 0, h * 0.28, lab, cos ? 12 : 15, '#ffffff'));
+    if (got) {
+      g.fillStyle(0x14112a, 0.55).fillPoints(P(w - 10, h - 10), true);
+      const ck = this.add.graphics(), kx = w * 0.26, ky = -h * 0.28; ck.fillStyle(OUT).fillCircle(kx, ky, 12).fillStyle(0x5fd63b).fillCircle(kx, ky, 9)
+        .lineStyle(3, 0xffffff).beginPath().moveTo(kx - 4, ky).lineTo(kx - 1, ky + 3).lineTo(kx + 5, ky - 4).strokePath(); c.add(ck);
+    } else if (lockP) c.add(fit(this.add.image(w * 0.26, -h * 0.28, 'lock'), 20));
+    else if (!reached) c.setAlpha(0.85);
+    if (can) {
+      const bd = badge(this, 0, 0, '!', 0x5fd63b, 12); bd.g.setPosition(w * 0.28, -h * 0.3); bd.t.setPosition(w * 0.28 + bd.t.x, -h * 0.3 + bd.t.y); c.add([bd.g, bd.t]);
+      this.tweens.add({ targets: c, y: y - 5, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: (i % 4) * 90 });
+      const z = this.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true }); c.add(z);
+      z.on('pointerup', () => { if (this.dragged < 10) this.claimOne(i, prem, c); });
+    }
+    return c;
   }
 
   /** Une capsule de récompense, dessinée autour de (0,0) pour pouvoir sauter et grossir. */
