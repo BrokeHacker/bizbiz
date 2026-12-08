@@ -38,9 +38,9 @@ export class PassScene extends Phaser.Scene {
   /** Fond vif : dégradé violet → magenta, confettis qui montent. */
   private vivid(v: { x0: number; y0: number; VW: number; VH: number }) {
     const g = this.add.graphics().setDepth(-20);
-    g.fillGradientStyle(0x4a14c8, 0x4a14c8, 0x1c0a62, 0x1c0a62, 1).fillRect(v.x0 - 40, v.y0 - 40, v.VW + 80, v.VH + 80);
-    g.fillStyle(0xff3fd0, 0.3).fillCircle(v.x0 + v.VW * 0.8, v.y0 + v.VH * 1.0, v.VH * 0.75);
-    g.fillStyle(0x2fb8ff, 0.28).fillCircle(v.x0 + v.VW * 0.1, v.y0 - v.VH * 0.05, v.VH * 0.65);
+    g.fillGradientStyle(0x1b2a8a, 0x1b2a8a, 0x080f3a, 0x080f3a, 1).fillRect(v.x0 - 40, v.y0 - 40, v.VW + 80, v.VH + 80);
+    g.fillStyle(0x2a5cff, 0.35).fillCircle(v.x0 + v.VW * 0.8, v.y0 + v.VH * 1.0, v.VH * 0.75);
+    g.fillStyle(0x1fd0ff, 0.22).fillCircle(v.x0 + v.VW * 0.1, v.y0 - v.VH * 0.05, v.VH * 0.65);
     const cols = [0xffe27a, 0xff7ad9, 0x7affd9, 0xffffff, 0x8fd3ff];
     for (let k = 0; k < 26; k++) {
       const x = v.x0 + Math.random() * v.VW, y0 = v.y0 + v.VH * (0.1 + Math.random() * 0.9), sz = 3 + Math.random() * 5;
@@ -58,7 +58,7 @@ export class PassScene extends Phaser.Scene {
     const ui = this.ui = this.add.container(0, 0).setDepth(10);
     const p = passState(), tier = passTier(), maxed = tier >= TIERS.length;
     const U = <O extends Phaser.GameObjects.GameObject>(o: O) => { ui.add(o); return o; };
-    const HEAD = 50, FOOT = 46, BAR = 0x2d1480;
+    const HEAD = 50, FOOT = 46, BAR = 0x0c1550;
     let todo = 0;
     for (let i = 0; i < TIERS.length; i++) for (const pr of [false, true]) if (TIERS[i][pr ? 1 : 0] && claimable(i, pr)) todo++;
 
@@ -67,7 +67,7 @@ export class PassScene extends Phaser.Scene {
     ui.sendToBack(bg);
     const gx0 = v.x0 + v.VW * 0.22, gy0b = Y0 + v.VH * 0.55;
     for (let k = 0; k < 18; k++) { const a0 = (k / 18) * Math.PI * 2, a1 = a0 + 0.17, r = v.VW * 1.2; bg.fillStyle(0xffffff, 0.08).fillPoints([{ x: gx0, y: gy0b }, { x: gx0 + Math.cos(a0) * r, y: gy0b + Math.sin(a0) * r }, { x: gx0 + Math.cos(a1) * r, y: gy0b + Math.sin(a1) * r }], true); }
-    const glow = U(glowAt(this, v.x0 + v.VW * 0.5, Y0 + v.VH * 0.58, v.VW * 0.95, v.VH * 0.95, 0xff5cf0, 0.3)); ui.sendToBack(glow);
+    const glow = U(glowAt(this, v.x0 + v.VW * 0.5, Y0 + v.VH * 0.58, v.VW * 0.95, v.VH * 0.95, 0x3a7bff, 0.28)); ui.sendToBack(glow);
 
     // ---- Barre du haut ----
     const hb = U(this.add.graphics());
@@ -136,7 +136,7 @@ export class PassScene extends Phaser.Scene {
     }
     // Fondu à droite : la ruche continue
     const fade = U(this.add.graphics()).setDepth(20) as Phaser.GameObjects.Graphics;
-    fade.fillGradientStyle(0x5a1f96, 0x5a1f96, 0x5a1f96, 0x5a1f96, 0, 1, 0, 1).fillRect(R - 18, top - 16, 40, bot - top + 30);
+    fade.fillGradientStyle(0x0d1a60, 0x0d1a60, 0x0d1a60, 0x0d1a60, 0, 1, 0, 1).fillRect(R - 18, top - 16, 40, bot - top + 30);
 
     // ---- Barre du bas : premium, défilement, récupérer tout ----
     const fb = U(this.add.graphics()), fy = B - FOOT, fcy = fy + FOOT / 2 + 1;
