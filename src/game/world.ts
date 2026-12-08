@@ -1,3 +1,4 @@
+import { throwSpeedMul, wakeMul } from '../data/balance';
 import { PLACES } from '../data/places';
 import { power, type Power } from '../champions';
 import { equipped } from '../cosmetics';
@@ -151,6 +152,7 @@ export class World {
     }
     for (const p of this.people) {
       if (p.seat !== undefined) { p.pose = 'seated'; p.sx = p.x; p.sy = p.y; p.face = p.seat; }
+      p.alertMul *= wakeMul(L.ch);
       if (p.exposed) p.exposedT = 1e9;
       if (p.awake) { p.state = 'awake'; p.alert = 75; p.slaps = 1 + Math.floor(Math.random() * 3); p.st = 0; p.pause = rand(0.5, 1.5); }
     }
@@ -598,7 +600,7 @@ export class World {
     const tx = th.ax + m.vx * 0.15, ty = th.ay + m.vy * 0.15;
     let dx = tx - g.hx, dy = ty - g.hy; const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
     if (this.has(p, 'hoquet')) { const a = Math.atan2(dy, dx) + rand(-0.55, 0.55); dx = Math.cos(a); dy = Math.sin(a); this.float(g.hx, g.hy - 40, 'HIC !', '#ffc777'); }
-    this.proj.push({ x: g.hx + dx * 20, y: g.hy + dy * 20, vx: dx * T.speed, vy: dy * T.speed, type: th.type, rot: 0, spin: rand(8, 14) * (Math.random() < 0.5 ? -1 : 1), trav: 0, range: T.cloud ? len : len + 220, owner: p });
+    this.proj.push({ x: g.hx + dx * 20, y: g.hy + dy * 20, vx: dx * T.speed * throwSpeedMul(this.L.ch), vy: dy * T.speed * throwSpeedMul(this.L.ch), type: th.type, rot: 0, spin: rand(8, 14) * (Math.random() < 0.5 ? -1 : 1), trav: 0, range: T.cloud ? len : len + 220, owner: p });
     { const vl = pick(VOICE_THROW); this.say(p, vl.t, 0.8); this.onSfx(`line:${p.name}|${vl.id}`); }
     this.onSfx('throw'); p.ammo--; p.slaps--; p.throwing = null; p.nextType = pick(this.L.throws); this.resetAtk(p, 0.7, 1.4);
   }
