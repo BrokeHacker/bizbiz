@@ -3,7 +3,7 @@ import { W } from '../config';
 import { centerCam, view } from '../view';
 import { sfx } from '../audio';
 import { text } from '../ui';
-import { hd, PAL, OUT, backdrop, gbtn, backBtn3, chip, fit, glowAt, softTex, badge, type Pal } from '../ui3';
+import { hd, PAL, OUT, gbtn, backBtn3, chip, fit, glowAt, softTex, badge, type Pal } from '../ui3';
 import { save } from '../save';
 import { SEASON, TIERS, XP_PER_TIER, passState, passTier, claimable, claim, buyPremium, item, mosKey, rewardLabel, equipped, HD_CHAMPS, type Reward } from '../cosmetics';
 import { preview } from '../stylePreview';
@@ -24,7 +24,7 @@ export class PassScene extends Phaser.Scene {
     this.from = d.from;
     centerCam(this); softTex(this);
     const v = view(this);
-    backdrop(this, v, 0x7a2fb8);
+    this.vivid(v);
     this.input.keyboard?.once('keydown-ESC', () => this.close());
     this.input.on('pointermove', (pt: Phaser.Input.Pointer) => {
       if (this.dragX === null || !pt.isDown || !this.track) return;
@@ -33,6 +33,20 @@ export class PassScene extends Phaser.Scene {
     });
     this.input.on('pointerup', () => (this.dragX = null));
     this.build(true);
+  }
+
+  /** Fond vif : dégradé violet → magenta, confettis qui montent. */
+  private vivid(v: { x0: number; y0: number; VW: number; VH: number }) {
+    const g = this.add.graphics().setDepth(-20);
+    g.fillGradientStyle(0xa24bff, 0xa24bff, 0x6a22d8, 0x6a22d8, 1).fillRect(v.x0 - 40, v.y0 - 40, v.VW + 80, v.VH + 80);
+    g.fillStyle(0xff4fd8, 0.18).fillCircle(v.x0 + v.VW * 0.85, v.y0 + v.VH * 1.05, v.VH * 0.7);
+    g.fillStyle(0x4fd0ff, 0.14).fillCircle(v.x0 + v.VW * 0.12, v.y0 - v.VH * 0.1, v.VH * 0.6);
+    const cols = [0xffe27a, 0xff7ad9, 0x7affd9, 0xffffff, 0x8fd3ff];
+    for (let k = 0; k < 26; k++) {
+      const x = v.x0 + Math.random() * v.VW, y0 = v.y0 + v.VH * (0.1 + Math.random() * 0.9), sz = 3 + Math.random() * 5;
+      const st = this.add.star(x, y0, 4, sz * 0.4, sz, cols[k % cols.length], 0.0).setDepth(-15);
+      this.tweens.add({ targets: st, y: y0 - 60 - Math.random() * 80, alpha: { from: 0, to: 0.85 }, angle: 90, duration: 2600 + Math.random() * 2600, yoyo: false, repeat: -1, delay: Math.random() * 3000, onRepeat: () => { st.y = y0; } });
+    }
   }
 
   private close() { this.scene.stop(); this.scene.resume(this.from); this.scene.get(this.from).events.emit('shopClosed'); }
@@ -44,7 +58,7 @@ export class PassScene extends Phaser.Scene {
     const ui = this.ui = this.add.container(0, 0).setDepth(10);
     const p = passState(), tier = passTier(), maxed = tier >= TIERS.length;
     const U = <O extends Phaser.GameObjects.GameObject>(o: O) => { ui.add(o); return o; };
-    const HEAD = 58, FOOT = 54, BAR = 0x2a1760;
+    const HEAD = 58, FOOT = 54, BAR = 0x4a22b8;
     let todo = 0;
     for (let i = 0; i < TIERS.length; i++) for (const pr of [false, true]) if (TIERS[i][pr ? 1 : 0] && claimable(i, pr)) todo++;
 
@@ -52,12 +66,12 @@ export class PassScene extends Phaser.Scene {
     const bg = U(this.add.graphics()).setDepth(-5) as Phaser.GameObjects.Graphics;
     ui.sendToBack(bg);
     const gx0 = v.x0 + v.VW * 0.22, gy0b = Y0 + v.VH * 0.55;
-    for (let k = 0; k < 18; k++) { const a0 = (k / 18) * Math.PI * 2, a1 = a0 + 0.17, r = v.VW * 1.2; bg.fillStyle(0xffffff, 0.06).fillPoints([{ x: gx0, y: gy0b }, { x: gx0 + Math.cos(a0) * r, y: gy0b + Math.sin(a0) * r }, { x: gx0 + Math.cos(a1) * r, y: gy0b + Math.sin(a1) * r }], true); }
-    const glow = U(glowAt(this, v.x0 + v.VW * 0.5, Y0 + v.VH * 0.58, v.VW * 0.9, v.VH * 0.9, 0xffd166, 0.22)); ui.sendToBack(glow);
+    for (let k = 0; k < 18; k++) { const a0 = (k / 18) * Math.PI * 2, a1 = a0 + 0.17, r = v.VW * 1.2; bg.fillStyle(0xffffff, 0.11).fillPoints([{ x: gx0, y: gy0b }, { x: gx0 + Math.cos(a0) * r, y: gy0b + Math.sin(a0) * r }, { x: gx0 + Math.cos(a1) * r, y: gy0b + Math.sin(a1) * r }], true); }
+    const glow = U(glowAt(this, v.x0 + v.VW * 0.5, Y0 + v.VH * 0.58, v.VW * 0.9, v.VH * 0.9, 0xff8fe0, 0.2)); ui.sendToBack(glow);
 
     // ---- Barre du haut ----
     const hb = U(this.add.graphics());
-    hb.fillStyle(OUT).fillRect(v.x0 - 40, Y0 - 40, v.VW + 80, HEAD + 40 + 4).fillStyle(BAR).fillRect(v.x0 - 40, Y0 - 40, v.VW + 80, HEAD + 40).fillStyle(0xffffff, 0.08).fillRect(v.x0 - 40, Y0 + HEAD - 5, v.VW + 80, 5);
+    hb.fillStyle(OUT).fillRect(v.x0 - 40, Y0 - 40, v.VW + 80, HEAD + 40 + 4).fillStyle(BAR).fillRect(v.x0 - 40, Y0 - 40, v.VW + 80, HEAD + 40).fillStyle(0xffd166).fillRect(v.x0 - 40, Y0 + HEAD - 4, v.VW + 80, 3);
     const cy = Y0 + HEAD / 2 - 1;
     U(backBtn3(this, L + 28, cy, () => this.close()).c);
     const ttl = U(hd(this, L + 66, cy - 1, 'BZZ PASS', 32, '#ffd166').setOrigin(0, 0.5)) as Phaser.GameObjects.Text;
@@ -91,6 +105,9 @@ export class PassScene extends Phaser.Scene {
 
     // Panneau fixe : le grand prix
     const last = TIERS[n - 1][1], gpx = L + LAB / 2 - 6, gpy = Math.round((top + bot) / 2);
+    const rays = U(this.add.graphics().setPosition(gpx, gpy - 4)) as Phaser.GameObjects.Graphics;
+    for (let k = 0; k < 10; k++) { const a0 = (k / 10) * Math.PI * 2, a1 = a0 + 0.2, rr = h * 1.3; rays.fillStyle(0xffe27a, 0.28).fillPoints([{ x: 0, y: 0 }, { x: Math.cos(a0) * rr, y: Math.sin(a0) * rr }, { x: Math.cos(a1) * rr, y: Math.sin(a1) * rr }], true); }
+    this.tweens.add({ targets: rays, angle: 360, duration: 14000, repeat: -1 });
     const gg = U(glowAt(this, gpx, gpy - 4, h * 2.4, h * 2.4, 0xffd166, 0.55)); this.tweens.add({ targets: gg, alpha: 0.25, duration: 900, yoyo: true, repeat: -1 });
     U(hd(this, gpx, gpy - h * 1.0, 'GRAND PRIX', 15, '#ffd166'));
     const gi = U(fit(this.add.image(gpx, gpy - 2, 'item' in last && last.kind === 'skin' && this.textures.exists('patrick') ? 'patrick' : 'bzzlood'), Math.min(112, h * 1.08)));
@@ -108,11 +125,12 @@ export class PassScene extends Phaser.Scene {
       for (const [r, prem] of [[pr, true], [fr, false]] as const) {
         const cyh = yt + (prem ? h / 2 : h * 1.5), can = !!r && claimable(i, prem);
         if (!r) { T(this.add.graphics()).fillStyle(OUT, 0.35).fillPoints(hexPts(x, cyh, w - 8, h - 8), true); continue; }
-        T(this.hexCell(r, i, prem, x, cyh, w, h, reached, can));
+        const cell = T(this.hexCell(r, i, prem, x, cyh, w, h, reached, can)) as Phaser.GameObjects.Container;
+        if (first && keep === null) { cell.setScale(0); this.tweens.add({ targets: cell, scale: 1, duration: 380, delay: 250 + i * 45 + (prem ? 0 : 60), ease: 'Back.out' }); }
       }
       // Pastille du palier, à la jonction des deux alvéoles
       const nb = T(this.add.graphics()).setDepth(3), rr = 14 + (cur ? 2 : 0), ny = yt + h;
-      nb.fillStyle(OUT).fillCircle(x, ny, rr + 4).fillStyle(cur ? 0xffd166 : reached ? 0xff5166 : 0x4b2a9c).fillCircle(x, ny, rr).fillStyle(0xffffff, 0.3).fillEllipse(x - 2, ny - rr * 0.5, rr * 1.2, rr * 0.45);
+      nb.fillStyle(OUT).fillCircle(x, ny, rr + 4).fillStyle(cur ? 0xffd166 : reached ? 0xff3b5c : 0x8a5cff).fillCircle(x, ny, rr).fillStyle(0xffffff, 0.3).fillEllipse(x - 2, ny - rr * 0.5, rr * 1.2, rr * 0.45);
       T(hd(this, x, ny - 1, String(i + 1), cur ? 16 : 14, cur ? '#2a1760' : '#ffffff', cur ? { stroke: '#ffe9a8', strokeThickness: 2, shadow: undefined } : {})).setDepth(4);
       if (cur) this.tweens.add({ targets: nb, alpha: 0.6, duration: 450, yoyo: true, repeat: -1 });
     }
@@ -122,7 +140,7 @@ export class PassScene extends Phaser.Scene {
 
     // ---- Barre du bas : premium, défilement, récupérer tout ----
     const fb = U(this.add.graphics()), fy = B - FOOT, fcy = fy + FOOT / 2 + 1;
-    fb.fillStyle(OUT).fillRect(v.x0 - 40, fy - 4, v.VW + 80, FOOT + 44).fillStyle(BAR).fillRect(v.x0 - 40, fy, v.VW + 80, FOOT + 40);
+    fb.fillStyle(OUT).fillRect(v.x0 - 40, fy - 4, v.VW + 80, FOOT + 44).fillStyle(BAR).fillRect(v.x0 - 40, fy, v.VW + 80, FOOT + 40).fillStyle(0xffd166).fillRect(v.x0 - 40, fy + 1, v.VW + 80, 3);
     let leftEnd: number;
     if (!p.premium) {
       const pb = gbtn(this, L + 138, fcy - 2, 262, 40, `DÉBLOQUER PREMIUM · ${SEASON.price}`, PAL.yellow, () => { buyPremium(); sfx.play('power'); this.toast('Pass premium activé !'); this.build(); }, 17); U(pb.c);
@@ -179,18 +197,18 @@ export class PassScene extends Phaser.Scene {
     const bands = (ww: number, hh: number, cols: number[]) => cols.forEach((cl, k) => g.fillStyle(cl).fillPoints(slice(ww, hh, k / cols.length, (k + 1) / cols.length), true));
     if (prem) {
       // Alvéole premium : lueur dorée, cadre doré double, cœur violet (ou ambre pour les cosmétiques)
-      g.fillStyle(0xffd166, can ? 0.0 : 0.35).fillPoints(slice(w + 12, h + 12, 0, 1), true);
+      g.fillStyle(0xffe27a, can ? 0.0 : 0.55).fillPoints(slice(w + 12, h + 12, 0, 1), true);
       g.fillStyle(OUT).fillPoints(slice(w, h, 0, 1), true);
       bands(w - 6, h - 6, [0xfff2a8, 0xffd96b, 0xffb92e]);
       g.fillStyle(OUT).fillPoints(slice(w - 14, h - 14, 0, 1), true);
-      bands(w - 20, h - 20, cos ? [0xffd166, 0xf0a93a, 0xd4811e] : [0xc58bff, 0xa468ec, 0x7a3fd1]);
+      bands(w - 20, h - 20, cos ? [0xffe27a, 0xffb52e, 0xf08a10] : [0xe08bff, 0xb44dff, 0x8a2be8]);
     } else {
       g.fillStyle(can ? 0x7dff6a : OUT).fillPoints(slice(w, h, 0, 1), true);
-      g.fillStyle(0x3a7fd0).fillPoints(slice(w - 8, h - 8, 0, 1), true);
-      g.fillStyle(0xffffff, 0.14).fillPoints(slice(w - 8, h - 8, 0.02, 0.36), true);
+      bands(w - 8, h - 8, [0x6fd0ff, 0x35a3ff, 0x1f7aee]);
+      g.fillStyle(0xffffff, 0.22).fillPoints(slice(w - 14, h - 16, 0.04, 0.2), true);
     }
     if (can) { const gw = glowAt(this, 0, 0, w * 1.6, h * 1.6, 0x7dff6a, 0.8); c.addAt(gw, 0); this.tweens.add({ targets: gw, alpha: 0.2, duration: 520, yoyo: true, repeat: -1 }); }
-    const isz = h * 0.47, iy = -h * 0.12, ICO: Record<string, number> = { trail: 13, crack: 11, win: 11, chest: 12 };
+    const isz = h * 0.52, iy = -h * 0.12, ICO: Record<string, number> = { trail: 13, crack: 11, win: 11, chest: 12 };
     const sheet = (k: string) => { const im = this.add.image(0, iy, 'pass_ico', ICO[k] ?? 14); im.setScale(isz / 64); return im; };
     if ('gems' in r) c.add(fit(this.add.image(0, iy, 'globule'), isz));
     else if ('boost' in r) c.add(fit(this.add.image(0, iy, 'bb_' + r.boost), isz));
@@ -198,11 +216,11 @@ export class PassScene extends Phaser.Scene {
     else if (r.kind === 'skin') c.add(fit(this.add.image(0, iy, mosKey('a', 2, r.item)), isz * 1.35));
     else c.add(sheet(r.kind));
     const lab = 'boost' in r ? `${r.n}×` : 'gems' in r ? String(r.gems) : 'frags' in r ? `+${r.frags}` : rewardLabel(r);
-    c.add(hd(this, 0, h * 0.2, lab, cos ? 14 : 18, '#ffffff'));
+    c.add(hd(this, 0, h * 0.2, lab, cos ? 14 : 19, prem ? '#fff6c0' : '#ffffff'));
     if (lockP) {
       // Bocal : verre brillant + couvercle doré percé
       const gl = this.add.graphics(); c.add(gl);
-      gl.fillStyle(0xffffff, 0.15).fillPoints(slice(w - 20, h - 20, 0, 1), true).fillStyle(0xffffff, 0.12).fillPoints(slice(w - 20, h - 20, 0, 0.45), true);
+      gl.fillStyle(0xffffff, 0.05).fillPoints(slice(w - 20, h - 20, 0, 1), true).fillStyle(0xffffff, 0.07).fillPoints(slice(w - 20, h - 20, 0, 0.4), true);
       const stripe = (sx: number, sy: number, len: number, th: number, a: number, al: number) => {
         const ca = Math.cos(a), sa = Math.sin(a), pts = [[-len / 2, -th / 2], [len / 2, -th / 2], [len / 2, th / 2], [-len / 2, th / 2]].map(([x, y]) => new Phaser.Geom.Point(sx + x * ca - y * sa, sy + x * sa + y * ca));
         gl.fillStyle(0xffffff, al).fillPoints(pts, true);
@@ -220,7 +238,11 @@ export class PassScene extends Phaser.Scene {
       g.fillStyle(0x14112a, 0.6).fillPoints(slice(w - 20, h - 20, 0, 1), true);
       const ck = this.add.graphics(), kx = 0, ky = -h * 0.02; ck.fillStyle(OUT).fillCircle(kx, ky, 17).fillStyle(0x5fd63b).fillCircle(kx, ky, 13)
         .lineStyle(4, 0xffffff).beginPath().moveTo(kx - 6, ky).lineTo(kx - 1, ky + 5).lineTo(kx + 7, ky - 6).strokePath(); c.add(ck);
-    } else if (!reached && !can) c.setAlpha(0.92);
+    }
+    if (prem) for (const [sx, sy, sz, dl] of [[-w * 0.4, -h * 0.05, 7, 0], [w * 0.4, h * 0.2, 6, 700]] as const) {
+      const st = this.add.star(sx, sy, 4, sz * 0.35, sz, 0xffffff).setAlpha(0); c.add(st);
+      this.tweens.add({ targets: st, alpha: 1, scale: 1.4, angle: 45, duration: 600, yoyo: true, repeat: -1, delay: dl + (i % 5) * 160, repeatDelay: 900 });
+    }
     if (can) {
       const bd = badge(this, 0, 0, '!', 0x5fd63b, 12); bd.g.setPosition(w * 0.3, -h * 0.32); bd.t.setPosition(w * 0.3 + bd.t.x, -h * 0.32 + bd.t.y); c.add([bd.g, bd.t]);
       this.tweens.add({ targets: c, y: y - 5, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: (i % 4) * 90 });
