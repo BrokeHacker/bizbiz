@@ -18,6 +18,7 @@ export class PassScene extends Phaser.Scene {
   private ui: Phaser.GameObjects.Container | null = null;
   private taps: { x: number; y: number; w: number; h: number; fn: () => void }[] = [];
   private minX = 0; private scroll = 0;
+  private tx1 = 0; private cellW = 100;
   private tx0 = 0; private contentW = 1; private viewW = 1;
   private thumb: Phaser.GameObjects.Graphics | null = null; private thumbRect = { x: 0, y: 0, w: 1 };
 
@@ -96,7 +97,7 @@ export class PassScene extends Phaser.Scene {
     // ---- La ruche : alvéoles hexagonales (premium au-dessus, gratuit en dessous), centrée en hauteur ----
     const LAB = 138, TX0 = L + LAB, TX1 = R + 8, top = Y0 + HEAD + 3, bot = B - FOOT - 3, avail = bot - top;
     const h = Math.min(150, Math.floor(avail / 2.74)), w = Math.round(h * 1.16), zig = Math.round(h / 2), lidH = p.premium ? 0 : Math.round(h * 0.23), gy0 = Math.round(top + lidH + (avail - lidH - (2 * h + zig)) / 2);
-    this.tx0 = TX0;
+    this.tx0 = TX0; this.tx1 = TX1; this.cellW = w;
     const PITCH = Math.round(w * 0.75), n = TIERS.length, X0 = Math.round(w / 2) + 6, contentW = X0 + (n - 1) * PITCH + w / 2 + 70;
     const tr = this.track = this.add.container(TX0, 0);
     const mk = this.make.graphics({}, false); mk.fillStyle(0xffffff).fillRect(TX0 - 4, top - 16, TX1 - TX0 + 4, bot - top + 30);
@@ -138,8 +139,6 @@ export class PassScene extends Phaser.Scene {
       if (cur) this.tweens.add({ targets: nb, alpha: 0.6, duration: 450, yoyo: true, repeat: -1 });
     }
     // Fondu à droite : la ruche continue
-    const fade = U(this.add.graphics()).setDepth(20) as Phaser.GameObjects.Graphics;
-    fade.fillGradientStyle(0x3a22a0, 0x3a22a0, 0x3a22a0, 0x3a22a0, 0, 1, 0, 1).fillRect(R - 18, top - 16, 40, bot - top + 30);
 
     // ---- Barre du bas : premium, défilement, récupérer tout ----
     const fb = U(this.add.graphics()), fy = B - FOOT, fcy = fy + FOOT / 2 + 1;
@@ -183,6 +182,13 @@ export class PassScene extends Phaser.Scene {
 
   update() {
     const t = this.thumb; if (!t || !this.track) return;
+    // fondu doux des alvéoles qui glissent sous le panneau de gauche / sortent à droite
+    const sm = (k: number) => { const c = Phaser.Math.Clamp(k, 0, 1); return c * c * (3 - 2 * c); };
+    const W = this.cellW, tx = this.track.x;
+    for (const o of this.track.list as Phaser.GameObjects.Components.Transform[] & Phaser.GameObjects.GameObject[]) {
+      const ox = (o as unknown as { x: number }).x + tx;
+      (o as unknown as { alpha: number }).alpha = Math.min(sm((ox - (this.tx0 - W * 0.4)) / (W * 1.4)), sm((this.tx1 + W * 0.1 - ox) / (W * 1.0)));
+    }
     const { x, y, w } = this.thumbRect, tw = Math.min(1, this.viewW / this.contentW), range = Math.max(1, this.tx0 - this.minX), p = range ? (this.tx0 - this.track.x) / range : 0;
     t.clear().fillStyle(OUT).fillRoundedRect(x, y, w, 10, 5).fillStyle(0xffd166).fillRoundedRect(x + 2 + (w - 4) * (1 - tw) * Phaser.Math.Clamp(p, 0, 1), y + 2, Math.max(16, (w - 4) * tw), 6, 3);
   }
