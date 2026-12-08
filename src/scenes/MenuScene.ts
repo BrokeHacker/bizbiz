@@ -191,7 +191,6 @@ export class MenuScene extends Phaser.Scene {
     this.tweens.add({ targets: wg, angle: 360, duration: ready ? 2600 : 14000, repeat: -1 });
     lines(wheel, 'Roue du jour', ready ? '1 tour gratuit !' : 'Reviens demain', ready ? '#7dffa8' : '#d9d3ff');
     if (ready) {
-      this.badge(wheel, lw, th, '!');
       // Cadre doré bien visible : halo + double trait + léger battement de la carte
       const halo = this.add.image(0, 0, 'ch_glow').setTint(0xffd23f).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(lw * 1.5, th * 1.9).setAlpha(0);
       wheel.addAt(halo, 0);
@@ -201,6 +200,7 @@ export class MenuScene extends Phaser.Scene {
       fr.setAlpha(0); wheel.add(fr);
       this.tweens.add({ targets: [fr, halo], alpha: { from: 0, to: 1 }, duration: 380, hold: 260, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
       this.tweens.add({ targets: wheel, scaleX: 1.04, scaleY: 1.04, duration: 640, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      this.badge(wheel, lw, th, '!'); // ajouté en dernier : au premier plan, devant le cadre
     }
     enter(wheel, -60);
 
