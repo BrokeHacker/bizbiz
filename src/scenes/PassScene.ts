@@ -407,17 +407,31 @@ export class PassScene extends Phaser.Scene {
   private claimOne(i: number, prem: boolean, c: Phaser.GameObjects.Container) {
     const got = claim(i, prem); if (!got) return;
     sfx.play('coin');
-    // l'alvéole tourne sur elle-même de plus en plus vite jusqu'au flou, grossit, puis éclate vers l'écran de la récompense
-    const o = { t: 0 }; let last = 0;
-    this.tweens.killTweensOf(c); c.setAngle(0);
-    this.tweens.add({ targets: o, t: 1, duration: 1300, ease: 'Cubic.in', onUpdate: () => {
-      const ph = o.t * 9;                                   // 9 demi-tours au total, de plus en plus rapprochés
-      c.scaleX = Math.cos(ph * Math.PI) * (1 + 0.5 * o.t); c.scaleY = 1 + 0.5 * o.t;
+    // l'alvéole se détache de la frise, file au milieu de l'écran en tournant de plus en plus vite et en grossissant, puis EXPLOSE
+    const v = view(this), cx = (v.x0 + v.x1) / 2, cy = (v.y0 + v.y1) / 2 - 8;
+    const m = this.track.getWorldTransformMatrix(), sx0 = c.x + m.tx, sy0 = c.y + m.ty;
+    this.tweens.killTweensOf(c); c.setAngle(0).setAlpha(1);
+    this.track.remove(c); this.add.existing(c); c.setPosition(sx0, sy0).setDepth(85);
+    const veil = this.add.rectangle(cx, cy, v.x1 - v.x0 + 60, v.y1 - v.y0 + 60, 0x1a0c5a, 0).setDepth(80); this.tweens.add({ targets: veil, alpha: 0.75, duration: 1200 });
+    const o = { t: 0 }; let last = 0; const big = Math.min((v.y1 - v.y0) * 0.0105, 3.4);
+    this.tweens.add({ targets: o, t: 1, duration: 1400, ease: 'Cubic.in', onUpdate: () => {
+      const e = Phaser.Math.Easing.Sine.InOut(Math.min(1, o.t * 1.25)), sc = 1 + (big - 1) * o.t;
+      c.setPosition(sx0 + (cx - sx0) * e, sy0 + (cy - sy0) * e);
+      const ph = o.t * 11;                                  // 11 demi-tours, de plus en plus rapprochés
+      c.scaleX = Math.cos(ph * Math.PI) * sc; c.scaleY = sc;
       if (Math.floor(ph) > last) { last = Math.floor(ph); sfx.play('click'); }
-      c.setAlpha(1 - 0.35 * o.t);
+      c.setAngle(Math.sin(o.t * 40) * 4 * o.t);              // petit tremblement qui monte
     }, onComplete: () => {
-      c.setAlpha(1); this.burst(c); this.cameras.main.flash(140, 255, 255, 255);
-      this.time.delayedCall(60, () => this.reveal([got], () => this.build()));
+      sfx.play('power'); this.cameras.main.flash(180, 255, 255, 255); this.cameras.main.shake(200, 0.012);
+      // explosion : l'alvéole gonfle et s'évanouit, onde de choc + éclats
+      this.tweens.add({ targets: c, scaleX: big * 1.5, scaleY: big * 1.5, alpha: 0, duration: 220, ease: 'Quad.out', onComplete: () => c.destroy() });
+      const ring = this.add.graphics().setDepth(86).setPosition(cx, cy), r = { t: 0 };
+      this.tweens.add({ targets: r, t: 1, duration: 520, ease: 'Cubic.out', onUpdate: () => { ring.clear().lineStyle(10 * (1 - r.t) + 1, 0xffffff, 1 - r.t).strokeCircle(0, 0, 40 + r.t * 420); }, onComplete: () => ring.destroy() });
+      for (let k = 0; k < 28; k++) {
+        const a = (k / 28) * Math.PI * 2 + Math.random() * 0.2, d = 150 + Math.random() * 230, st = this.add.star(cx, cy, 5, 4, 8 + (k % 3) * 4, [0xffe27a, 0xffffff, 0xa68aff][k % 3]).setDepth(87);
+        this.tweens.add({ targets: st, x: cx + Math.cos(a) * d * 1.4, y: cy + Math.sin(a) * d, alpha: 0, angle: 260, duration: 700, ease: 'Quad.out', onComplete: () => st.destroy() });
+      }
+      this.time.delayedCall(140, () => { this.reveal([got], () => this.build()); this.time.delayedCall(320, () => veil.destroy()); });
     } });
   }
   /** Tout récupérer : un écran par récompense, les petits gains d'abord, les skins en bouquet final. */
