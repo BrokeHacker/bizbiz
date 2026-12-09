@@ -374,6 +374,19 @@ export class PassScene extends Phaser.Scene {
       this.tweens.add({ targets: card, y: cy - 8, scale: 1, alpha: 1, duration: 380, ease: 'Back.out', onComplete: () => {
         ready = true; this.cameras.main.shake(110, special ? 0.01 : 0.004);
         this.tweens.add({ targets: ic, y: -8, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+        // satisfaction : l'icône claque (écrasée puis rebondit), ondes de choc, éclair blanc, étincelles qui orbitent
+        const sx = ic.scaleX, sy = ic.scaleY;
+        this.tweens.add({ targets: ic, scaleX: { from: sx * 1.5, to: sx }, scaleY: { from: sy * 0.7, to: sy }, duration: 380, ease: 'Elastic.out', easeParams: [1.2, 0.5] });
+        const fl = this.add.rectangle(cx, cy, W + 60, H + 60, 0xffffff, 0.55); root.add(fl); root.moveTo(fl, 1);
+        this.tweens.add({ targets: fl, alpha: 0, duration: 320, onComplete: () => fl.destroy() });
+        for (let w = 0; w < (special ? 3 : 2); w++) {
+          const rg = this.add.graphics().setPosition(cx, cy - 8); root.add(rg); const o = { t: 0 };
+          this.tweens.add({ targets: o, t: 1, duration: 650, delay: w * 140, ease: 'Cubic.out', onUpdate: () => { rg.clear(); rg.lineStyle(7 * (1 - o.t) + 1, w % 2 ? 0xffffff : col, 1 - o.t).strokeCircle(0, 0, 30 + o.t * Math.max(W, H) * 0.5); }, onComplete: () => rg.destroy() });
+        }
+        for (let j = 0; j < 5; j++) {
+          const st = this.add.star(0, 0, 4, 3, 11, j % 2 ? 0xffffff : col); card.add(st); const ph = j * 1.2566, o = { a: ph };
+          this.tweens.add({ targets: o, a: ph + Math.PI * 2, duration: 2600, repeat: -1, onUpdate: () => { st.setPosition(Math.cos(o.a) * isz * 0.62, Math.sin(o.a) * isz * 0.5); st.setScale(0.6 + 0.6 * Math.abs(Math.sin(o.a * 2))); st.angle += 4; } });
+        }
       } });
       this.tweens.add({ targets: big, scale: { from: big.scale * 1.7, to: big.scale }, duration: 340, delay: 260, ease: 'Back.out' });
       if ('gems' in r) { const o = { v: 0 }; this.tweens.add({ targets: o, v: r.gems, duration: 700, delay: 300, ease: 'Quad.out', onUpdate: () => big.setText('+' + bz(Math.round(o.v))) }); }
@@ -393,9 +406,13 @@ export class PassScene extends Phaser.Scene {
   }
   private claimOne(i: number, prem: boolean, c: Phaser.GameObjects.Container) {
     const got = claim(i, prem); if (!got) return;
-    sfx.play('coin'); this.burst(c);
-    this.tweens.add({ targets: c, scale: 1.4, duration: 140, yoyo: true });
-    this.time.delayedCall(220, () => this.reveal([got], () => this.build()));
+    sfx.play('coin');
+    // l'alvéole tourne sur elle-même (tours de plus en plus rapides), grossit, puis éclate vers l'écran de la récompense
+    this.tweens.add({ targets: c, scale: 1.45, duration: 720, ease: 'Sine.in' });
+    this.tweens.add({ targets: c, scaleX: { from: 1.0, to: -1.45 }, duration: 240, repeat: 2, ease: 'Sine.inOut', onRepeat: () => sfx.play('click'), onComplete: () => {
+      this.burst(c); this.cameras.main.flash(120, 255, 255, 255);
+      this.time.delayedCall(80, () => this.reveal([got], () => this.build()));
+    } });
   }
   /** Tout récupérer : un écran par récompense, les petits gains d'abord, les skins en bouquet final. */
   private claimAll() {
