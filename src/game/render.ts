@@ -414,9 +414,9 @@ export class Renderer {
     const r3 = this.r3d!, v = this.v, Y0 = Renderer.Y0, t = this.w.t, d = p.dir;
     const key = 'gerard_' + (rage ? 'rage' : B.flinch > 0.25 ? 'pain' : p.state === 'sleep' ? 'sleep' : 'groggy');
     if (!this.scene.textures.exists(key)) return;
-    const C = r3.project(p.x + 5, 38, p.y - Y0), C1 = r3.project(p.x + 105, 38, p.y - Y0), ppu = Math.abs(C1.x - C.x) * v.VW / 100;
-    const tw = this.scene.textures.get(key).getSourceImage().width, k = (350 * ppu) / tw, q = rage ? Math.sin(t * 45) * 1.5 : 0;
-    this.billP.get(key, C.x * v.VW + q, C.y * v.VH, rage ? Math.sin(t * 40) * 0.02 : 0, k, k * (1 + (p.state === 'sleep' ? br * 0.012 : 0)), 1, 0.5, 0.55);
+    const gg = this.w.geo(p), C = r3.project(gg.hx + 6, 38, gg.hy - Y0), C1 = r3.project(gg.hx + 106, 38, gg.hy - Y0), ppu = Math.abs(C1.x - C.x) * v.VW / 100;
+    const tw = this.scene.textures.get(key).getSourceImage().width, k = (300 * ppu) / tw, q = rage ? Math.sin(t * 45) * 1.5 : 0;
+    this.billP.get(key, C.x * v.VW + q, C.y * v.VH, -0.5 + (rage ? Math.sin(t * 40) * 0.02 : 0), k, k * (1 + (p.state === 'sleep' ? br * 0.012 : 0)), 1, 0.42, 0.32);
     const hand = p.hand;
     if (hand || rage || B.lift > 0.15 || B.scratch2) {
       const sp = (x: number, y: number, h: number): [number, number] => { const o = r3.project(x, h, y - Y0); return [o.x * v.VW, o.y * v.VH]; };
@@ -627,41 +627,45 @@ export class Renderer {
 
     // Jauges : énervement (couleur) + vigilance (jaune, seuil de réveil à 62 %)
     const sit = p.seat !== undefined, BW = sit ? 84 : 124;
-    const bx = p.x - BW / 2, by = p.barBelow ? p.y + (sit ? 52 : 60) : p.y - (sit ? 66 : 92);
-    O.rect(bx - 3, by - 3, BW + 6, 21, INK, 0.8);
+    const in3 = !!(this.mode3d && this.r3d && p === w.people[0]);
+    const O3 = in3 ? this.gHud : O, IMG = in3 ? this.hudImg : this.overImg, TXT = in3 ? this.hudTxt : this.overTxt;
+    let ax = p.x, ay = p.y;
+    if (in3) { const c = this.r3d!.project(g.hx + 70, 38, g.hy - Renderer.Y0); ax = c.x * this.v.VW; ay = c.y * this.v.VH + 8; }
+    const bx = ax - BW / 2, by = in3 ? ay - 92 : (p.barBelow ? p.y + (sit ? 52 : 60) : p.y - (sit ? 66 : 92));
+    O3.rect(bx - 3, by - 3, BW + 6, 21, INK, 0.8);
     const a = p.annoy / 100;
-    O.rect(bx, by, BW * a, 9, Phaser.Display.Color.HSLToColor((110 - 110 * a) / 360, 0.8, 0.55).color);
-    if (!p.awake) { O.rect(bx, by + 12, BW * (p.alert / 100), 3, C.gold); O.rect(bx + BW * 0.62, by + 10, 3, 6, 0xffffff, 0.6); }
-    else O.rect(bx, by + 12, BW, 3, 0xff8a5c, 0.6);
+    O3.rect(bx, by, BW * a, 9, Phaser.Display.Color.HSLToColor((110 - 110 * a) / 360, 0.8, 0.55).color);
+    if (!p.awake) { O3.rect(bx, by + 12, BW * (p.alert / 100), 3, C.gold); O3.rect(bx + BW * 0.62, by + 10, 3, 6, 0xffffff, 0.6); }
+    else O3.rect(bx, by + 12, BW, 3, 0xff8a5c, 0.6);
     if (p.dz) {
       const col = dzColor(p.dz), inc = p.dzInc > 0, pu = 0.5 + 0.5 * Math.sin(w.t * 5 + p.x);
       if (!inc || Math.floor(w.t * 6) % 2) {
-        O.circle(g.hx, g.hy, 40, col, 0.10 + 0.08 * pu);
-        O.ring(g.hx, g.hy, 40, 2, col, 0.35 + 0.3 * pu, 7, w.t * 15);
+        if (!in3) O3.circle(g.hx, g.hy, 40, col, 0.10 + 0.08 * pu);
+        if (!in3) O3.ring(g.hx, g.hy, 40, 2, col, 0.35 + 0.3 * pu, 7, w.t * 15);
       }
-      this.overImg.get('germ_w', bx + BW + 14, by + 7, 0.6).setTint(col);
-      if (p.dz.fx[1]) this.overImg.get('germ_w', bx + BW + 24, by + 15, 0.35).setTint(dzColor({ id: '', fx: [p.dz.fx[1]] }));
+      IMG.get('germ_w', bx + BW + 14, by + 7, 0.6).setTint(col);
+      if (p.dz.fx[1]) IMG.get('germ_w', bx + BW + 24, by + 15, 0.35).setTint(dzColor({ id: '', fx: [p.dz.fx[1]] }));
     }
     const face = p.state === 'rage' ? 'face_rage' : p.state === 'awake' ? 'face_angry' : p.annoy > 50 ? 'face_uneasy' : 'face_sleep';
-    this.overImg.get(face, bx - 18, by + 7, 1);
+    IMG.get(face, bx - 18, by + 7, 1);
     const labY = p.barBelow ? by + 30 : by - 14;
-    const lab = this.overTxt.get(p.name + (p.cracked ? ' ✓' : ''), bx + BW / 2, labY, sit ? 13 : 15, p.vip ? T.gold : p.protect ? '#9be7ff' : '#e8e4ff');
-    if (p.vip) this.overImg.get('crown', bx + BW / 2 - lab.width / 2 - 12, labY, 1);
-    if (p.protect) this.overImg.get('shield', bx + BW / 2 - lab.width / 2 - 12, labY, 1);
-    if (p.state === 'awake' && p.slaps > 0) { this.overImg.get('hand', bx + BW + (p.dz ? 48 : 16), by + 7, 0.45).setTint(0xff8a9a); this.overTxt.get('×' + p.slaps, bx + BW + (p.dz ? 60 : 28), by + 7, 17, T.rose, { ox: 0 }); }
+    const lab = TXT.get(p.name + (p.cracked ? ' ✓' : ''), bx + BW / 2, labY, sit ? 13 : 15, p.vip ? T.gold : p.protect ? '#9be7ff' : '#e8e4ff');
+    if (p.vip) IMG.get('crown', bx + BW / 2 - lab.width / 2 - 12, labY, 1);
+    if (p.protect) IMG.get('shield', bx + BW / 2 - lab.width / 2 - 12, labY, 1);
+    if (p.state === 'awake' && p.slaps > 0) { IMG.get('hand', bx + BW + (p.dz ? 48 : 16), by + 7, 0.45).setTint(0xff8a9a); TXT.get('×' + p.slaps, bx + BW + (p.dz ? 60 : 28), by + 7, 17, T.rose, { ox: 0 }); }
     if (w.L.throws.length && !w.L.epidemic && p.state !== 'rage' && p.nextType) {
       const al = p.ammo > 0 ? 1 : 0.35;
-      this.item(this.overImg, p.nextType, bx - 6, labY, 0, 20, al);
-      this.overTxt.get('×' + p.ammo, bx + 8, labY, 14, '#e8e4ff', { ox: 0, alpha: al });
+      this.item(IMG, p.nextType, bx - 6, labY, 0, 20, al);
+      TXT.get('×' + p.ammo, bx + 8, labY, 14, '#e8e4ff', { ox: 0, alpha: al });
     }
     if (w.L.bloodCap) {
       const left = Math.max(0, w.L.bloodCap - p.given), lx = bx + BW / 2 + lab.width / 2 + 16;
-      this.overImg.get('drop', lx, labY, 0.6, 0, left > 0 ? 1 : 0.35);
-      this.overTxt.get(left > 0 ? String(Math.ceil(left)) : 'à sec', lx + 10, labY, 14, left > 0 ? '#ff8a9a' : T.dim, { ox: 0 });
+      IMG.get('drop', lx, labY, 0.6, 0, left > 0 ? 1 : 0.35);
+      TXT.get(left > 0 ? String(Math.ceil(left)) : 'à sec', lx + 10, labY, 14, left > 0 ? '#ff8a9a' : T.dim, { ox: 0 });
     }
     if (p.headsetBack && p.hsMax && p.headset === 0 && p.state === 'sleep') {
-      this.overImg.get('headset', bx + BW + 18, by + 7, 0.7);
-      this.overTxt.get(Math.ceil(p.hsOffT) + 's', bx + BW + 34, by + 7, 17, p.hsOffT < 4 ? T.rose : T.sky, { ox: 0 });
+      IMG.get('headset', bx + BW + 18, by + 7, 0.7);
+      TXT.get(Math.ceil(p.hsOffT) + 's', bx + BW + 34, by + 7, 17, p.hsOffT < 4 ? T.rose : T.sky, { ox: 0 });
     }
     if (p.bubT > 0 && p.bubble) {
       const rageB = p.state === 'rage' || !!p.throwing; // le cri du lanceur ressort en rouge
