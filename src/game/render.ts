@@ -54,7 +54,7 @@ export class Renderer {
 
   private gPeople: Painter; private gDark: Phaser.GameObjects.Graphics; private gStand: Painter;
   private gTorch: Phaser.GameObjects.Graphics; private gOver: Painter; private gMos: Painter; private gThrow: Painter;
-  private gHud: Painter; private gArms: Painter; private hdHead: HdPool; private hdMos: HdPool; private bill!: HdPool; private billP!: HdPool; private billSh!: HdPool; private hdFlip = new WeakMap<object, boolean>(); private biteAt: [number, number, number] | null = null; private gAn = { t: 0, li: 0, prevTh: false, swing: 0, left: false, head: null as null | [number, number], off: null as null | [number, number, number] };
+  private gHud: Painter; private gArms: Painter; private hdHead: HdPool; private hdMos: HdPool; private bill!: HdPool; private billP!: HdPool; private billSh!: HdPool; private hdFlip = new WeakMap<object, boolean>(); private biteAt: [number, number, number] | null = null; private gAn = { t: 0, li: 0, prevTh: false, swing: 0, vs: 0, left: false, head: null as null | [number, number], off: null as null | [number, number, number] };
   private floorImg: ImgPool; private overImg: ImgPool; private mosImg: ImgPool; private throwImg: ImgPool; private hudImg: ImgPool;
   private overTxt: TxtPool; private fxTxt: TxtPool; private hudTxt: TxtPool;
   private bg: Phaser.GameObjects.RenderTexture | null = null;
@@ -417,9 +417,11 @@ export class Renderer {
     const dt = Math.min(0.1, Math.max(0, t - A.t)); A.t = t;
     const proj = (x: number, h: number, y: number) => { const c = r3.project(x, h, y - Y0), c1 = r3.project(x + 100, h, y - Y0); return { x: c.x * v.VW, y: c.y * v.VH, ppu: Math.abs(c1.x - c.x) * v.VW / 100 }; };
     const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
-    const fx = p.x - 88 * d, fy = p.y, pose = p.pose;
-    const th = p.throwing, hd = p.hand;
-    if (A.prevTh && !th && pose === 'standing') A.swing = 0.36;
+    const fx = p.x - 88 * d, fy = p.y, th = p.throwing, hd = p.hand;
+    // Il lance depuis le lit (la logique du jeu ne le lève pas toujours) : visuellement il se lève, lance, puis se recouche.
+    if (p.pose === 'lying') A.vs = Math.max(0, Math.min(0.3, A.vs + ((th || hd || A.swing > 0) ? dt : -dt))); else A.vs = 0;
+    const virt = p.pose === 'lying' && A.vs > 0, pose = virt ? 'virt' : p.pose;
+    if (A.prevTh && !th && (pose === 'standing' || virt)) A.swing = 0.36;
     A.prevTh = !!th; if (A.swing > 0) A.swing -= dt;
 
     // ---- Lit : image selon la pose (rien d'autre ne dessine Gérard quand il est couché).
@@ -434,8 +436,8 @@ export class Renderer {
       A.li += Math.sign(target - A.li) * Math.min(Math.abs(target - A.li), 9 * dt);
       const f = LY[Math.round(A.li)], flinch = B ? B.flinch > 0.25 : false, q = rage ? Math.sin(t * 45) * 1.5 : 0;
       bed('gb' + f, 1, flinch ? 0xffd2d2 : 0xffffff, 1 + (p.state === 'sleep' ? br * 0.012 : 0), q);
-    } else if (pose === 'rising') {
-      const u = clamp01(p.poseT / 0.45), fade = clamp01((u - 0.65) / 0.35);
+    } else if (pose === 'rising' || pose === 'virt') {
+      const u = pose === 'virt' ? clamp01(A.vs / 0.3) : clamp01(p.poseT / 0.45), fade = clamp01((u - 0.65) / 0.35);
       A.li = 0;
       if (fade > 0) { bed('gbE'); bed('gb3', 1 - fade); } else bed('gb' + [5, 4, 3][Math.min(2, Math.floor(u / 0.22))]);
       standA = fade;
@@ -456,7 +458,8 @@ export class Renderer {
     if (standA <= 0.01 || pose === 'lying') return;
 
     // ---- Debout : image selon l'action (idée : un seul bras visible à la fois, c'est le sprite qui le porte).
-    const sp0 = proj(p.sx, 0.5, p.sy), cf = Math.cos(p.face);
+    const us0 = w.upSpot(p), spx = virt ? us0.x : p.sx, spy = virt ? us0.y : p.sy, fce = virt ? Math.atan2(w.m.y - spy, w.m.x - spx) : p.face;
+    const sp0 = proj(spx, 0.5, spy), cf = Math.cos(fce);
     // Point du sol « à côté du lit » (repère de l'image du lit, tourné comme elle) : c'est là que Gérard se lève ; ses déplacements s'y ajoutent.
     { const us = w.upSpot(p), u0 = proj(us.x, 0.5, us.y), cs = Math.cos(-0.5), sn = Math.sin(-0.5), dx = (90 - 101) * bs, dy = (205 - 92) * bs;
       const ox = bp.x + dx * cs - dy * sn - u0.x, oy = bp.y + dx * sn + dy * cs - u0.y;
@@ -679,7 +682,7 @@ export class Renderer {
     const in3 = !!(this.mode3d && this.r3d && p === w.people[0]);
     const O3 = in3 ? this.gHud : O, IMG = in3 ? this.hudImg : this.overImg, TXT = in3 ? this.hudTxt : this.overTxt;
     let ax = p.x, ay = p.y;
-    if (in3) { const c = this.r3d!.project(g.hx + 70, 38, g.hy - Renderer.Y0); ax = c.x * this.v.VW; ay = c.y * this.v.VH + 8; if (this.gAn.head && p.pose !== 'lying') { ax = this.gAn.head[0]; ay = this.gAn.head[1] + 66; } }
+    if (in3) { const c = this.r3d!.project(g.hx + 70, 38, g.hy - Renderer.Y0); ax = c.x * this.v.VW; ay = c.y * this.v.VH + 8; if (this.gAn.head) { ax = this.gAn.head[0]; ay = this.gAn.head[1] + 66; } }
     const bx = ax - BW / 2, by = in3 ? ay - 92 : (p.barBelow ? p.y + (sit ? 52 : 60) : p.y - (sit ? 66 : 92));
     O3.rect(bx - 3, by - 3, BW + 6, 21, INK, 0.8);
     const a = p.annoy / 100;
