@@ -297,7 +297,7 @@ export class World {
     const c = ok.length ? ok[(seed >>> 0) % ok.length] : cands.sort((a, b) => far(b) - far(a))[0];
     // Apparition pondérée (indépendante de la durée de la mission, certaines se jouent en 20 s) :
     // CHEST_EARLY % de chances d'apparaître dans les 7 premières secondes ; sinon, forcément dans les 23 suivantes.
-    const first = Math.random() < CHEST_EARLY ? rand(1.5, 7) : rand(7, 30);
+    const first = this.L.id === 'c1_1' ? 5 : Math.random() < CHEST_EARLY ? rand(1.5, 7) : rand(7, 30); // 1-1 (tutoriel) : le coffre s'ouvre toujours à 5 s
     this.chest = { x: c.x, y: c.y, room, tier, t: 0, opening: false, open: 0, at: 0, items: [], wins: [first], win: 0, missed: 0 };
   }
   /** Début de la prochaine fenêtre d'ouverture du coffre (null s'il n'y en a plus). */
