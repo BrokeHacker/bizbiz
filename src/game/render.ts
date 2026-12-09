@@ -412,13 +412,13 @@ export class Renderer {
   /** Niveau 3D : Gérard (lit compris) est un sprite debout ; seule la main qui s'abat reste dessinée en plus, pour qu'on voie venir la claque. */
   private gerard3d(p: Person, B: ReturnType<BodySim['stepLying']>, rage: boolean, br: number) {
     const r3 = this.r3d!, v = this.v, Y0 = Renderer.Y0, t = this.w.t, d = p.dir;
-    const key = 'gerard_' + (rage ? 'rage' : B.flinch > 0.25 ? 'pain' : p.state === 'sleep' ? 'sleep' : 'groggy');
+    const key = p.hand && this.scene.textures.exists('gerard_slap') ? 'gerard_slap' : 'gerard_' + (rage ? 'rage' : B.flinch > 0.25 ? 'pain' : p.state === 'sleep' ? 'sleep' : 'groggy');
     if (!this.scene.textures.exists(key)) return;
     const gg = this.w.geo(p), C = r3.project(gg.hx + 6, 38, gg.hy - Y0), C1 = r3.project(gg.hx + 106, 38, gg.hy - Y0), ppu = Math.abs(C1.x - C.x) * v.VW / 100;
     const tw = this.scene.textures.get(key).getSourceImage().width, k = (300 * ppu) / tw, q = rage ? Math.sin(t * 45) * 1.5 : 0;
     this.billP.get(key, C.x * v.VW + q, C.y * v.VH, -0.5 + (rage ? Math.sin(t * 40) * 0.02 : 0), k, k * (1 + (p.state === 'sleep' ? br * 0.012 : 0)), 1, 0.42, 0.32);
     const hand = p.hand;
-    if (hand) {
+    if (false as boolean) {
       const sp = (x: number, y: number, h: number): [number, number] => { const o = r3.project(x, h, y - Y0); return [o.x * v.VW, o.y * v.VH]; };
       const PY = this.rm3.PLANE_Y, a1 = B.a1, P = this.gHud, pj = 0x9fb8dc, w1 = 14 * ppu * 1.15, w2 = 12 * ppu * 1.15;
       const s0 = sp(B.sh.x, B.sh.y, PY - 4), e0 = sp(a1.ex, a1.ey, PY), h0 = sp(a1.hx, a1.hy, PY + B.lift * 4);
