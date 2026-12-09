@@ -864,9 +864,9 @@ export class World {
             if (standing) p.pose = 'returning';
             else if (p.st > 0.8) { p.state = 'sleep'; p.alert = Math.min(p.alert, 42); this.say(p, pick(LINES.backToBed)); }
           }
-          else if (ready && this.canThrow(p) && (standing || ((p as any).wk >= 2 && (p as any).sl > 0) || d > reach * 1.6) && (d > reach || p.wantThrow)) { if (!standing && (p as any).wk >= 2 && Math.random() < 0.5) this.getUp(p); else this.startThrow(p); }
+          else if (ready && this.canThrow(p) && (!is3d(this.L.id) || standing || ((p as any).wk >= 2 && (p as any).sl > 0) || d > reach * 1.6) && (d > reach || p.wantThrow)) { if (!standing && (is3d(this.L.id) ? (p as any).wk >= 2 && Math.random() < 0.5 : Math.random() < 0.35)) this.getUp(p); else this.startThrow(p); }
           else if (ready && d < reach) { const up = p.pose !== 'lying'; p.hand = { x: g.hx + (up ? Math.cos(p.face) * 40 : 40 * p.dir), y: g.hy + (up ? Math.sin(p.face) * 40 : 0), t: 0, wind: Math.max(0.42, 1.0 - lv * 0.1) * this.tier.windMul, phase: 'wind' }; }
-          else if (ready && !standing && (p as any).wk >= 2 && (p as any).sl > 0 && d > reach && Math.random() < dt * 0.35) this.getUp(p);
+          else if (ready && !standing && (!is3d(this.L.id) || ((p as any).wk >= 2 && (p as any).sl > 0)) && d > reach && Math.random() < dt * 0.35) this.getUp(p);
           else if (standing && p.alert < 30) p.pose = 'returning';
           else if (!standing && p.alert < 40 && !p.awake) { p.state = 'sleep'; this.say(p, '…zzz'); }
         }
