@@ -61,9 +61,18 @@ export class Painter {
   }
 
   /** Rectangle arrondi avec contour sombre d'un pixel (style pixel art). */
+  /** Mode « profondeur » (vue 3/4) : ombre portée décalée + face avant visible sous chaque volume. */
+  static depth = false;
   box(x: number, y: number, w: number, h: number, r: number, fill: number, outline = 0x1a1530, a = 1) {
+    if (Painter.depth && a === 1 && w >= 20 && h >= 20) {
+      const lip = Math.min(11, Math.max(4, Math.round(h * 0.14)));
+      this.rrect(x + 12, y + lip + 14, w + 4, h + 4, r + 4, 0x000000, 0.28); this.rrect(x + 7, y + lip + 8, w + 2, h + 2, r + 2, 0x000000, 0.3);          // ombre portée (lumière en haut à gauche)
+      this.rrect(x - LINE, y + lip - LINE, w + LINE * 2, h + LINE * 2, r + LINE, outline);
+      this.rrect(x, y + lip, w, h, r, shade(fill, 0.55));                          // face avant, plus sombre
+    }
     this.rrect(x - LINE, y - LINE, w + LINE * 2, h + LINE * 2, r + LINE, outline, a);
     this.rrect(x, y, w, h, r, fill, a);
+    if (Painter.depth && a === 1 && w >= 20 && h >= 20) this.rrect(x + 3, y + 2, w - 6, 3, 1.5, shade(fill, 1.35), 0.7);  // arête éclairée
   }
 
   line(x1: number, y1: number, x2: number, y2: number, w: number, c: number, a = 1) {
@@ -100,4 +109,10 @@ export class Painter {
       this.line(x1 + ux * a0, y1 + uy * a0, x1 + ux * a1, y1 + uy * a1, w, c, a);
     }
   }
+}
+
+/** Éclaircit (> 1) ou assombrit (< 1) une couleur 0xRRGGBB. */
+export function shade(c: number, k: number) {
+  const f = (v: number) => Math.max(0, Math.min(255, Math.round(v * k)));
+  return (f((c >> 16) & 255) << 16) | (f((c >> 8) & 255) << 8) | f(c & 255);
 }

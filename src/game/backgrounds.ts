@@ -30,6 +30,12 @@ function planks(p: Painter, base: number, line = 0x000000, a = 0.22) {
 function wall(p: Painter, c: number) {
   p.rect(B.x0, B.y0, B.x1 - B.x0, 150 - B.y0, c);
   p.rect(B.x0, 147, B.x1 - B.x0, 3, 0x000000, 0.3);
+  if (!Painter.depth) return;
+  // Vue 3/4 : on voit la face du mur (plus claire en haut, plinthe en bas) et l'ombre qu'il jette sur le plancher.
+  const w = B.x1 - B.x0;
+  for (let i = 0; i < 6; i++) p.rect(B.x0, B.y0 + 8 + i * 22, w, 22, 0xffffff, 0.015 * (6 - i));
+  p.rect(B.x0, 128, w, 19, 0x000000, 0.28); p.rect(B.x0, 128, w, 2, 0xffffff, 0.12);   // plinthe
+  for (let i = 0; i < 9; i++) p.rect(B.x0, 150 + i * 6, w, 6, 0x000000, 0.2 - i * 0.02);  // ombre du mur sur le sol
 }
 
 function windowPane(p: Painter, x: number, y: number, w: number, h: number, wall: number, moon = true) {
@@ -44,6 +50,10 @@ function sceneRoom(p: Painter) {
   planks(p, 0x3a2c3f);
   wall(p, 0x2b2540);
   windowPane(p, 240, 96, 130, 48, 0x2b2540);
+  if (Painter.depth) {  // faisceau de lune qui tombe de la fenêtre sur le plancher
+    p.shape(150, 144, 520, 470, (x, y) => { const t = (y - 144) / 326, l = 240 + t * 40 - t * 20, r = 370 + t * 130; return x > l && x < r; }, 0xbfd0ff, 0.14);
+    p.shape(150, 144, 520, 470, (x, y) => { const t = (y - 144) / 326, l = 258 + t * 50, r = 352 + t * 100; return x > l && x < r && t < 0.7; }, 0xdfe8ff, 0.1);
+  }
   p.ellipse(300, 660, 170, 90, 0x5a3550);
   p.ellipse(300, 660, 140, 68, 0x7d4a6c); p.ellipse(300, 660, 134, 62, 0x5a3550);
   p.box(352, 215, 52, 52, 8, 0x5b3a29); p.circle(378, 241, 15, 0xf3d27a);
@@ -353,6 +363,8 @@ function furniture(p: Painter, w: World) {
  * entrouverte qui laisse passer la lumière, et un couloir sombre derrière.
  * Les lieux en extérieur prolongent simplement leur décor.
  * ==================================================================== */
+/** Lieux déjà passés en vue 3/4 (profondeur) : prototype sur la chambre. */
+export const DEPTH = new Set(['room']);
 export const INDOOR = new Set(['room', 'teen', 'parents', 'living', 'classroom', 'restaurant', 'cinema', 'library', 'office', 'colo']);
 const HALL: Record<string, { floor: number; wall: number; light: number; kind: 'home' | 'school' | 'public' }> = {
   room: { floor: 0x1c1726, wall: 0x2b2540, light: 0xffd166, kind: 'home' },
@@ -412,6 +424,7 @@ export function bakeBackground(scene: Phaser.Scene, w: World, v: View) {
   B = { x0: v.x0, y0: v.y0, x1: v.x1, y1: v.y1 };
   const g = scene.make.graphics({}, false); const p = new Painter(g);
   const key = SCENES[w.L.scene] ? w.L.scene : 'room';
+  Painter.depth = DEPTH.has(key);
   if (key === 'classroom' && scene.textures.exists('bg_class')) {
     // Décor illustré (test) : l'image remplace le décor dessiné par code ; les élèves et la prof restent par-dessus.
     p.rect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0, 0x13131b);
@@ -426,6 +439,7 @@ export function bakeBackground(scene: Phaser.Scene, w: World, v: View) {
   deco.labels.push(...floorPlan(p, key, B));
   if (INDOOR.has(key)) frameRoom(p, key); else extendOutdoor(p, key);
   furniture(p, w);
+  Painter.depth = false;
   const rt = scene.add.renderTexture(v.x0, v.y0, v.VW, v.VH).setOrigin(0, 0);
   rt.draw(g, v.OX, v.OY); g.destroy();
   // Petits textes et tampons d'images du décor (affiches, panneaux, gags)

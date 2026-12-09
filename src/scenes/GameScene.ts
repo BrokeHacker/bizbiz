@@ -5,6 +5,7 @@ import { resolveLevel, mulberry, type LvData } from '../data/levels';
 import { World } from '../game/world';
 import { opt, joyVel } from '../settings';
 import { Renderer, BTN, DASH, HOME, MUTE, BOOST_BTN, DENY, JOY } from '../game/render';
+import { DEPTH } from '../game/backgrounds';
 import { use, count, LIVE, GEMS_PER_STAR, CONTINUE_PRICE, BRAWL_WIN, BRAWL_CAP, today, type BId } from '../boosters';
 import { sfx } from '../audio';
 import { music } from '../music';
@@ -78,6 +79,13 @@ export class GameScene extends Phaser.Scene {
     // Bzzrawl! se joue en musique ; les autres modes restent silencieux (on doit entendre les dormeurs).
     sfx.unlock(); if (this.world.brawl) music.play('brawl'); else music.stop(); preloadVoices();
     this.cameras.main.fadeIn(180, 11, 13, 26);
+    // Profondeur (vue 3/4) : vignette, étalonnage et léger flou « maquette » sur les bords. Lieux déjà passés en 3/4 seulement.
+    if (DEPTH.has(this.world.L.scene) && this.renderer.type === Phaser.WEBGL && !/[?&]nofx=1/.test(location.search)) {
+      const fx = this.cameras.main.postFX;
+      const cm = fx.addColorMatrix(); cm.saturate(0.22); cm.brightness(1.12, true);
+      fx.addTiltShift(0.6, 0.6, 0.2, 0.4, 0.8, 0.4);
+      fx.addVignette(0.5, 0.5, 1.05, 0.16);
+    }
 
     // Le doigt cache le moustique : sur tactile, on vise un peu au-dessus du doigt.
     const aim = this.aim = (p: Phaser.Input.Pointer) => { const c = this.cameras.main, q = c.getWorldPoint(p.x, p.y); this.world.setTarget(q.x, q.y - (p.wasTouch ? 56 : 0) / c.zoom); };
