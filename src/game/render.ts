@@ -54,7 +54,7 @@ export class Renderer {
 
   private gPeople: Painter; private gDark: Phaser.GameObjects.Graphics; private gStand: Painter;
   private gTorch: Phaser.GameObjects.Graphics; private gOver: Painter; private gMos: Painter; private gThrow: Painter;
-  private gHud: Painter; private gArms: Painter; private hdHead: HdPool; private hdMos: HdPool; private bill!: HdPool; private billP!: HdPool; private billSh!: HdPool; private hdFlip = new WeakMap<object, boolean>(); private biteAt: [number, number, number] | null = null; private gAn = { t: 0, li: 0, prevTh: false, swing: 0, vs: 0, left: false, head: null as null | [number, number], off: null as null | [number, number, number] };
+  private gHud: Painter; private gArms: Painter; private hdHead: HdPool; private hdMos: HdPool; private bill!: HdPool; private billP!: HdPool; private billSh!: HdPool; private hdFlip = new WeakMap<object, boolean>(); private biteAt: [number, number, number] | null = null; private gAn = { t: 0, li: 0, prevTh: false, swing: 0, vs: 0, left: false, head: null as null | [number, number], off: null as null | [number, number, number], hand: null as null | [number, number], pj: new WeakMap<object, { x: number; y: number }>() };
   private floorImg: ImgPool; private overImg: ImgPool; private mosImg: ImgPool; private throwImg: ImgPool; private hudImg: ImgPool;
   private overTxt: TxtPool; private fxTxt: TxtPool; private hudTxt: TxtPool;
   private bg: Phaser.GameObjects.RenderTexture | null = null;
@@ -439,13 +439,11 @@ export class Renderer {
     } else if (pose === 'rising' || pose === 'virt') {
       const u = pose === 'virt' ? clamp01(A.vs / 0.3) : clamp01(p.poseT / 0.45), fade = clamp01((u - 0.65) / 0.35);
       A.li = 0;
-      if (fade > 0) { bed('gbE'); bed('gb3', 1 - fade); } else bed('gb' + [5, 4, 3][Math.min(2, Math.floor(u / 0.22))]);
-      standA = fade;
+      if (fade >= 0.5) { bed('gbE'); standA = 1; } else { bed('gb' + [5, 4, 3][Math.min(2, Math.floor(u / 0.22))]); standA = 0; } // coupe franche : jamais deux Gérard à l'écran
     } else if (pose === 'lowering') {
       const u = clamp01(p.poseT / 0.45), fade = clamp01(u / 0.3);
       A.li = 0;
-      if (fade < 1) { bed('gbE'); bed('gb3', fade); } else bed('gb' + [3, 4, 5][Math.min(2, Math.floor((u - 0.3) / 0.24))]);
-      standA = 1 - fade;
+      if (fade < 0.5) { bed('gbE'); standA = 1; } else { bed('gb' + [3, 4, 5][Math.min(2, Math.floor((u - 0.3) / 0.24))]); standA = 0; }
     } else { bed('gbE'); standA = 1; }
     if (pose === 'lying' && hd && B && !this.scene.textures.exists('gerard_slap')) {
       const sp = (x: number, y: number, h: number): [number, number] => { const o = r3.project(x, h, y - Y0); return [o.x * v.VW, o.y * v.VH]; };
@@ -474,7 +472,7 @@ export class Renderer {
     const o = SPR_O[key] ?? [0.5, 0.9], k = (240 * sp0.ppu) / 186 * (throwF ? 1.44 : 1);
     const sx = (throwF ? (A.left ? -1 : 1) : (A.left ? 1 : -1)) * k;
     const bob = moving ? Math.abs(Math.sin(t * 14)) * 4 * sp0.ppu : 0, q = rage ? Math.sin(t * 45) * 1.5 : 0;
-    A.head = [sp0.x, sp0.y - bob - 240 * sp0.ppu];
+    A.head = [sp0.x, sp0.y - bob - 240 * sp0.ppu]; A.hand = [sp0.x + (A.left ? -1 : 1) * 50 * sp0.ppu, sp0.y - bob - 150 * sp0.ppu];
     const sw = 70 * sp0.ppu;
     this.billSh.get('ch_glow', sp0.x, sp0.y, 0, sw / 128, sw * 0.32 / 128, 0.55 * standA).setTint(0x000000);
     this.billP.get(key, sp0.x + q, sp0.y - bob, moving ? Math.sin(t * 14) * 0.03 : 0, sx, k, standA, o[0], o[1]).clearTint();
@@ -920,6 +918,21 @@ export class Renderer {
   }
 
   /* ================= Lancers, nuages ================= */
+  /** Niveau 3D : le projectile part de la main de Gérard (à l'écran) et file en ligne droite jusqu'au moustique, en descendant vers le plan de vol. */
+  private drawThrows3d() {
+    const r3 = this.r3d!, v = this.v, Y0 = Renderer.Y0, A = this.gAn, PY = this.rm3.PLANE_Y;
+    const pr = (x: number, h: number, y: number) => { const c = r3.project(x, h, y - Y0), c1 = r3.project(x + 100, h, y - Y0); return { x: c.x * v.VW, y: c.y * v.VH, ppu: Math.abs(c1.x - c.x) * v.VW / 100 }; };
+    for (const q of this.w.proj) {
+      let st = A.pj.get(q); if (!st) { st = { x: q.x, y: q.y }; A.pj.set(q, st); }
+      const path = Math.hypot(q.x - st.x, q.y - st.y), s = Math.min(1, path / 220), h = PY + 70 * (1 - s);
+      const P = pr(q.x, h, q.y), P0 = pr(st.x, PY + 70, st.y);
+      const hx = A.hand ? A.hand[0] - P0.x : 0, hy = A.hand ? A.hand[1] - P0.y : 0;
+      const X = P.x + hx * (1 - s), Y = P.y + hy * (1 - s), sz = 40 * P.ppu * 1.4;
+      this.item(this.hudImg, q.type, X - (q.vx / 640) * 14, Y, q.rot - 0.4, sz, 0.25);
+      this.item(this.hudImg, q.type, X, Y, q.rot, sz * 1.1);
+    }
+  }
+
   private drawThrows() {
     const w = this.w, G = this.gThrow;
     for (const c of w.clouds) {
@@ -927,6 +940,7 @@ export class Renderer {
       G.circle(c.x, c.y, R, 0x96e6a0, 0.18 * a); G.circle(c.x, c.y, R * 0.7, 0xbeffbe, 0.2 * a); G.circle(c.x, c.y, R * 0.4, 0xbeffbe, 0.2 * a);
       G.ring(c.x, c.y, R, 3, 0xa0ffaa, 0.5 * a, 6, w.t * 20);
     }
+    if (this.mode3d && this.r3d) { this.drawThrows3d(); return; }
     for (const p of w.people) {
       const th = p.throwing; if (!th) continue;
       const g = w.geo(p), TD = THROW[th.type], k = th.t / th.wind, ang = Math.atan2(th.ay - g.hy, th.ax - g.hx);
