@@ -418,7 +418,7 @@ export class Renderer {
     const tw = this.scene.textures.get(key).getSourceImage().width, k = (300 * ppu) / tw, q = rage ? Math.sin(t * 45) * 1.5 : 0;
     this.billP.get(key, C.x * v.VW + q, C.y * v.VH, -0.5 + (rage ? Math.sin(t * 40) * 0.02 : 0), k, k * (1 + (p.state === 'sleep' ? br * 0.012 : 0)), 1, 0.42, 0.32);
     const hand = p.hand;
-    if (hand || rage || B.lift > 0.15 || B.scratch2) {
+    if (hand) {
       const sp = (x: number, y: number, h: number): [number, number] => { const o = r3.project(x, h, y - Y0); return [o.x * v.VW, o.y * v.VH]; };
       const PY = this.rm3.PLANE_Y, a1 = B.a1, P = this.gHud, pj = 0x9fb8dc, w1 = 14 * ppu * 1.15, w2 = 12 * ppu * 1.15;
       const s0 = sp(B.sh.x, B.sh.y, PY - 4), e0 = sp(a1.ex, a1.ey, PY), h0 = sp(a1.hx, a1.hy, PY + B.lift * 4);
