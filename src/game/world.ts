@@ -476,7 +476,7 @@ export class World {
     m.blood = Math.min(100, m.blood + bl);
     const pts = Math.round(Z.pts * this.combo * (this.boost.trompe > 0 ? 2 : 1) * this.pow.bite); this.score += pts; this.bites++;
     const hs = p.headset > 0;
-    p.annoy = Math.min(100, p.annoy + Z.an * (hs ? 0.4 : 1) * this.pow.bite); p.alert += Z.al * p.alertMul; p.itch = hs ? 2 : 7;
+    p.annoy = Math.min(100, p.annoy + Z.an * (hs ? 0.4 : 1) * this.pow.bite * (this.L.id === 'c1_1' ? 0.3 : 1)); // 0.3 : TEST 3D, à retirer p.alert += Z.al * p.alertMul; p.itch = hs ? 2 : 7;
     p.itchZone = b.zone;
     if (p.pose === 'lying') { p.itchX = b.x - p.x; p.itchY = b.y - p.y; }
     else { const f = p.face || 0, c = Math.cos(f), s = Math.sin(f), dx = b.x - p.sx, dy = b.y - p.sy; p.itchX = dx * c + dy * s; p.itchY = -dx * s + dy * c; }
@@ -826,7 +826,7 @@ export class World {
       const d = Math.min(dist(m.x, m.y, g.e1x, g.e1y), dist(m.x, m.y, g.e2x, g.e2y)), R = 85;
       if (d < R) {
         if (p.headset > 0) { if (p.hsHint <= 0) { this.float(g.hx, g.hy - 50, 'Il entend rien… (casque)', '#9be7ff'); p.hsHint = 2.5; } }
-        else { const k = 1 - d / R, wake = p.state === 'awake' ? 1.5 : 1; p.annoy += k * 22 * wake * dt; p.alert += k * (40 + lv * 8) * night * p.alertMul * this.snoreMask(g) * dt; stim = true; this.score += k * 60 * dt * this.combo; }
+        else { const k = 1 - d / R, wake = p.state === 'awake' ? 1.5 : 1; p.annoy += k * 22 * wake * dt * (this.L.id === 'c1_1' ? 0.3 : 1); p.alert += k * (40 + lv * 8) * night * p.alertMul * this.snoreMask(g) * dt; stim = true; this.score += k * 60 * dt * this.combo; }
       }
     }
     if (p.itch > 0) { p.itch -= dt; p.annoy += 3.5 * dt; }
