@@ -158,7 +158,7 @@ export class World {
       if (p.seat !== undefined) { p.pose = 'seated'; p.sx = p.x; p.sy = p.y; p.face = p.seat; }
       p.alertMul *= this.tier.wake;
       if (p.exposed) p.exposedT = 1e9;
-      if (p.awake) { p.state = 'awake'; p.alert = 75; p.slaps = this.rollSlaps(p, 'noise', false); p.st = 0; p.pause = rand(0.5, 1.5); }
+      if (p.awake) { p.state = 'awake'; (p as any).sl = 0; p.alert = 75; p.slaps = this.rollSlaps(p, 'noise', false); p.st = 0; p.pause = rand(0.5, 1.5); }
     }
     if (L.map) {
       const pl = this.plan = new Plan(L.map);
@@ -845,7 +845,7 @@ export class World {
     if (p.protect) this.protectMax = Math.max(this.protectMax, p.protect === 'wake' ? p.alert : p.annoy);
     if (p.state === 'sleep') {
       if (p.alert >= 62 && p.protect === 'wake' && !this.pending && !this.L.done?.(this)) { this.pending = 'protect'; this.endT = 1.6; this.shake = 14; this.say(p, 'HEIN ?!'); }
-      if (p.alert >= 62) { this.woke++; p.wokeOnce = true; if (p.sw > 0) { p.sw = 0; this.float(g.hx, g.hy - 50, 'Hein ? Où je suis ?', '#c9b8ec'); } p.state = 'awake'; p.slaps = this.rollSlaps(p, p.biteAge < 1.5 ? 'bite' : 'noise'); this.resetAtk(p, 0.2, 0.6); this.say(p, p.slaps ? pick(LINES.wake) : '…bof, flemme.'); this.onSfx('wake'); }
+      if (p.alert >= 62) { this.woke++; p.wokeOnce = true; if (p.sw > 0) { p.sw = 0; this.float(g.hx, g.hy - 50, 'Hein ? Où je suis ?', '#c9b8ec'); } p.state = 'awake'; (p as any).sl = 0; p.slaps = this.rollSlaps(p, p.biteAge < 1.5 ? 'bite' : 'noise'); this.resetAtk(p, 0.2, 0.6); this.say(p, p.slaps ? pick(LINES.wake) : '…bof, flemme.'); this.onSfx('wake'); }
       else if (p.alert > 30 && p.bubT <= 0 && Math.random() < dt * 0.6) this.say(p, pick(LINES.grumble));
     } else if (p.state === 'awake') {
       p.st += dt;
@@ -863,9 +863,9 @@ export class World {
             if (standing) p.pose = 'returning';
             else if (p.st > 0.8) { p.state = 'sleep'; p.alert = Math.min(p.alert, 42); this.say(p, pick(LINES.backToBed)); }
           }
-          else if (ready && this.canThrow(p) && (d > reach || p.wantThrow)) { if (!standing && Math.random() < 0.35) this.getUp(p); else this.startThrow(p); }
+          else if (ready && this.canThrow(p) && (standing || (p as any).sl > 0 || d > reach * 1.6) && (d > reach || p.wantThrow)) { if (!standing && (p as any).sl > 0 && Math.random() < 0.5) this.getUp(p); else this.startThrow(p); }
           else if (ready && d < reach) { const up = p.pose !== 'lying'; p.hand = { x: g.hx + (up ? Math.cos(p.face) * 40 : 40 * p.dir), y: g.hy + (up ? Math.sin(p.face) * 40 : 0), t: 0, wind: Math.max(0.42, 1.0 - lv * 0.1) * this.tier.windMul, phase: 'wind' }; }
-          else if (ready && !standing && d > reach && Math.random() < dt * 0.35) this.getUp(p);
+          else if (ready && !standing && (p as any).sl > 0 && d > reach && Math.random() < dt * 0.35) this.getUp(p);
           else if (standing && p.alert < 30) p.pose = 'returning';
           else if (!standing && p.alert < 40 && !p.awake) { p.state = 'sleep'; this.say(p, '…zzz'); }
         }
@@ -882,12 +882,12 @@ export class World {
             else if (this.hid(m)) this.say(p, 'Il a… disparu ?!', 1.2);
             else this.say(p, pick(LINES.miss), 1.2);
           }
-        } else if (h.t > 0.35) { p.hand = null; p.slaps--; p.alert = Math.max(45, p.alert - 10); this.resetAtk(p, this.tier.gap[0], this.tier.gap[1]); }
+        } else if (h.t > 0.35) { p.hand = null; p.slaps--; (p as any).sl = ((p as any).sl || 0) + 1; p.alert = Math.max(45, p.alert - 10); this.resetAtk(p, this.tier.gap[0], this.tier.gap[1]); }
       }
     } else if (p.state === 'rage') {
       p.st += dt; p.annoy = 100;
       if (p.st > 2.6 && p.leaves) { this.startLeave(p); return; }
-      if (p.st > 2.6) { p.state = 'awake'; p.st = 0; p.alert = 55; p.annoy = 0; p.hand = null; p.slaps = this.rollSlaps(p, 'bite', true); this.resetAtk(p, 0.3, 0.3); p.ammo = Math.max(p.ammo, this.tier.ammo); }
+      if (p.st > 2.6) { p.state = 'awake'; (p as any).sl = 0; p.st = 0; p.alert = 55; p.annoy = 0; p.hand = null; p.slaps = this.rollSlaps(p, 'bite', true); this.resetAtk(p, 0.3, 0.3); p.ammo = Math.max(p.ammo, this.tier.ammo); }
     }
   }
 
