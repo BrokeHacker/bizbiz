@@ -10,3 +10,6 @@ export const VIEW3D = {
   /** Niveau de test : Gérard lance sa pantoufle (à retirer avant la sortie). */
   testThrows: ['slipper'],
 };
+
+/** Vue de dessus (2D) : Gérard dans son lit = sprite Pixel Lab (lit + couverture jaune + dormeur) à la place du dessin par code. */
+export const topBed = (q: { name: string; furn: string; exposed?: boolean }, scene: string) => q.name === 'Gérard' && q.furn === 'bed' && scene === 'room' && !q.exposed;

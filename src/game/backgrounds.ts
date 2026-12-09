@@ -1,3 +1,4 @@
+import { topBed } from '../data/variant';
 import Phaser from 'phaser';
 import { W, H, TEXT_RES } from '../config';
 import { Painter } from '../pixel/painter';
@@ -344,6 +345,7 @@ function furniture(p: Painter, w: World) {
       else { p.box(q.x - 118, q.y - 56, 236, 112, 10, 0x5b3a29); p.rrect(q.x - 110, q.y - 48, 220, 96, 8, 0xe8e2d6); p.box(hx - 28, q.y - 38, 56, 76, 12, 0xfbf7ef); }
       continue;
     }
+    if (topBed(q, w.L.scene)) continue; // lit dessiné par le sprite de Gérard
     if (q.furn === 'bed') {
       p.box(q.x - 128, q.y - 64, 256, 128, 12, 0x5b3a29); p.rrect(q.x - 120, q.y - 56, 240, 112, 10, 0xe8e2d6);
       p.box(hx - 32, q.y - 44, 62, 88, 14, 0xfbf7ef);

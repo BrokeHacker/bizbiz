@@ -1,4 +1,4 @@
-import { is3d } from '../data/variant';
+import { is3d, topBed } from '../data/variant';
 import { CosFx } from './cosfx';
 import { mosKey, equipped, antennaColors, hdOf } from '../cosmetics';
 import { AntennaSim } from '../antenna';
@@ -485,17 +485,29 @@ export class Renderer {
     const qx = Math.sin(t * 53) * 2.5 * B.quiver, qy = Math.cos(t * 47) * 2 * B.quiver, lx = B.lean.x * 0.5, ly = B.lean.y * 0.5;
     const br = B.breath, chest = p.state === 'sleep' ? 3.5 : 2;
     if (this.mode3d && this.r3d && p === w.people[0]) { this.gerard3d(p, B, rage, br); return; }
+    const spr = topBed(p, w.L.scene), A = spr ? this.gArms : P, K = 1.17 * (1 + Math.max(0, br) * 0.006);
 
     // --- Bras lointain (côté −y) : dessiné AVANT la couverture, seule la main dépasse au repos.
     // Bras lointain : reste sous la couverture, ne sort que pour s'agiter en rage.
     if (rage) {
       const a2 = B.a2, f2 = Math.atan2(a2.hy - a2.ey, a2.hx - a2.ex);
-      this.limb(P, B.sh2.x, B.sh2.y, a2.ex, a2.ey, a2.hx, a2.hy, 13, 12, pj, p.skin);
-      this.palm(P, a2.hx, a2.hy, f2, 8, p.skin, 0.3, 0, false);
+      this.limb(A, B.sh2.x, B.sh2.y, a2.ex, a2.ey, a2.hx, a2.hy, 13, 12, pj, p.skin);
+      this.palm(A, a2.hx, a2.hy, f2, 8, p.skin, 0.3, 0, false);
     }
 
+    if (spr) { // le lit, la couverture et le dormeur : un seul sprite, centré sur le lit (tête côté oreiller)
+      this.hdHead.get('gTop', p.x + qx, p.y + qy, -d * Math.PI / 2, K);
+      if (ex0 > 0) { // couverture repoussée : torse en pyjama par-dessus le sprite, drap jaune ramené sur le bas du corps
+        const t1 = g.hx + 18 * d + lx, t2 = p.x + 40 * d + lx;
+        A.box(Math.min(t1, t2), p.y - 34 - br * 1.5 + ly, Math.abs(t2 - t1), 68 + br * 3, 16, pj);
+        A.ellipse((t1 + t2) / 2 + 8 * d, p.y + ly, Math.abs(t2 - t1) / 3, 18 + br * 2, p.skin);
+        const c1 = p.x + 40 * d, c2 = p.x + 118 * d;
+        A.rrect(Math.min(c1, c2), p.y - 56, Math.abs(c2 - c1), 112, 12, 0xf2c230);
+        A.rect(Math.min(c1, c2) + 4, p.y - 50, Math.abs(c2 - c1) - 8, 5, 0xffffff, 0.2);
+      }
+    }
     // --- Torse découvert (canicule, lancer…) : haut de pyjama + ventre, qui gonfle avec la respiration.
-    if (ex0 > 0) {
+    if (!spr && ex0 > 0) {
       const t1 = g.hx + 18 * d + lx, t2 = p.x + 84 * d + lx;
       P.box(Math.min(t1, t2), p.y - 40 - br * chest * 0.5 + ly, Math.abs(t2 - t1), 80 + br * chest, 18, pj);
       const b1 = p.x - 48 * d + lx, b2 = p.x + 60 * d + lx, bh = 28 + br * chest;
@@ -504,6 +516,7 @@ export class Renderer {
     }
 
     // --- Couverture : volume du buste (respire), bosses des pieds, plis qui bougent.
+    if (!spr) {
     const bx1 = g.hx + 22 * d + ex0 * 136 * d + qx, bx2 = p.x + 116 * d + qx, bl = Math.min(bx1, bx2), bw = Math.abs(bx2 - bx1);
     const top = p.y - 46 + qy, hgt = 92, bag = p.furn === 'bag';
     const lumpX = bx1 + 40 * d, lumpRY = 51 + br * chest * 1.4, footX = p.x + 114 * d + qx;
@@ -528,15 +541,18 @@ export class Renderer {
     // revers du drap près du cou
     if (ex0 < 1) { P.rrect(Math.min(bx1, bx1 + 14 * d), top + 2, 14, hgt - 4, 6, 0xffffff, 0.22); }
     if (ex0 > 0) { P.line(bx1, p.y - 42, bx1 + 9 * d, p.y, 3, 0x000000, 0.22); P.line(bx1 + 9 * d, p.y, bx1, p.y + 42, 3, 0x000000, 0.22); }
+    }
 
     // --- Bras proche : manche de pyjama puis avant-bras, main qui se lève, vise et s'abat.
     const a1 = B.a1, f1 = Math.atan2(a1.hy - a1.ey, a1.hx - a1.ex), hand = p.hand;
-    this.limb(P, B.sh.x, B.sh.y, a1.ex, a1.ey, a1.hx, a1.hy - B.lift * 6, 14, 12, pj, p.skin);
-    this.palm(P, a1.hx, a1.hy, f1, 9, p.skin, B.lift, B.squash);
+    if (!spr || p.state !== 'sleep' || hand || B.lift > 0.05 || B.flinch > 0.15) {
+      this.limb(A, B.sh.x, B.sh.y, a1.ex, a1.ey, a1.hx, a1.hy - B.lift * 6, 14, 12, pj, p.skin);
+      this.palm(A, a1.hx, a1.hy, f1, 9, p.skin, B.lift, B.squash);
+    }
     if (B.scratch2) { // l'autre main sort et frotte le bras piqué
       const a2 = B.a2, f2 = Math.atan2(a2.hy - a2.ey, a2.hx - a2.ex);
-      this.limb(P, B.sh2.x, B.sh2.y, a2.ex, a2.ey, a2.hx, a2.hy, 13, 12, pj, p.skin);
-      this.palm(P, a2.hx, a2.hy, f2, 9, p.skin, 0.12, 0, false);
+      this.limb(A, B.sh2.x, B.sh2.y, a2.ex, a2.ey, a2.hx, a2.hy, 13, 12, pj, p.skin);
+      this.palm(A, a2.hx, a2.hy, f2, 9, p.skin, 0.12, 0, false);
     }
     if (hand && hand.phase === 'wind') { // traînée de vitesse quand la main s'emballe
       const v = Math.hypot(this.body(p).hand.vx, this.body(p).hand.vy);
@@ -546,7 +562,25 @@ export class Renderer {
     // --- Tête : roule, sursaute, regarde le moustique.
     const ox = B.head.x + lx * 0.8, oy = B.head.y + ly * 0.8, hx = g.hx + ox, hy = g.hy + oy, e1y = g.e1y + oy, e2y = g.e2y + oy, eX = g.e1x + ox;
     const hd = this.hdKit(p), Q = hd ? this.gArms : P;
-    if (hd) { // tête HD (sprite Pixel Lab) : même position, même ressort, même sursaut que le dessin d'origine
+    if (spr) { // visage du sprite : yeux fermés d'origine ; on les remplace quand il est éveillé, ça pique ou il est en rage
+      const awake = p.state !== 'sleep', hurt = B.flinch > 0.25;
+      if (awake || hurt) {
+        const ex2 = (u: number, v: number) => [p.x + qx + d * v * K, p.y + qy - d * u * K] as const;
+        for (const u of [-7, 10]) {
+          const [x, y] = ex2(u, -46);
+          A.ellipse(x, y, 7.5, 5, 0xe5ad8d); // peau par-dessus la paupière dessinée
+          if (hurt && !rage) { A.line(x - 4, y - 4, x + 4, y + 4, 2.5, 0x3a2a25); A.line(x + 4, y - 4, x - 4, y + 4, 2.5, 0x3a2a25); }
+          else {
+            A.circle(x, y, rage ? 5 : 4.5 + B.flinch * 1.5, 0xffffff);
+            const m = w.m, a = Math.atan2(m.y - y, m.x - x);
+            A.rect(x + Math.cos(a) * 2 - 1.5, y + Math.sin(a) * 2 - 1.5, 3.4, 3.4, 0x111111);
+            if (rage || hand) { const [bx, by] = ex2(u + (u < 0 ? 2 : -2), -53); A.line(bx - 6, by + (u < 0 ? -3 : 3) * d, bx + 6, by + (u < 0 ? 3 : -3) * d, 2.5, 0x2a1a16); }
+          }
+        }
+        if (rage) { const [mx, my] = ex2(1.5, -22); A.ellipse(mx, my, 4, 3, 0x7a2a2a); }
+        if (rage || hurt) A.ellipse(p.x + qx + d * -46 * K, p.y + qy, 24, 26, 0xff4a4a, rage ? 0.16 : 0.1);
+      }
+    } else     if (hd) { // tête HD (sprite Pixel Lab) : même position, même ressort, même sursaut que le dessin d'origine
       const rot = -d * Math.PI / 2, K = 0.5;
       P.ellipse(hx + 3, hy + 5, 29, 29, 0x000000, 0.16);
       let tilt = Math.sin(t * 0.7) * 0.02;
