@@ -140,7 +140,7 @@ export function starfield(scene: Phaser.Scene, col = 0x5b3fd1) {
 }
 
 /** Fondu d'entrée commun à tous les écrans. */
-export function fadeIn(scene: Phaser.Scene) { scene.cameras.main.fadeIn(180, 11, 13, 26); }
+export function fadeIn(scene: Phaser.Scene) { scene.cameras.main.fadeIn(110, 11, 13, 26); }
 
 /** Raccourcis clavier : Entrée = action principale, Échap = retour. */
 export function keys(scene: Phaser.Scene, enter?: () => void, esc?: () => void) {

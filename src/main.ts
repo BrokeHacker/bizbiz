@@ -56,7 +56,8 @@ class BootScene extends Phaser.Scene {
 async function start() {
   await restoreNative();
   // Reprend la session du joueur (sans bloquer plus d'1,5 s si le réseau traîne).
-  await Promise.race([initAccount(), new Promise(r => setTimeout(r, 1500))]);
+  // Le compte se charge en arrière-plan : l'écran d'accueil ne l'attend plus (avant : jusqu'à 1,5 s d'écran vide).
+  void initAccount();
   // La police pixel doit être prête avant que Phaser ne dessine du texte.
   try { await Promise.all([document.fonts.load('400 20px "Pixelify Sans"'), document.fonts.load('400 20px "BzzPx"'), document.fonts.load('700 20px "Pixelify Sans"'), document.fonts.load('400 20px "Lilita One"'), document.fonts.load('800 20px "Nunito"'), document.fonts.load('900 20px "Nunito"')]); } catch { /* police de secours */ }
   const game = new Phaser.Game({
@@ -70,6 +71,9 @@ async function start() {
     scene: [BootScene, LandingScene, PrologueScene, MenuScene, ChampionsScene, BriefScene, GameScene, EndScene, DexScene, ChaptersScene, MapScene, ShopScene, ContinueScene, PauseScene, WheelScene, LivesScene, PassScene, AuthScene, ProfileScene, OnlineScene, SettingsScene, SleeperTestScene],
   });
   // Paysage partout (façon Brawl Stars). Écran tenu en portrait : le jeu s'affiche déjà tourné.
+  (window as any).__game = game;
+  // Pendant que le joueur regarde l'accueil, on précharge en tâche de fond les modules réseau (écran de compte) pour éviter une pause au passage suivant.
+  setTimeout(() => { void import('@supabase/supabase-js').catch(() => {}); void import('@capacitor/core').catch(() => {}); }, 600);
   enableHiRes(game);
   // Accès caché au banc d'essai des sprites : 5 touches rapides dans le coin haut-gauche de l'écran.
   { let n = 0, t0 = 0; document.addEventListener('pointerdown', (p: PointerEvent) => {

@@ -119,7 +119,7 @@ export class AuthScene extends Phaser.Scene {
   }
 
   private afterAll() { if (!save.pseudo) this.askPseudo(); else this.leave(); }
-  private leave() { sfx.play('click'); this.cameras.main.fadeOut(200, 11, 13, 26); this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(this.next)); }
+  private leave() { sfx.play('click'); this.cameras.main.fadeOut(130, 11, 13, 26); this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(this.next)); }
 
   /** Fenêtre par-dessus l'écran (les champs HTML sont cachés pendant ce temps). */
   private overlay(h: number) {

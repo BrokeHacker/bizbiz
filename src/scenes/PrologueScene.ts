@@ -67,7 +67,7 @@ export class PrologueScene extends Phaser.Scene {
   private finish() {
     if (this.leaving) return; this.leaving = true;
     save.prologue = true; prologueState.now = true; persist();
-    this.cameras.main.fadeOut(260, 11, 13, 26);
+    this.cameras.main.fadeOut(150, 11, 13, 26);
     this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(authChosen() ? 'Menu' : 'Auth'));
   }
 }
