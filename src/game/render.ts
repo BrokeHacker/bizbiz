@@ -17,6 +17,7 @@ import { INDOOR, bakeBackground, bakeMap, MAP_PAD, ZOOM_SCENES } from './backgro
 import { GAP } from './rooms';
 import { LIGHTMAPS } from '../data/lightmaps';
 import { view, type View } from '../view';
+import { softTex } from '../ui3';
 import type { World, Person } from './world';
 import { BodySim, ik2, clampReach } from './body';
 import { LIVE, isUnlocked, count, type BId } from '../boosters';
@@ -52,7 +53,7 @@ export class Renderer {
 
   private gPeople: Painter; private gDark: Phaser.GameObjects.Graphics; private gStand: Painter;
   private gTorch: Phaser.GameObjects.Graphics; private gOver: Painter; private gMos: Painter; private gThrow: Painter;
-  private gHud: Painter; private gArms: Painter; private hdHead: HdPool; private hdMos: HdPool; private hdFlip = new WeakMap<object, boolean>();
+  private gHud: Painter; private gArms: Painter; private hdHead: HdPool; private hdMos: HdPool; private bill!: HdPool; private billSh!: HdPool; private hdFlip = new WeakMap<object, boolean>();
   private floorImg: ImgPool; private overImg: ImgPool; private mosImg: ImgPool; private throwImg: ImgPool; private hudImg: ImgPool;
   private overTxt: TxtPool; private fxTxt: TxtPool; private hudTxt: TxtPool;
   private bg: Phaser.GameObjects.RenderTexture | null = null;
@@ -66,7 +67,7 @@ export class Renderer {
   private follow = false; private zoom = 1; private roomZoom = 1; private camXs = 0; private camX = 0; private camY = 0; private camInit = false;
   /** Niveau 1-1 en paysage : décor en vraie 3D (room3d.ts) ; Phaser ne dessine que le monde 2D, plaqué en perspective sur le lit/le sol. */
   private mode3d = false; private r3d: Room3D | null = null; private rm3 = { RW: 1000, RD: 720, PLANE_Y: 50 };
-  private bgCam: Phaser.Cameras.Scene2D.Camera | null = null; private bgCanvas: HTMLCanvasElement | null = null; private bgTex: Phaser.Textures.CanvasTexture | null = null; private bgImg: Phaser.GameObjects.Image | null = null;
+  private addedH: ((o: Phaser.GameObjects.GameObject) => void) | null = null; private bgCam: Phaser.Cameras.Scene2D.Camera | null = null; private bgCanvas: HTMLCanvasElement | null = null; private bgTex: Phaser.Textures.CanvasTexture | null = null; private bgImg: Phaser.GameObjects.Image | null = null;
   private t3 = 0; private litNow = 0; private static readonly Y0 = 110;
   /** Bzzrawl! sur écran horizontal : HUD compact d'une seule ligne. */
   private wide = false;
@@ -85,6 +86,7 @@ export class Renderer {
     this.floorImg = new ImgPool(scene, 1, addW);
     this.gPeople = new Painter(gfx(2, addW));
     this.hdHead = new HdPool(scene, 2.3, addW); this.hdMos = new HdPool(scene, 8.5, addW);
+    softTex(scene); this.billSh = new HdPool(scene, 14, addH); this.bill = new HdPool(scene, 15, addH);   // niveau 3D : moustique debout, hors déformation
     this.gArms = new Painter(gfx(2.4, addW));
     this.gDark = gfx(3, addW);
     this.gStand = new Painter(gfx(4, addW));
@@ -138,7 +140,9 @@ export class Renderer {
     cm.remove(this.hudCam);
     if (this.mode3d) {
       this.mode3d = false;
-      try { if (this.bgCam) cm.remove(this.bgCam); cm.main?.resetPostPipeline(true); } catch { /* la scène se ferme : les caméras sont peut-être déjà détruites */ }
+      try { if (this.addedH) this.scene.events.off(Phaser.Scenes.Events.ADDED_TO_SCENE, this.addedH); } catch { /* idem */ }
+      this.addedH = null; const bc = this.bgCam; this.bgCam = null;
+      try { if (bc) cm.remove(bc); cm.main?.resetPostPipeline(true); } catch { /* la scène se ferme : les caméras sont peut-être déjà détruites */ }
       try { this.r3d?.destroy(); } catch { /* idem */ }
       this.r3d = null;
     }
@@ -150,12 +154,14 @@ export class Renderer {
     const bg = this.bgCam = sc.cameras.add(0, 0, v.VW, v.VH);
     const cs = sc.cameras.cameras; cs.splice(cs.indexOf(bg), 1); cs.unshift(bg);   // le fond se dessine avant le monde
     this.bgImg = null; this.makeBg(v);
-    sc.events.on(Phaser.Scenes.Events.ADDED_TO_SCENE, (o: Phaser.GameObjects.GameObject) => { if (o !== this.bgImg) this.bgCam?.ignore(o); });
+    this.addedH = (o: Phaser.GameObjects.GameObject) => { if (o !== this.bgImg) this.bgCam?.ignore(o); };
+    sc.events.on(Phaser.Scenes.Events.ADDED_TO_SCENE, this.addedH);   // (retiré à la fermeture : sinon, à la relance, l'ancien écouteur cache le nouveau fond)
     bg.ignore(sc.children.list.filter(o => o !== this.bgImg));
     const R = sc.renderer as Phaser.Renderer.WebGL.WebGLRenderer;
     if (!R.pipelines.getPostPipeline('Warp')) R.pipelines.addPostPipeline('Warp', WarpFX);
     main.resetPostPipeline(true); main.setPostPipeline('Warp');
-    import('./room3d').then(m => { if (!sc.sys.isActive() || !this.mode3d) return; this.rm3 = { RW: m.RW, RD: m.RD, PLANE_Y: m.PLANE_Y }; this.r3d = new m.Room3D(); this.makeBg(this.v); });
+    // (le module est déjà en cache à la relance : la scène n'est pas encore « active » quand il arrive)
+    import('./room3d').then(m => { if (!this.mode3d || sc.sys.settings.status > Phaser.Scenes.RUNNING) return; this.rm3 = { RW: m.RW, RD: m.RD, PLANE_Y: m.PLANE_Y }; this.r3d = new m.Room3D(); this.makeBg(this.v); });
   }
   private makeBg(v: View) {
     const sc = this.scene, h = 380, w = Math.round(h * v.VW / v.VH), key = 'r3d_bg';
@@ -261,7 +267,7 @@ export class Renderer {
 
     for (const p of [this.floorImg, this.overImg, this.mosImg, this.throwImg, this.hudImg]) p.begin();
     for (const p of [this.overTxt, this.fxTxt, this.hudTxt]) p.begin();
-    this.hdHead.begin(); this.hdMos.begin();
+    this.hdHead.begin(); this.hdMos.begin(); this.bill.begin(); this.billSh.begin();
     for (const g of [this.gPeople, this.gArms, this.gStand, this.gOver, this.gMos, this.gThrow, this.gHud]) g.clear();
     this.gDark.clear(); this.gTorch.clear();
 
@@ -353,7 +359,7 @@ export class Renderer {
     }
     this.drawHUD();
 
-    for (const p of [this.floorImg, this.overImg, this.mosImg, this.throwImg, this.hudImg, this.hdHead, this.hdMos]) p.end();
+    for (const p of [this.floorImg, this.overImg, this.mosImg, this.throwImg, this.hudImg, this.hdHead, this.hdMos, this.bill, this.billSh]) p.end();
     for (const p of [this.overTxt, this.fxTxt, this.hudTxt]) p.end();
   }
 
@@ -798,7 +804,18 @@ export class Renderer {
     const skin = other ? m.skin || 'classique' : equipped('skin'), qa = Math.round(m.ang / (Math.PI / 8)) * (Math.PI / 8);
     const hd = hdOf(skin, other ? 1 : undefined);
     const topKey = hd?.top ? hd.top + Math.floor(this.w.t * 16) % (hd.topN || 1) : '';
-    if (topKey && this.scene.textures.exists(topKey)) {
+    const r3 = this.mode3d ? this.r3d : null;
+    if (r3 && hd && this.scene.textures.exists(hd.tex)) {
+      // Niveau 3D : le moustique est un sprite debout (3/4), projeté depuis sa position dans la pièce, avec altitude et ombre au sol.
+      const v = this.v, Y0 = Renderer.Y0, zz = m.y - Y0, t = this.w.t, alt = 24 + Math.sin(t * 5 + m.x * 0.01) * 3, PY = this.rm3.PLANE_Y;
+      const P = r3.project(m.x, PY + alt, zz), P1 = r3.project(m.x + 100, PY + alt, zz), ppu = Math.abs(P1.x - P.x) * v.VW / 100;
+      const S = r3.project(m.x, 0.5, zz), S1 = r3.project(m.x + 100, 0.5, zz), spu = Math.abs(S1.x - S.x) * v.VW / 100;
+      let fl = this.hdFlip.get(m) ?? false; const cx = Math.cos(m.ang); if (cx < -0.25) fl = true; else if (cx > 0.25) fl = false; this.hdFlip.set(m, fl);
+      const tilt = Math.sin(m.ang) * 0.3 * (fl ? -1 : 1), tw = this.scene.textures.get(hd.tex).getSourceImage().width, k = (hd.w * 1.2 * ppu) / tw, flap = up === 'a' ? 1 : 0.95;
+      const sw = hd.w * 1.15 * spu * (1 - alt / 220);
+      this.billSh.get('ch_glow', S.x * v.VW, S.y * v.VH, 0, sw / 256, sw * 0.34 / 256, 0.6 * alpha).setTint(0x000000);
+      this.bill.get(hd.tex, P.x * v.VW, P.y * v.VH, tilt, fl ? -k : k, k * flap, alpha, 0.5, 0.55);
+    } else if (topKey && this.scene.textures.exists(topKey)) {
       // Champion HD vue de dessus : rotation libre selon le cap, animation de vol image par image.
       const k = (hd.topW || 54) / this.scene.textures.get(topKey).getSourceImage().width;
       this.hdMos.get(topKey, m.x, m.y, m.ang, k, hd.topN === 1 ? k * (up === 'a' ? 1 : 0.94) : k, alpha);
