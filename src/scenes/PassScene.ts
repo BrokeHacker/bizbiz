@@ -5,6 +5,7 @@ import { sfx } from '../audio';
 import { text } from '../ui';
 import { hd, PAL, OUT, gbtn, backBtn3, chip, fit, glowAt, softTex, badge, type Pal } from '../ui3';
 import { save } from '../save';
+import { UNLOCK_ALL } from '../data/campaign';
 import { SEASON, TIERS, XP_PER_TIER, passState, passTier, claimable, claim, buyPremium, item, mosKey, rewardLabel, equipped, HD_CHAMPS, type Reward } from '../cosmetics';
 import { preview } from '../stylePreview';
 
@@ -34,6 +35,7 @@ export class PassScene extends Phaser.Scene {
       this.track.x = Phaser.Math.Clamp(this.dragStart + d, this.minX, this.tx0);
     });
     this.input.on('pointerup', () => (this.dragX = null));
+    if (UNLOCK_ALL) { const ps = passState(); ps.premium = true; ps.xp = TIERS.length * XP_PER_TIER; ps.got = {}; }  // test : toute la frise est à récupérer, à chaque ouverture
     this.build(true);
   }
 

@@ -188,12 +188,12 @@ export type Reward = { gems: number } | { boost: BId; n: number } | { item: stri
 const g = (gems: number): Reward => ({ gems }), b = (boost: BId, n = 1): Reward => ({ boost, n }), c = (kind: Kind, item: string): Reward => ({ kind, item }), f = (frags: number): Reward => ({ frags });
 /** [gratuit, premium] pour chaque palier (1 → 30). */
 export const TIERS: [Reward | null, Reward][] = [
-  [g(150), g(300)], [null, b('trompe', 2)], [b('berceuse'), f(15)], [f(5), b('panne', 2)], [g(250), c('trail', 'flocons')],
-  [null, f(25)], [b('vie'), b('turbo', 2)], [null, g(500)], [g(250), f(35)], [b('trompe'), c('crack', 'cadeaux')],
-  [f(10), g(600)], [g(250), f(45)], [null, b('berceuse', 2)], [b('panne'), b('vie', 2)], [g(400), c('skin', 'noel')],
-  [null, f(60)], [b('turbo'), g(800)], [f(15), f(70)], [g(400), b('panne', 3)], [b('berceuse'), c('win', 'boule')],
-  [null, f(90)], [g(500), b('vie', 3)], [f(20), g(1000)], [b('panse'), f(110)], [g(500), c('chest', 'cadeau')],
-  [null, f(130)], [b('vie'), g(1500)], [f(25), b('panse', 3)], [g(750), f(160)], [g(1000), c('skin', 'renne')],
+  [g(150), g(300)], [g(200), b('trompe', 2)], [b('berceuse'), f(15)], [f(5), b('panne', 2)], [g(250), c('trail', 'flocons')],
+  [b('berceuse'), f(25)], [b('vie'), b('turbo', 2)], [f(10), g(500)], [g(250), f(35)], [b('trompe'), c('crack', 'cadeaux')],
+  [f(10), g(600)], [g(250), f(45)], [g(350), b('berceuse', 2)], [b('panne'), b('vie', 2)], [g(400), c('skin', 'noel')],
+  [b('panne'), f(60)], [b('turbo'), g(800)], [f(15), f(70)], [g(400), b('panne', 3)], [b('berceuse'), c('win', 'boule')],
+  [f(15), f(90)], [g(500), b('vie', 3)], [f(20), g(1000)], [b('panse'), f(110)], [g(500), c('chest', 'cadeau')],
+  [g(600), f(130)], [b('vie'), g(1500)], [f(25), b('panse', 3)], [g(750), f(160)], [g(1000), c('skin', 'renne')],
 ];
 export const passState = () => {
   const p = save.pass && save.pass.season === SEASON.id ? save.pass : { season: SEASON.id, xp: 0, premium: false, got: {} as Record<string, boolean> };
