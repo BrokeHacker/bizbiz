@@ -146,7 +146,7 @@ export class Renderer {
     } else {
       // Zoom de caméra (prototype « vue rapprochée ») : la pièce est plus grande que l'écran, la caméra suit le moustique en x et en y.
       const zp = /[?&]zoom=([\d.]+)/.exec(location.search);
-      this.roomZoom = v.wide && ZOOM_SCENES.has(w.L.scene) ? (zp ? Math.max(1, Math.min(3, +zp[1])) : 1.5) : 1;
+      this.roomZoom = v.wide && ZOOM_SCENES.has(w.L.scene) ? (zp ? Math.max(1, Math.min(3, +zp[1])) : 1) : 1;
       this.scene.cameras.main.setZoom(this.roomZoom);
       // Paysage : la pièce (600 × 960) est plus haute que l'écran ; on peint toute la hauteur et la caméra suit.
       const wv = this.wv = v.wide ? { ...v, y0: Math.min(v.y0, -100), y1: Math.max(v.y1, H + 40) } : v;
