@@ -324,14 +324,15 @@ const ROOM_NAMES: Record<string, string[]> = {
 };
 const LAYOUT: Record<number, [number, number][]> = { 2: [[0, 0], [1, 0]], 3: [[0, 0], [1, 0], [0, 1]], 4: [[0, 0], [1, 0], [0, 1], [1, 1]] };
 function multiRoom(L: Level): Level {
-  if (L.map || (L.num ?? 0) <= 5) return L;
+  const big = (L.num ?? 0) <= 5 && L.ch === 1 && L.scene === 'room'; // chapitre 1 : la chambre est doublée (caméra zoomée)
+  if (L.map || ((L.num ?? 0) <= 5 && !big)) return L;
   const want = L.num === 10 ? 4 : L.num === 9 ? 3 : 2, k = Math.max(2, Math.min(want, L.people.length));
   // Niveau 8 : deux pièces l'une sous l'autre (on défile en hauteur) ; sinon côte à côte d'abord.
   const cells = k === 2 && L.num === 8 ? [[0, 0], [0, 1]] as [number, number][] : LAYOUT[k];
   const off = (i: number) => ({ x: cells[i][0] * (600 + GAP), y: cells[i][1] * (960 + GAP) });
   const names = ROOM_NAMES[L.scene] || ROOM_NAMES.room;
   const rooms = cells.map(([c, r], i) => ({ c, r, scene: L.scene, name: names[i % names.length] }));
-  const people = L.people.map((p, i) => { const o = off(i % k); return { ...p, x: p.x + o.x, y: p.y + o.y }; });
+  const people = L.people.map((p, i) => { const o = off(big && L.people.length < 3 ? 0 : i % k); return { ...p, x: p.x + o.x, y: p.y + o.y }; });
   // Portes : on relie chaque pièce à une voisine.
   const link = (a: number, b: number) => { const [ca, ra] = cells[a], [cb, rb] = cells[b]; return ra === rb ? { a, b, at: 560 } : { a, b, at: 300 }; };
   const doors: NonNullable<Level['map']>['doors'] = [];
@@ -351,7 +352,7 @@ function multiRoom(L: Level): Level {
   const extra = ` · ${k} pièces : tu ne passes que par les portes ouvertes` + (k >= 3 ? ', l’une claque avec le courant d’air (elle tremble avant)' : L.num! >= 8 ? ' et celle-ci claque avec le courant d’air' : '')
     + (g4 ? `. La ${rooms[3].name.toLowerCase()} ne s’ouvre que quand ${people[g4.by!].name} a craqué.` : '.');
   return { ...L, map: { cols: Math.max(...cells.map(c => c[0])) + 1, rows: Math.max(...cells.map(c => c[1])) + 1, rooms, doors },
-    people, guards, lamps, fans, dur: L.dur + 20 * (k - 1), rule: L.rule + extra };
+    people, guards, lamps, fans, dur: big ? L.dur : L.dur + 20 * (k - 1), rule: big ? L.rule : L.rule + extra };
 }
 
 /** Tous les niveaux de campagne, dans l'ordre, avec leurs identifiants. */

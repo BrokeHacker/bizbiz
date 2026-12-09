@@ -138,7 +138,8 @@ export class Renderer {
       const pl = w.plan;
       // Souris : vue d'ensemble si le plan tient à une taille lisible, sinon la caméra suit aussi.
       // Jeu pensé pour le mobile : la caméra suit toujours le moustique, sans zoom.
-      this.follow = true; this.zoom = 1;
+      this.follow = true;
+      this.zoom = v.wide && w.L.map!.rooms.every(r => ZOOM_SCENES.has(r.scene)) ? 1.5 : 1;
       this.scene.cameras.main.setZoom(this.zoom).setBackgroundColor(0x0b0d1a);
       this.camInit = false;
       this.bg = bakeMap(this.scene, w, pl).setDepth(0); this.addW(this.bg);
