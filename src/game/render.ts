@@ -45,6 +45,7 @@ const INK = 0x1a1530;
  * Couches (profondeur) : décor 0 · objets au sol 1 · dormeurs 2 · obscurité 3 · debout 4 · lampe 5
  * · surimpressions 6 · icônes 7 · moustique 8 · lancers 9 · textes 10 · HUD 20+.
  */
+const SPR_O: Record<string, [number, number]> = {"gt0": [0.471, 0.746], "gt1": [0.479, 0.746], "gt2": [0.545, 0.742], "gt3": [0.521, 0.742], "gt4": [0.523, 0.742], "gi0": [0.496, 0.863], "gi1": [0.49, 0.863], "gi2": [0.498, 0.863], "gi3": [0.5, 0.863], "gi4": [0.502, 0.863], "gi5": [0.504, 0.863], "gi6": [0.496, 0.863]};
 export class Renderer {
   private cos = new CosFx(); private seenCracks = 0; private seenBites = 0;
   private worldObjs: Phaser.GameObjects.GameObject[] = [];
@@ -53,7 +54,7 @@ export class Renderer {
 
   private gPeople: Painter; private gDark: Phaser.GameObjects.Graphics; private gStand: Painter;
   private gTorch: Phaser.GameObjects.Graphics; private gOver: Painter; private gMos: Painter; private gThrow: Painter;
-  private gHud: Painter; private gArms: Painter; private hdHead: HdPool; private hdMos: HdPool; private bill!: HdPool; private billP!: HdPool; private billSh!: HdPool; private hdFlip = new WeakMap<object, boolean>(); private biteAt: [number, number, number] | null = null;
+  private gHud: Painter; private gArms: Painter; private hdHead: HdPool; private hdMos: HdPool; private bill!: HdPool; private billP!: HdPool; private billSh!: HdPool; private hdFlip = new WeakMap<object, boolean>(); private biteAt: [number, number, number] | null = null; private gAn = { t: 0, li: 0, prevTh: false, swing: 0, left: false, head: null as null | [number, number] };
   private floorImg: ImgPool; private overImg: ImgPool; private mosImg: ImgPool; private throwImg: ImgPool; private hudImg: ImgPool;
   private overTxt: TxtPool; private fxTxt: TxtPool; private hudTxt: TxtPool;
   private bg: Phaser.GameObjects.RenderTexture | null = null;
@@ -312,7 +313,7 @@ export class Renderer {
     }
 
     if (this.mode3d) { this.gDark.clear(); this.litNow = lit; }
-    for (const p of w.people) if (p.pose !== 'lying' && !p.out) this.drawStanding(p);
+    for (const p of w.people) if (p.pose !== 'lying' && !p.out && !(this.mode3d && this.r3d && p === w.people[0])) this.drawStanding(p);
     this.drawEnv();
     this.drawTorch();
     for (const p of w.people) if (!p.out) this.drawOverPerson(p);
@@ -373,6 +374,7 @@ export class Renderer {
   /* ================= Dormeurs allongés ================= */
   private drawPerson(p: Person) {
     const P = this.gPeople, w = this.w, d = p.dir, g = w.geo(p);
+    if (this.mode3d && this.r3d && p === w.people[0] && p.seat === undefined && p.furn !== 'towel') { if (p.pose !== 'lying') this.gerard3d(p, null, p.state === 'rage', 0); else this.drawLying(p); return; }
     if (p.pose !== 'lying' && (p.seat !== undefined || p.furn === 'towel')) return;
     if (p.pose !== 'lying') {
       const hx0 = p.x - 88 * d, a1 = p.x + 5 * d, a2 = p.x + 118 * d;
@@ -409,23 +411,69 @@ export class Renderer {
     P.circle(x - ca * R * 0.2, yy - sa * R * 0.2 - R * 0.3, R * 0.35, 0xffffff, 0.12);
   }
 
-  /** Niveau 3D : Gérard (lit compris) est un sprite debout ; seule la main qui s'abat reste dessinée en plus, pour qu'on voie venir la claque. */
-  private gerard3d(p: Person, B: ReturnType<BodySim['stepLying']>, rage: boolean, br: number) {
-    const r3 = this.r3d!, v = this.v, Y0 = Renderer.Y0, t = this.w.t, d = p.dir;
-    const key = p.hand && this.scene.textures.exists('gerard_slap') ? 'gerard_slap' : 'gerard_' + (rage ? 'rage' : B.flinch > 0.25 ? 'pain' : p.state === 'sleep' ? 'sleep' : 'groggy');
-    if (!this.scene.textures.exists(key)) return;
-    const gg = this.w.geo(p), C = r3.project(gg.hx + 6, 38, gg.hy - Y0), C1 = r3.project(gg.hx + 106, 38, gg.hy - Y0), ppu = Math.abs(C1.x - C.x) * v.VW / 100;
-    const tw = this.scene.textures.get(key).getSourceImage().width, k = (300 * ppu) / tw, q = rage ? Math.sin(t * 45) * 1.5 : 0;
-    this.billP.get(key, C.x * v.VW + q, C.y * v.VH, -0.5 + (rage ? Math.sin(t * 40) * 0.02 : 0), k, k * (1 + (p.state === 'sleep' ? br * 0.012 : 0)), 1, 0.42, 0.32);
-    const hand = p.hand;
-    if (false as boolean) {
+  /** Niveau 3D : Gérard = sprites (lit, debout, lancer). Le lit est dessiné par code d'animation, jamais en double avec le personnage debout. */
+  private gerard3d(p: Person, B: ReturnType<BodySim['stepLying']> | null, rage: boolean, br: number) {
+    const r3 = this.r3d!, v = this.v, Y0 = Renderer.Y0, w = this.w, t = w.t, d = p.dir, tx = this.scene.textures, A = this.gAn;
+    const dt = Math.min(0.1, Math.max(0, t - A.t)); A.t = t;
+    const proj = (x: number, h: number, y: number) => { const c = r3.project(x, h, y - Y0), c1 = r3.project(x + 100, h, y - Y0); return { x: c.x * v.VW, y: c.y * v.VH, ppu: Math.abs(c1.x - c.x) * v.VW / 100 }; };
+    const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
+    const fx = p.x - 88 * d, fy = p.y, pose = p.pose;
+    const th = p.throwing, hd = p.hand;
+    if (A.prevTh && !th && pose === 'standing') A.swing = 0.36;
+    A.prevTh = !!th; if (A.swing > 0) A.swing -= dt;
+
+    // ---- Lit : image selon la pose (rien d'autre ne dessine Gérard quand il est couché).
+    const bp = proj(fx + 6, 38, fy), bk = (W: number) => (W * bp.ppu) / 256, bs = bk(346);
+    const bed = (key: string, al = 1, tint = 0xffffff, sy = 1, q = 0) => {
+      if (!tx.exists(key)) return;
+      this.billP.get(key, bp.x + q, bp.y, -0.5, bs, bs * sy, al, 0.395, 0.36).setTint(tint);
+    };
+    let standA = 0;
+    if (pose === 'lying') {
+      const LY = [5, 6, 7, 8, 9, 11], target = p.state === 'sleep' ? LY.length - 1 : 0;
+      A.li += Math.sign(target - A.li) * Math.min(Math.abs(target - A.li), 9 * dt);
+      const f = LY[Math.round(A.li)], flinch = B ? B.flinch > 0.25 : false, q = rage ? Math.sin(t * 45) * 1.5 : 0;
+      bed('gb' + f, 1, flinch ? 0xffd2d2 : 0xffffff, 1 + (p.state === 'sleep' ? br * 0.012 : 0), q);
+    } else if (pose === 'rising') {
+      const u = clamp01(p.poseT / 0.45), fade = clamp01((u - 0.65) / 0.35);
+      A.li = 0;
+      if (fade > 0) { bed('gbE'); bed('gb3', 1 - fade); } else bed('gb' + [5, 4, 3][Math.min(2, Math.floor(u / 0.22))]);
+      standA = fade;
+    } else if (pose === 'lowering') {
+      const u = clamp01(p.poseT / 0.45), fade = clamp01(u / 0.3);
+      A.li = 0;
+      if (fade < 1) { bed('gbE'); bed('gb3', fade); } else bed('gb' + [3, 4, 5][Math.min(2, Math.floor((u - 0.3) / 0.24))]);
+      standA = 1 - fade;
+    } else { bed('gbE'); standA = 1; }
+    if (pose === 'lying' && hd && B && !this.scene.textures.exists('gerard_slap')) {
       const sp = (x: number, y: number, h: number): [number, number] => { const o = r3.project(x, h, y - Y0); return [o.x * v.VW, o.y * v.VH]; };
-      const PY = this.rm3.PLANE_Y, a1 = B.a1, P = this.gHud, pj = 0x9fb8dc, w1 = 14 * ppu * 1.15, w2 = 12 * ppu * 1.15;
+      const PY = this.rm3.PLANE_Y, a1 = B.a1, P = this.gHud, pj = 0x9fb8dc, w1 = 14 * bp.ppu * 1.15, w2 = 12 * bp.ppu * 1.15;
       const s0 = sp(B.sh.x, B.sh.y, PY - 4), e0 = sp(a1.ex, a1.ey, PY), h0 = sp(a1.hx, a1.hy, PY + B.lift * 4);
       this.limb(P, s0[0], s0[1], e0[0], e0[1], h0[0], h0[1], w1, w2, pj, p.skin);
-      this.palm(P, h0[0], h0[1], Math.atan2(h0[1] - e0[1], h0[0] - e0[0]), 9 * ppu * 1.15, p.skin, B.lift, B.squash);
+      this.palm(P, h0[0], h0[1], Math.atan2(h0[1] - e0[1], h0[0] - e0[0]), 9 * bp.ppu * 1.15, p.skin, B.lift, B.squash);
     }
-    void d;
+    A.head = null;
+    if (standA <= 0.01 || pose === 'lying') return;
+
+    // ---- Debout : image selon l'action (idée : un seul bras visible à la fois, c'est le sprite qui le porte).
+    const sp0 = proj(p.sx, 0.5, p.sy), cf = Math.cos(p.face);
+    // Point du sol « à côté du lit » (repère de l'image du lit, tourné comme elle) : c'est là que Gérard se lève ; ses déplacements s'y ajoutent.
+    { const us = w.upSpot(p), u0 = proj(us.x, 0.5, us.y), cs = Math.cos(-0.5), sn = Math.sin(-0.5), dx = (90 - 101) * bs, dy = (205 - 92) * bs;
+      sp0.x += bp.x + dx * cs - dy * sn - u0.x; sp0.y += bp.y + dx * sn + dy * cs - u0.y; }
+    if (cf < -0.2) A.left = true; else if (cf > 0.2) A.left = false;
+    const moving = Math.hypot(p.vx, p.vy) > 25;
+    let key = 'gi' + (Math.floor(t * (moving ? 13 : 8)) % 7), throwF = false;
+    if (th || (hd && hd.phase === 'wind')) { const kk = th ? th.t / th.wind : hd!.t / hd!.wind; key = kk < 0.55 ? 'gt0' : 'gt1'; throwF = true; }
+    else if (hd) { key = 'gt' + (2 + Math.min(2, Math.floor((hd.t / 0.35) * 3))); throwF = true; }
+    else if (A.swing > 0) { key = 'gt' + (2 + Math.min(2, Math.floor((0.36 - A.swing) / 0.08))); throwF = true; }
+    if (!tx.exists(key)) return;
+    const o = SPR_O[key] ?? [0.5, 0.9], k = (240 * sp0.ppu) / 186 * (throwF ? 1.44 : 1);
+    const sx = (throwF ? (A.left ? -1 : 1) : (A.left ? 1 : -1)) * k;
+    const bob = moving ? Math.abs(Math.sin(t * 14)) * 4 * sp0.ppu : 0, q = rage ? Math.sin(t * 45) * 1.5 : 0;
+    A.head = [sp0.x, sp0.y - bob - 240 * sp0.ppu];
+    const sw = 70 * sp0.ppu;
+    this.billSh.get('ch_glow', sp0.x, sp0.y, 0, sw / 128, sw * 0.32 / 128, 0.55 * standA).setTint(0x000000);
+    this.billP.get(key, sp0.x + q, sp0.y - bob, moving ? Math.sin(t * 14) * 0.03 : 0, sx, k, standA, o[0], o[1]).clearTint();
   }
 
   private drawLying(p: Person) {
@@ -630,7 +678,7 @@ export class Renderer {
     const in3 = !!(this.mode3d && this.r3d && p === w.people[0]);
     const O3 = in3 ? this.gHud : O, IMG = in3 ? this.hudImg : this.overImg, TXT = in3 ? this.hudTxt : this.overTxt;
     let ax = p.x, ay = p.y;
-    if (in3) { const c = this.r3d!.project(g.hx + 70, 38, g.hy - Renderer.Y0); ax = c.x * this.v.VW; ay = c.y * this.v.VH + 8; }
+    if (in3) { const c = this.r3d!.project(g.hx + 70, 38, g.hy - Renderer.Y0); ax = c.x * this.v.VW; ay = c.y * this.v.VH + 8; if (this.gAn.head && p.pose !== 'lying') { ax = this.gAn.head[0]; ay = this.gAn.head[1] + 66; } }
     const bx = ax - BW / 2, by = in3 ? ay - 92 : (p.barBelow ? p.y + (sit ? 52 : 60) : p.y - (sit ? 66 : 92));
     O3.rect(bx - 3, by - 3, BW + 6, 21, INK, 0.8);
     const a = p.annoy / 100;
