@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { W } from '../config';
 import { centerCam, view } from '../view';
 import { sfx } from '../audio';
-import { text } from '../ui';
+import { text, bz } from '../ui';
 import { hd, PAL, OUT, gbtn, backBtn3, chip, fit, glowAt, softTex, badge, type Pal } from '../ui3';
 import { save } from '../save';
 import { UNLOCK_ALL } from '../data/campaign';
@@ -335,84 +335,77 @@ export class PassScene extends Phaser.Scene {
       this.tweens.add({ targets: s, x: wx + Math.cos(a) * 70, y: wy + Math.sin(a) * 70, alpha: 0, angle: 180, duration: 550, ease: 'Quad.out', onComplete: () => s.destroy() });
     }
   }
-  /** Chiffre qui monte au-dessus de la case puis s'efface. */
-  private rise(c: Phaser.GameObjects.Container, str: string) {
-    const m = this.track.getWorldTransformMatrix(), wx = c.x + m.tx, wy = c.y + m.ty;
-    const t = hd(this, wx, wy - 10, str, 30, '#ffe27a').setDepth(35).setScale(0.4);
-    this.tweens.add({ targets: t, scale: 1, duration: 160, ease: 'Back.out' });
-    this.tweens.add({ targets: t, y: wy - 90, alpha: 0, delay: 250, duration: 750, ease: 'Cubic.out', onComplete: () => t.destroy() });
+  /** Icône d'une récompense, centrée en (0,0), à la taille voulue. */
+  private rewardIcon(r: Reward, size: number) {
+    const ICO: Record<string, number> = { trail: 13, crack: 11, win: 11, chest: 12 };
+    if ('gems' in r) return fit(this.add.image(0, 0, 'globule'), size);
+    if ('boost' in r) return fit(this.add.image(0, 0, 'bb_' + r.boost), size);
+    if ('frags' in r) return fit(this.add.image(0, 0, 'bzzlood'), size);
+    if (r.kind === 'skin') return fit(this.add.image(0, 0, mosKey('a', 2, r.item)), size * 1.25);
+    return this.add.image(0, 0, 'pass_ico', ICO[r.kind] ?? 14).setScale(size / 64);
   }
-  /** Skin : plein écran, rayons qui tournent, la récompense grandit au centre. */
-  private grand(got: Reward, done: () => void) {
+  /** Un écran plein par récompense, comme à l'ouverture d'un coffre : rayons, halo, la récompense jaillit, on touche pour la suivante. */
+  private reveal(list: Reward[], done: () => void) {
     const v = view(this), cx = (v.x0 + v.x1) / 2, cy = (v.y0 + v.y1) / 2, W = v.x1 - v.x0, H = v.y1 - v.y0;
     const root = this.add.container(0, 0).setDepth(90);
-    const veil = this.add.rectangle(cx, cy, W + 40, H + 40, 0x0a0430, 0.82).setAlpha(0).setInteractive();
-    const rays = this.add.graphics().setPosition(cx, cy - 6);
-    for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; rays.fillStyle(k % 2 ? 0xffe27a : 0xffffff, 0.2).fillTriangle(0, 0, Math.cos(a) * 520, Math.sin(a) * 520, Math.cos(a + 0.2) * 520, Math.sin(a + 0.2) * 520); }
-    rays.setScale(0).setAlpha(0);
-    const hero = 'item' in got ? fit(this.add.image(cx, cy - 6, mosKey('a', 2, got.item)), Math.min(H * 0.62, 260)) : null;
-    const heroS = hero ? hero.scaleX : 1; hero?.setScale(0);
-    const nm = hd(this, cx, cy + Math.min(H * 0.36, 150), rewardLabel(got), 34, '#ffe27a').setAlpha(0);
-    const sub = hd(this, cx, cy + Math.min(H * 0.36, 150) + 34, 'Équipé · touche pour continuer', 16, '#ffffff').setAlpha(0);
-    root.add([veil, rays, ...(hero ? [hero] : []), nm, sub]);
-    sfx.play('fanfare'); this.cameras.main.flash(160, 255, 240, 170);
-    this.tweens.add({ targets: veil, alpha: 1, duration: 220 });
-    this.tweens.add({ targets: rays, scale: 1, alpha: 1, duration: 400, ease: 'Cubic.out' });
-    this.tweens.add({ targets: rays, angle: 360, duration: 14000, repeat: -1 });
-    if (hero) {
-      this.tweens.add({ targets: hero, scale: heroS, duration: 520, delay: 120, ease: 'Back.out', onComplete: () => this.tweens.add({ targets: hero, y: hero.y - 8, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' }) });
-    }
-    this.tweens.add({ targets: [nm, sub], alpha: 1, duration: 300, delay: 450 });
-    for (let k = 0; k < 18; k++) {
-      const a = (k / 18) * Math.PI * 2, st = this.add.star(cx, cy, 5, 4, 10, k % 2 ? 0xffe27a : 0xffffff).setDepth(91);
-      this.tweens.add({ targets: st, x: cx + Math.cos(a) * (140 + (k % 3) * 40), y: cy + Math.sin(a) * (110 + (k % 3) * 30), alpha: 0, angle: 200, delay: 200, duration: 800, ease: 'Quad.out', onComplete: () => st.destroy() });
-    }
-    this.time.delayedCall(700, () => veil.once('pointerup', () => {
-      this.tweens.add({ targets: root, alpha: 0, duration: 250, onComplete: () => { root.destroy(); done(); } });
-    }));
+    const veil = this.add.rectangle(cx, cy, W + 60, H + 60, 0x1a0c5a, 0.92).setAlpha(0).setInteractive();
+    root.add(veil); this.tweens.add({ targets: veil, alpha: 1, duration: 200 });
+    const hint = hd(this, cx, v.y1 - 26, 'Touche pour continuer', 17, '#c9c3ee').setAlpha(0);
+    const cnt = hd(this, v.x1 - 18, v.y0 + 22, '', 18, '#c9c3ee').setOrigin(1, 0.5);
+    root.add([hint, cnt]);
+    this.tweens.add({ targets: hint, alpha: { from: 0.2, to: 1 }, duration: 650, yoyo: true, repeat: -1 });
+    const KIND = (r: Reward) => 'gems' in r ? 'Bzz' : 'boost' in r ? 'Bonus' : 'frags' in r ? 'Bzzlood' : r.kind === 'skin' ? 'Nouveau skin !' : 'Nouveau cosmétique !';
+    const BIG = (r: Reward) => 'gems' in r ? `+${bz(r.gems)}` : 'boost' in r ? `${r.n}×` : 'frags' in r ? `+${r.frags}` : rewardLabel(r);
+    let k = 0, ready = false;
+    const show = () => {
+      const r = list[k], special = 'item' in r, col = special ? 0x9dffbf : 'frags' in r ? 0xd6c8ff : 0xffe27a, css = special ? '#9dffbf' : '#ffe27a';
+      cnt.setText(list.length > 1 ? `${k + 1} / ${list.length}` : '');
+      const card = this.add.container(cx, cy - 8).setScale(0.2).setAlpha(0); root.add(card); root.bringToTop(hint);
+      const rays = this.add.graphics(); for (let j = 0; j < 14; j++) { const a = (j / 14) * Math.PI * 2; rays.fillStyle(j % 2 ? col : 0xffffff, special ? 0.22 : 0.16).fillTriangle(0, 0, Math.cos(a) * 560, Math.sin(a) * 560, Math.cos(a + 0.18) * 560, Math.sin(a + 0.18) * 560); }
+      const halo = glowAt(this, 0, 0, 340, 340, col, 0.55);
+      const isz = Math.min(H * 0.42, 170), ic = this.rewardIcon(r, isz);
+      const big = hd(this, 0, isz * 0.5 + 38, BIG(r), special ? 40 : 54, css), sub = hd(this, 0, isz * 0.5 + 84, KIND(r), 20, special ? '#9dffbf' : '#ffffff');
+      big.setScale(Math.min(1, (W - 60) / big.width));
+      card.add([rays, halo, ic, big, sub]); card.sendToBack(rays);
+      this.tweens.add({ targets: rays, angle: 360, duration: 16000, repeat: -1 });
+      this.tweens.add({ targets: halo, alpha: 0.3, duration: 700, yoyo: true, repeat: -1 });
+      // jaillit du bas, grossit, puis « pop »
+      card.y = cy + 60; sfx.play(special ? 'fanfare' : 'coin');
+      this.tweens.add({ targets: card, y: cy - 8, scale: 1, alpha: 1, duration: 380, ease: 'Back.out', onComplete: () => {
+        ready = true; this.cameras.main.shake(110, special ? 0.01 : 0.004);
+        this.tweens.add({ targets: ic, y: -8, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      } });
+      this.tweens.add({ targets: big, scale: { from: big.scale * 1.7, to: big.scale }, duration: 340, delay: 260, ease: 'Back.out' });
+      if ('gems' in r) { const o = { v: 0 }; this.tweens.add({ targets: o, v: r.gems, duration: 700, delay: 300, ease: 'Quad.out', onUpdate: () => big.setText('+' + bz(Math.round(o.v))) }); }
+      for (let j = 0; j < (special ? 30 : 16); j++) {
+        const a = (j / (special ? 30 : 16)) * Math.PI * 2, sp = 150 + (j % 3) * 60, st = this.add.star(cx, cy - 8, 5, 4, 9, [col, 0xffffff, 0xffd166][j % 3]).setDepth(91);
+        root.add(st); this.tweens.add({ targets: st, x: cx + Math.cos(a) * sp * 1.4, y: cy - 8 + Math.sin(a) * sp, alpha: 0, angle: 220, delay: 330, duration: 750, ease: 'Quad.out', onComplete: () => st.destroy() });
+      }
+      return card;
+    };
+    let cur = show();
+    veil.on('pointerup', () => {
+      if (!ready) return; ready = false; sfx.play('click');
+      this.tweens.add({ targets: cur, alpha: 0, scale: 1.25, duration: 160, onComplete: () => cur.destroy() });
+      if (++k >= list.length) { this.tweens.add({ targets: root, alpha: 0, duration: 220, delay: 120, onComplete: () => { root.destroy(); done(); } }); return; }
+      this.time.delayedCall(180, () => { cur = show(); });
+    });
   }
   private claimOne(i: number, prem: boolean, c: Phaser.GameObjects.Container) {
     const got = claim(i, prem); if (!got) return;
-    sfx.play('coin');
-    if ('item' in got) {
-      if (got.kind === 'skin') { this.burst(c); this.grand(got, () => this.build()); return; }
-      // œuf qui craque : la case tremble, grossit, puis éclate
-      sfx.play('power');
-      this.tweens.add({ targets: c, scale: 1.3, duration: 480, ease: 'Sine.in' });
-      this.tweens.add({ targets: c, angle: { from: -9, to: 9 }, duration: 70, yoyo: true, repeat: 5, onComplete: () => {
-        c.angle = 0; this.cameras.main.flash(140, 255, 255, 255); this.burst(c); this.time.delayedCall(120, () => this.burst(c));
-        this.rise(c, rewardLabel(got)); this.tweens.add({ targets: c, scale: 0, duration: 200, onComplete: () => this.time.delayedCall(450, () => this.build()) });
-      } });
-    } else if ('boost' in got) {
-      this.burst(c); this.rise(c, `${got.n}×`); this.tweens.add({ targets: c, scale: 1.4, duration: 140, yoyo: true, onComplete: () => this.build() });
-    } else {
-      this.rise(c, 'gems' in got ? `+${got.gems}` : `+${got.frags}`);
-      this.tweens.add({ targets: c, scale: 1.3, duration: 120, yoyo: true, onComplete: () => this.time.delayedCall(500, () => this.build()) });
-    }
-    this.toast('+ ' + ('boost' in got ? `${got.n} bonus` : rewardLabel(got)) + ('item' in got ? ' · équipé' : ''));
+    sfx.play('coin'); this.burst(c);
+    this.tweens.add({ targets: c, scale: 1.4, duration: 140, yoyo: true });
+    this.time.delayedCall(220, () => this.reveal([got], () => this.build()));
   }
-  /** Tout récupérer : les cases s'ouvrent en cascade, d'une alvéole à l'autre. */
+  /** Tout récupérer : un écran par récompense, les petits gains d'abord, les skins en bouquet final. */
   private claimAll() {
-    const list: [number, boolean][] = [];
-    for (let i = 0; i < TIERS.length; i++) for (const pr of [false, true]) if (claimable(i, pr)) list.push([i, pr]);
+    const list: Reward[] = [];
+    for (let i = 0; i < TIERS.length; i++) for (const pr of [false, true]) { const g = claim(i, pr); if (g) list.push(g); }
     if (!list.length) return;
-    const step = Math.min(150, 1800 / list.length); let skin: Reward | null = null, n = 0;
-    sfx.play('power');
-    list.forEach(([i, pr], k) => {
-      const got = claim(i, pr); if (!got) return; n++;
-      if ('item' in got && got.kind === 'skin' && !skin) skin = got;
-      const cell = this.cells.find(o => o.i === i && o.prem === pr);
-      this.time.delayedCall(k * step, () => {
-        sfx.play('coin'); if (!cell) return;
-        this.burst(cell.c); this.rise(cell.c, 'boost' in got ? `${got.n}×` : 'gems' in got ? `+${got.gems}` : 'frags' in got ? `+${got.frags}` : rewardLabel(got));
-        this.tweens.add({ targets: cell.c, scale: 1.3, duration: 120, yoyo: true });
-      });
-    });
-    this.time.delayedCall(list.length * step + 500, () => {
-      this.toast(`${n} récompense${n > 1 ? 's' : ''} récupérée${n > 1 ? 's' : ''} !`);
-      this.build();
-      const sk = skin as Reward | null; if (sk) this.grand(sk, () => undefined);
-    });
+    const rank = (r: Reward) => 'item' in r ? (r.kind === 'skin' ? 2 : 1) : 0;
+    list.sort((a, b) => rank(a) - rank(b));
+    sfx.play('power'); this.cameras.main.flash(180, 255, 230, 150);
+    this.reveal(list, () => this.build());
   }
 
   private lockMsg() {
