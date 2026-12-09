@@ -255,6 +255,12 @@ export class World {
   /* ---------- Entrées ---------- */
   /** Zone où le moustique peut voler (la zone visible, qui dépasse la zone de jeu sur grand écran). */
   bounds = { x0: 0, y0: 0, x1: W, y1: H };
+  /** Niveau en vraie 3D (paysage) : arène plus large, Gérard dans son lit contre le mur ouest, moustique au centre. y0 = décalage du plan 3D dans le monde. */
+  arena3d(rw: number, rd: number, y0: number) {
+    this.bounds = { x0: 0, y0: 0, x1: rw, y1: y0 + rd };
+    const g = this.people[0]; if (g) { g.x = 150; g.y = y0 + 520; g.dir = 1; g.sx = g.x; g.sy = g.y; }
+    const m = this.m; m.x = m.tx = 560; m.y = m.ty = y0 + 380;
+  }
   setTarget(x: number, y: number) { const b = this.bounds; this.m.tx = clamp(x, b.x0 + 12, b.x1 - 12); this.m.ty = clamp(y, Math.max(b.y0 + 100, TOPY), b.y1 - 12); }
 
   /* ---------- Plusieurs moustiques (en ligne) ---------- */

@@ -3,6 +3,8 @@ import { mosKey, equipped, antennaColors, HD_CHAMPS } from '../cosmetics';
 import { AntennaSim } from '../antenna';
 import { drawChest, TIERS_INFO, TIER_ORDER, type Tier } from '../chestArt';
 import Phaser from 'phaser';
+import { WarpFX } from './warpfx';
+import type { Room3D } from './room3d';
 import { opt } from '../settings';
 import { dzColor, dzName, dzCss } from '../data/diseases';
 import { W, H, C, T } from '../config';
@@ -62,14 +64,21 @@ export class Renderer {
   private wv!: View; private camYs = 0; private camYInit = false;
   /** Plan à plusieurs pièces : la caméra suit le moustique (tactile) ou montre tout (souris). */
   private follow = false; private zoom = 1; private roomZoom = 1; private camXs = 0; private camX = 0; private camY = 0; private camInit = false;
+  /** Niveau 1-1 en paysage : décor en vraie 3D (room3d.ts) ; Phaser ne dessine que le monde 2D, plaqué en perspective sur le lit/le sol. */
+  private mode3d = false; private r3d: Room3D | null = null; private rm3 = { RW: 1000, RD: 720, PLANE_Y: 50 };
+  private bgCam: Phaser.Cameras.Scene2D.Camera | null = null; private bgCanvas: HTMLCanvasElement | null = null; private bgTex: Phaser.Textures.CanvasTexture | null = null; private bgImg: Phaser.GameObjects.Image | null = null;
+  private t3 = 0; private litNow = 0; private static readonly Y0 = 110;
   /** Bzzrawl! sur écran horizontal : HUD compact d'une seule ligne. */
   private wide = false;
   private get hudTop() { return this.wide ? 66 : 141; }
 
   constructor(private scene: Phaser.Scene, private w: World) {
-    const addW = (o: Phaser.GameObjects.GameObject) => { this.worldObjs.push(o); this.hudCam?.ignore(o); };
-    const addH = (o: Phaser.GameObjects.GameObject) => { this.hudObjs.push(o); scene.cameras.main.ignore(o); };
+    const addW = (o: Phaser.GameObjects.GameObject) => { this.worldObjs.push(o); this.hudCam?.ignore(o); this.bgCam?.ignore(o); };
+    const addH = (o: Phaser.GameObjects.GameObject) => { this.hudObjs.push(o); scene.cameras.main.ignore(o); this.bgCam?.ignore(o); };
+    this.mode3d = view(scene).wide && w.L.id === 'c1_1' && scene.sys.game.renderer.type === Phaser.WEBGL && !/[?&]flat=1/.test(location.search);
+    if (this.mode3d) w.arena3d(this.rm3.RW, this.rm3.RD, Renderer.Y0);
     this.hudCam = scene.cameras.add(0, 0, W, H);
+    if (this.mode3d) this.init3d();
     this.addW = addW;
     this.layout();
     const gfx = (depth: number, add: typeof addW) => { const g = scene.add.graphics().setDepth(depth); add(g); return g; };
@@ -97,6 +106,7 @@ export class Renderer {
   /** Charge les cartes de lumière du niveau, s'il en a (sinon : le voile de nuit uniforme). */
   private loadLights() {
     const L = this.w.L, n = LIGHTMAPS[L.id], sc = this.scene;
+    if (this.mode3d) return;
     if (!n || L.day || /[?&]nolight=1/.test(location.search)) return;
     const keys = Array.from({ length: n }, (_, i) => `light_${L.id}_${i}`);
     const make = () => {
@@ -123,7 +133,48 @@ export class Renderer {
       .catch(e => console.warn('[lumière] cartes indisponibles', e));
   }
 
-  destroy() { this.scene.cameras.remove(this.hudCam); }
+  destroy() {
+    this.scene.cameras.remove(this.hudCam);
+    if (this.mode3d) { if (this.bgCam) this.scene.cameras.remove(this.bgCam); this.r3d?.destroy(); this.scene.cameras.main.resetPostPipeline(true); this.r3d = null; this.mode3d = false; }
+  }
+
+  /* ================= Décor 3D (niveau 1-1, paysage) ================= */
+  private init3d() {
+    const sc = this.scene, v = view(sc), main = sc.cameras.main;
+    const bg = this.bgCam = sc.cameras.add(0, 0, v.VW, v.VH);
+    const cs = sc.cameras.cameras; cs.splice(cs.indexOf(bg), 1); cs.unshift(bg);   // le fond se dessine avant le monde
+    this.bgImg = null; this.makeBg(v);
+    sc.events.on(Phaser.Scenes.Events.ADDED_TO_SCENE, (o: Phaser.GameObjects.GameObject) => { if (o !== this.bgImg) this.bgCam?.ignore(o); });
+    bg.ignore(sc.children.list.filter(o => o !== this.bgImg));
+    const R = sc.renderer as Phaser.Renderer.WebGL.WebGLRenderer;
+    if (!R.pipelines.getPostPipeline('Warp')) R.pipelines.addPostPipeline('Warp', WarpFX);
+    main.resetPostPipeline(true); main.setPostPipeline('Warp');
+    import('./room3d').then(m => { if (!sc.sys.isActive() || !this.mode3d) return; this.rm3 = { RW: m.RW, RD: m.RD, PLANE_Y: m.PLANE_Y }; this.r3d = new m.Room3D(); this.r3d.setSize(this.bgCanvas!.width, this.bgCanvas!.height); });
+  }
+  private makeBg(v: View) {
+    const sc = this.scene, h = 380, w = Math.round(h * v.VW / v.VH), key = 'r3d_bg';
+    if (!this.bgCanvas) this.bgCanvas = document.createElement('canvas');
+    this.bgCanvas.width = w; this.bgCanvas.height = h;
+    if (sc.textures.exists(key)) sc.textures.remove(key);
+    this.bgTex = sc.textures.addCanvas(key, this.bgCanvas) as Phaser.Textures.CanvasTexture; this.bgTex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    if (!this.bgImg) { this.bgImg = sc.add.image(0, 0, key).setOrigin(0).setDepth(0); sc.cameras.main.ignore(this.bgImg); this.hudCam.ignore(this.bgImg); }
+    else this.bgImg.setTexture(key);
+    this.bgImg.setDisplaySize(v.VW, v.VH);
+    this.bgCam?.setSize(v.VW, v.VH); this.r3d?.setSize(w, h);
+  }
+  private cam3d(shx: number, shy: number) {
+    const w = this.w, v = this.v, cam = this.scene.cameras.main, r = this.r3d, Y0 = Renderer.Y0;
+    if (!r || !this.bgCanvas || !this.bgTex) return;
+    const now = performance.now(), dt = Math.min(0.05, this.t3 ? (now - this.t3) / 1000 : 0.016); this.t3 = now;
+    r.frame(w.m.x, w.m.y - Y0, dt, this.litNow);
+    this.bgCanvas.getContext('2d')!.drawImage(r.canvas, 0, 0, this.bgCanvas.width, this.bgCanvas.height); this.bgTex.refresh();
+    // Fenêtre 2D : la caméra de Phaser regarde de dessus la zone du sol visible par la caméra 3D.
+    const fp = r.footprint(this.rm3.PLANE_Y), bw = fp.x1 - fp.x0, bh = fp.z1 - fp.z0;
+    const z3 = Math.min(v.VW / bw, v.VH / bh), cx = (fp.x0 + fp.x1) / 2, cz = (fp.z0 + fp.z1) / 2;
+    cam.setZoom(z3).centerOn(cx + shx, cz + Y0 + shy);
+    const fx = cam.getPostPipeline('Warp') as WarpFX | undefined;
+    if (fx) { fx.inv.set(r.invViewProj()); fx.planeY = this.rm3.PLANE_Y; fx.win = [cx - v.VW / (2 * z3), cz - v.VH / (2 * z3), v.VW / z3, v.VH / z3]; fx.flip = 1; }
+  }
 
   /** Adapte tout à la taille de l'écran : caméras, décor, limites de vol, HUD. */
   layout() {
@@ -139,10 +190,14 @@ export class Renderer {
       // Souris : vue d'ensemble si le plan tient à une taille lisible, sinon la caméra suit aussi.
       // Jeu pensé pour le mobile : la caméra suit toujours le moustique, sans zoom.
       this.follow = true;
-      this.zoom = v.wide && w.L.map!.rooms.every(r => ZOOM_SCENES.has(r.scene)) ? 1.5 : 1;
+      this.zoom = 1;
       this.scene.cameras.main.setZoom(this.zoom).setBackgroundColor(0x0b0d1a);
       this.camInit = false;
       this.bg = bakeMap(this.scene, w, pl).setDepth(0); this.addW(this.bg);
+    } else if (this.mode3d) {
+      this.wv = v; this.camYInit = false; this.roomZoom = 1;
+      w.bounds = { x0: 0, y0: 0, x1: this.rm3.RW, y1: Renderer.Y0 + this.rm3.RD };
+      if (this.bgImg) this.makeBg(v);
     } else {
       // Zoom de caméra (prototype « vue rapprochée ») : la pièce est plus grande que l'écran, la caméra suit le moustique en x et en y.
       const zp = /[?&]zoom=([\d.]+)/.exec(location.search);
@@ -174,7 +229,8 @@ export class Renderer {
     const w = this.w, cam = this.scene.cameras.main;
     const s = w.shake > 0.5 ? w.shake : 0, v = this.v;
     const sh = () => (s ? Math.round(rand(-s, s)) : 0);
-    if (w.plan) this.moveCam(sh(), sh());
+    if (this.mode3d) this.cam3d(sh(), sh());
+    else if (w.plan) this.moveCam(sh(), sh());
     else if (this.wide) {
       // Paysage : la caméra suit le moustique en hauteur, sous la barre du HUD.
       const z = this.roomZoom, wv = this.wv;
@@ -241,6 +297,7 @@ export class Renderer {
       if (lit > 0) this.gDark.fillStyle(0xffe696, 0.12 * lit).fillRect(X0, Y0, X1 - X0, Y1 - Y0);
     }
 
+    if (this.mode3d) { this.gDark.clear(); this.litNow = lit; }
     for (const p of w.people) if (p.pose !== 'lying' && !p.out) this.drawStanding(p);
     this.drawEnv();
     this.drawTorch();
