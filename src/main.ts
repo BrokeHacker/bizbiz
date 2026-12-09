@@ -36,7 +36,7 @@ import { SleeperTestScene } from './scenes/SleeperTestScene';
 class BootScene extends Phaser.Scene {
   constructor() { super('Boot'); }
   preload() {
-    this.load.image('hd_ninja', 'chars/champs/ninja.png'); this.load.image('bzzlood', 'chars/bzzlood.png'); this.load.spritesheet('pass_ico', 'ui/pass_icons.png', { frameWidth: 64, frameHeight: 64 }); this.load.image('patrick', 'chars/champs/patrick.png'); this.load.image('bg_landing', 'chars/bg_landing.png'); this.load.image('bg_class', 'chars/classroom_bg.png'); for (let i = 1; i <= 4; i++) this.load.image('pro' + i, `chars/prologue/p${i}.png`); for (let i = 0; i < 9; i++) this.load.image('hd_ninja_top' + i, `chars/champs/ninja_top${i}.png`);
+    this.load.image('hd_ninja', 'chars/champs/ninja.png'); this.load.image('hd_ninja4', 'chars/champs/ninja4.png'); this.load.image('hd_ninja4_top', 'chars/champs/ninja4_top.png'); this.load.image('bzzlood', 'chars/bzzlood.png'); this.load.spritesheet('pass_ico', 'ui/pass_icons.png', { frameWidth: 64, frameHeight: 64 }); this.load.image('patrick', 'chars/champs/patrick.png'); this.load.image('bg_landing', 'chars/bg_landing.png'); this.load.image('bg_class', 'chars/classroom_bg.png'); for (let i = 1; i <= 4; i++) this.load.image('pro' + i, `chars/prologue/p${i}.png`); for (let i = 0; i < 9; i++) this.load.image('hd_ninja_top' + i, `chars/champs/ninja_top${i}.png`);
     for (const k of ['head_sleep', 'head_pain', 'head_open', 'head_groggy', 'head_rage', 'blanket', 'pillow', 'hand_fist', 'hand_open', 'arm_up', 'fore_fist', 'fore_open']) this.load.image('mm_' + k, `chars/mamie/${k}.png`);
   }
   create() {

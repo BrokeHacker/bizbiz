@@ -17,7 +17,7 @@ import { liveAntennae } from '../antenna';
 import { mosquitoHover } from '../hover';
 import { OUT, PAL, RARP, type Pal, hd, card3, gbtn, gbar, chip, ribbon, badge, fit, softTex, shine } from '../ui3';
 import { statIcon } from './ChampionsScene';
-import { mosKey, mosTex, claimable, TIERS, passTier, passState, XP_PER_TIER, equipped, item, HD_CHAMPS } from '../cosmetics';
+import { mosKey, mosTex, claimable, TIERS, passTier, passState, XP_PER_TIER, equipped, item, hdOf } from '../cosmetics';
 import { CHAMPIONS, ownedChamps, canUpgrade, level, champName, ROLE, stat, statFrac, STAT_NAME, STAT_COL, type StatId } from '../champions';
 import { avatarOf, account } from '../net/account';
 
@@ -45,7 +45,7 @@ export class MenuScene extends Phaser.Scene {
     // Profil (avatar rond) : point rose si le joueur n'a pas encore de compte
     const px = mv0.x0 + 40, py = mv0.y0 + 36, pg = this.add.graphics(), pp = new Painter(pg);
     pp.circle(px, py, 28, C.ink); pp.circle(px, py, 25, C.gold); pp.circle(px, py, 22, C.panel2);
-    (HD_CHAMPS[avatarOf()] && this.textures.exists(HD_CHAMPS[avatarOf()].tex) ? fit(this.add.image(px, py, HD_CHAMPS[avatarOf()].tex), 40) : this.add.image(px, py, mosKey('a', 2, avatarOf())).setScale(0.85));
+    (hdOf(avatarOf()) && this.textures.exists(hdOf(avatarOf()).tex) ? fit(this.add.image(px, py, hdOf(avatarOf()).tex), 40) : this.add.image(px, py, mosKey('a', 2, avatarOf())).setScale(0.85));
     if (!account.me) { pp.circle(px + 20, py - 20, 8, C.ink); pp.circle(px + 20, py - 20, 6, C.pink); }
     this.add.zone(px, py, 56, 56).setInteractive({ useHandCursor: true }).on('pointerup', () => { sfx.unlock(); sfx.play('click'); this.scene.start('Profile'); });
 

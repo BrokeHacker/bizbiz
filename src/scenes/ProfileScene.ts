@@ -18,7 +18,7 @@ function panel(s: Phaser.Scene, x: number, y: number, w: number, h: number, _fil
 import { field, type Field } from '../domInput';
 import { save, persist } from '../save';
 import { liveAntennae } from '../antenna';
-import { ITEMS, owned, mosKey, mosTex, HD_CHAMPS, passTier } from '../cosmetics';
+import { ITEMS, owned, mosKey, mosTex, hdOf, passTier } from '../cosmetics';
 import { CAMPAIGN, starsTotal } from '../data/campaign';
 import { DEX } from '../data/diseases';
 import { shareText, toast } from '../share';
@@ -60,7 +60,7 @@ export class ProfileScene extends Phaser.Scene {
     // Avatar (touche pour changer)
     const ay = Y0 + 150, g = this.add.graphics(), p = new Painter(g);
     p.circle(cx, ay, 62, C.ink); p.circle(cx, ay, 56, C.gold); p.circle(cx, ay, 50, C.panel2);
-    const hdA = HD_CHAMPS[avatarOf()] && this.textures.exists(HD_CHAMPS[avatarOf()].tex), av = hdA ? fit(this.add.image(cx, ay, HD_CHAMPS[avatarOf()].tex), 112) : this.add.image(cx, ay, mosKey('a', 2, avatarOf())).setScale(2.4); liveAntennae(this, av);
+    const hdA = hdOf(avatarOf()) && this.textures.exists(hdOf(avatarOf()).tex), av = hdA ? fit(this.add.image(cx, ay, hdOf(avatarOf()).tex), 112) : this.add.image(cx, ay, mosKey('a', 2, avatarOf())).setScale(2.4); liveAntennae(this, av);
     let f = 0; if (!hdA) this.time.addEvent({ delay: 90, loop: true, callback: () => av.setTexture(mosKey(++f % 2 ? 'b' : 'a', 2, avatarOf())) });
     const pen = this.add.graphics(); const pp = new Painter(pen); pp.circle(cx + 44, ay + 42, 18, C.ink); pp.circle(cx + 44, ay + 42, 15, C.gold);
     text(this, cx + 44, ay + 42, '✎', 16, '#1a1530', { stroke: undefined, strokeThickness: 0 });

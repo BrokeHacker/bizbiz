@@ -133,8 +133,16 @@ export const key = (i: Item) => `${i.kind}:${i.id}`;
 export const owned = (i: Item) => i.rarity === 'base' || !!save.owned?.[key(i)];
 /** Champions redessinés en HD (Pixel Lab) : texture + largeur à l'écran (unités du monde). */
 export const HD_CHAMPS: Record<string, { tex: string; w: number; top?: string; topW?: number; topN?: number }> = { classique: { tex: 'patrick', w: 54 }, ninja: { tex: 'hd_ninja', w: 62, top: 'hd_ninja_top', topW: 58, topN: 9 } };
+/** Évolutions d'apparence : à partir du niveau `lvl` du champion, ses sprites HD changent (ex. Kage niveau 4). */
+const EVO: Record<string, { lvl: number; hd: { tex: string; w: number; top?: string; topW?: number; topN?: number } }[]> = {
+  ninja: [{ lvl: 4, hd: { tex: 'hd_ninja4', w: 62, top: 'hd_ninja4_top', topW: 62, topN: 1 } }],
+};
+/** Sprites HD d'un champion selon son niveau (par défaut : son niveau actuel). */
+export const hdOf = (skin: string, lvl: number = save.clvl?.[skin] || 1) => {
+  let h = HD_CHAMPS[skin]; for (const e of EVO[skin] || []) if (lvl >= e.lvl) h = e.hd; return h;
+};
 /** Texture d'un moustique pour les écrans (menus, profil…) : version HD si le champion en a une, sinon le sprite classique. */
-export const mosTex = (scene: Phaser.Scene, up: 'a' | 'b', bl: number, skin = equipped('skin')) => { const h = HD_CHAMPS[skin]; return h && scene.textures.exists(h.tex) ? h.tex : mosKey(up, bl, skin); };
+export const mosTex = (scene: Phaser.Scene, up: 'a' | 'b', bl: number, skin = equipped('skin')) => { const h = hdOf(skin); return h && scene.textures.exists(h.tex) ? h.tex : mosKey(up, bl, skin); };
 export const equipped = (kind: Kind) => (save.equip?.[kind]) || (kind === 'trail' ? 'aucune' : 'classique');
 export function equip(i: Item) { if (!owned(i)) return false; save.equip = { ...(save.equip || {}), [i.kind]: i.id }; persist(); return true; }
 export function grant(i: Item) { save.owned = { ...(save.owned || {}), [key(i)]: true }; persist(); }

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { FONT } from './config';
-import { mosKey, equipped, HD_CHAMPS } from './cosmetics';
+import { mosKey, equipped, hdOf } from './cosmetics';
 import { liveAntennae } from './antenna';
 
 /**
@@ -8,7 +8,7 @@ import { liveAntennae } from './antenna';
  * Sert à l'écran de fin et à l'aperçu dans la boutique.
  */
 export function celebrate(scene: Phaser.Scene, x: number, y: number, scale = 4, kind = equipped('win'), skin = equipped('skin')) {
-  const hd = HD_CHAMPS[skin], useHd = !!hd && scene.textures.exists(hd.tex);
+  const hd = hdOf(skin), useHd = !!hd && scene.textures.exists(hd.tex);
   if (useHd) scale *= 42 / scene.textures.get(hd.tex).getSourceImage().width;
   const im = scene.add.image(x, y, useHd ? hd.tex : mosKey('a', 2, skin)).setScale(0);
   scene.tweens.add({ targets: im, scale, duration: 320, ease: 'Back.out' });
