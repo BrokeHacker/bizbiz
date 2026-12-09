@@ -658,7 +658,7 @@ export class Renderer {
       }
     }
 
-    const h = p.hand;
+    const h = p.hand, in3p = !!(this.mode3d && this.r3d && p === w.people[0]); // en 3D, c'est Gérard (sprite) qui claque : pas de main fantôme
     // Couché : le vrai bras atteint la cible (IK étirable) → plus besoin de la main fantôme.
     const real = !!h && p.pose === 'lying' && dist(h.x, h.y, p.x - 58 * d, p.y + 30) < 110;
     if (h) {
@@ -667,10 +667,10 @@ export class Renderer {
         O.circle(h.x, h.y, 46, 0xff3c50, 0.08 + 0.22 * k);
         O.ring(h.x, h.y, 46, 3, 0xff5a6e, 0.4 + 0.6 * k, 9, w.t * 30);
         O.ring(h.x, h.y, 46 * (1 - k) + 6, 2, 0xffc8c8, 0.7);
-        if (!real) this.overImg.get('hand', h.x, h.y - 30 * (1 - k), 0.8 + 0.4 * k, 0, 0.35 + 0.4 * k);
+        if (!real && !in3p) this.overImg.get('hand', h.x, h.y - 30 * (1 - k), 0.8 + 0.4 * k, 0, 0.35 + 0.4 * k);
       } else {
         const a = 1 - h.t / 0.35;
-        if (!real) this.overImg.get('hand', h.x, h.y, 1.3, 0, a);
+        if (!real && !in3p) this.overImg.get('hand', h.x, h.y, 1.3, 0, a);
         for (let i = 0; i < 8; i++) { const an = i * 0.785; O.line(h.x + Math.cos(an) * 50, h.y + Math.sin(an) * 50, h.x + Math.cos(an) * 66, h.y + Math.sin(an) * 66, 3, 0xfff3c4, a); }
       }
     }
@@ -924,7 +924,7 @@ export class Renderer {
     const pr = (x: number, h: number, y: number) => { const c = r3.project(x, h, y - Y0), c1 = r3.project(x + 100, h, y - Y0); return { x: c.x * v.VW, y: c.y * v.VH, ppu: Math.abs(c1.x - c.x) * v.VW / 100 }; };
     for (const q of this.w.proj) {
       let st = A.pj.get(q); if (!st) { st = { x: q.x, y: q.y }; A.pj.set(q, st); }
-      const path = Math.hypot(q.x - st.x, q.y - st.y), s = Math.min(1, path / 220), h = PY + 70 * (1 - s);
+      const path = Math.hypot(q.x - st.x, q.y - st.y), s = Math.min(1, path / 150), h = PY + 70 * (1 - s);
       const P = pr(q.x, h, q.y), P0 = pr(st.x, PY + 70, st.y);
       const hx = A.hand ? A.hand[0] - P0.x : 0, hy = A.hand ? A.hand[1] - P0.y : 0;
       const X = P.x + hx * (1 - s), Y = P.y + hy * (1 - s), sz = 40 * P.ppu * 1.4;
