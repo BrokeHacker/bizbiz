@@ -419,7 +419,7 @@ export class Renderer {
     const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
     const fx = p.x - 88 * d, fy = p.y, th = p.throwing, hd = p.hand;
     // Il lance depuis le lit (la logique du jeu ne le lève pas toujours) : visuellement il se lève, lance, puis se recouche.
-    if (p.pose === 'lying') A.vs = Math.max(0, Math.min(0.3, A.vs + ((th || hd || A.swing > 0) ? dt : -dt))); else A.vs = 0;
+    if (p.pose === 'lying') A.vs = Math.max(0, Math.min(0.3, A.vs + ((th || A.swing > 0) ? dt : -dt))); else A.vs = 0;
     const virt = p.pose === 'lying' && A.vs > 0, pose = virt ? 'virt' : p.pose;
     if (A.prevTh && !th && (pose === 'standing' || virt)) A.swing = 0.36;
     A.prevTh = !!th; if (A.swing > 0) A.swing -= dt;
@@ -658,7 +658,7 @@ export class Renderer {
       }
     }
 
-    const h = p.hand, in3p = !!(this.mode3d && this.r3d && p === w.people[0]); // en 3D, c'est Gérard (sprite) qui claque : pas de main fantôme
+    const h = p.hand, in3p = !!(this.mode3d && this.r3d && p === w.people[0] && p.pose !== 'lying'); // en 3D, c'est Gérard (sprite) qui claque : pas de main fantôme
     // Couché : le vrai bras atteint la cible (IK étirable) → plus besoin de la main fantôme.
     const real = !!h && p.pose === 'lying' && dist(h.x, h.y, p.x - 58 * d, p.y + 30) < 110;
     if (h) {
