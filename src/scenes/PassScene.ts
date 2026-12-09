@@ -407,11 +407,17 @@ export class PassScene extends Phaser.Scene {
   private claimOne(i: number, prem: boolean, c: Phaser.GameObjects.Container) {
     const got = claim(i, prem); if (!got) return;
     sfx.play('coin');
-    // l'alvéole tourne sur elle-même (tours de plus en plus rapides), grossit, puis éclate vers l'écran de la récompense
-    this.tweens.add({ targets: c, scale: 1.45, duration: 720, ease: 'Sine.in' });
-    this.tweens.add({ targets: c, scaleX: { from: 1.0, to: -1.45 }, duration: 240, repeat: 2, ease: 'Sine.inOut', onRepeat: () => sfx.play('click'), onComplete: () => {
-      this.burst(c); this.cameras.main.flash(120, 255, 255, 255);
-      this.time.delayedCall(80, () => this.reveal([got], () => this.build()));
+    // l'alvéole tourne sur elle-même de plus en plus vite jusqu'au flou, grossit, puis éclate vers l'écran de la récompense
+    const o = { t: 0 }; let last = 0;
+    this.tweens.killTweensOf(c); c.setAngle(0);
+    this.tweens.add({ targets: o, t: 1, duration: 1300, ease: 'Cubic.in', onUpdate: () => {
+      const ph = o.t * 9;                                   // 9 demi-tours au total, de plus en plus rapprochés
+      c.scaleX = Math.cos(ph * Math.PI) * (1 + 0.5 * o.t); c.scaleY = 1 + 0.5 * o.t;
+      if (Math.floor(ph) > last) { last = Math.floor(ph); sfx.play('click'); }
+      c.setAlpha(1 - 0.35 * o.t);
+    }, onComplete: () => {
+      c.setAlpha(1); this.burst(c); this.cameras.main.flash(140, 255, 255, 255);
+      this.time.delayedCall(60, () => this.reveal([got], () => this.build()));
     } });
   }
   /** Tout récupérer : un écran par récompense, les petits gains d'abord, les skins en bouquet final. */
