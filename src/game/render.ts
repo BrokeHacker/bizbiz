@@ -53,7 +53,7 @@ export class Renderer {
 
   private gPeople: Painter; private gDark: Phaser.GameObjects.Graphics; private gStand: Painter;
   private gTorch: Phaser.GameObjects.Graphics; private gOver: Painter; private gMos: Painter; private gThrow: Painter;
-  private gHud: Painter; private gArms: Painter; private hdHead: HdPool; private hdMos: HdPool; private bill!: HdPool; private billP!: HdPool; private billSh!: HdPool; private hdFlip = new WeakMap<object, boolean>();
+  private gHud: Painter; private gArms: Painter; private hdHead: HdPool; private hdMos: HdPool; private bill!: HdPool; private billP!: HdPool; private billSh!: HdPool; private hdFlip = new WeakMap<object, boolean>(); private biteAt: [number, number, number] | null = null;
   private floorImg: ImgPool; private overImg: ImgPool; private mosImg: ImgPool; private throwImg: ImgPool; private hudImg: ImgPool;
   private overTxt: TxtPool; private fxTxt: TxtPool; private hudTxt: TxtPool;
   private bg: Phaser.GameObjects.RenderTexture | null = null;
@@ -774,6 +774,7 @@ export class Renderer {
 
   /* ================= Moustique ================= */
   private drawMos() {
+    this.biteAt = null;
     const w = this.w;
     // En ligne : les autres moustiques, avec leur pseudo (couleur d'équipe en Bzzrawl).
     // Bzzrawl! : un ennemi caché n'est pas dessiné du tout ; les cachés visibles (soi, alliés, ennemi tout proche) sont translucides.
@@ -839,6 +840,7 @@ export class Renderer {
       const sw = hd.w * 1.15 * spu * (1 - alt / 220);
       this.billSh.get('ch_glow', S.x * v.VW, S.y * v.VH, 0, sw / 256, sw * 0.34 / 256, 0.6 * alpha).setTint(0x000000);
       this.bill.get(hd.tex, P.x * v.VW, P.y * v.VH, tilt, fl ? -k : k, k * flap, alpha, 0.5, 0.55);
+      this.biteAt = [P.x * v.VW, P.y * v.VH, Math.max(26, hd.w * 0.5 * ppu)];
     } else if (topKey && this.scene.textures.exists(topKey)) {
       // Champion HD vue de dessus : rotation libre selon le cap, animation de vol image par image.
       const k = (hd.topW || 54) / this.scene.textures.get(topKey).getSourceImage().width;
@@ -854,7 +856,8 @@ export class Renderer {
     }
     if (m.bite) {
       const k = m.bite.t / 0.7;
-      M.ring(m.x, m.y, 22, 5, 0xff4d6a, 1, 0, 0, Math.PI * 2 * k);
+      if (this.biteAt) { const [bx, by, br] = this.biteAt; this.gHud.ring(bx, by, br, 6, 0xff4d6a, 1, 0, 0, Math.PI * 2 * k); }
+      else M.ring(m.x, m.y, 22, 5, 0xff4d6a, 1, 0, 0, Math.PI * 2 * k);
     }
   }
 
