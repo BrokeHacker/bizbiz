@@ -134,8 +134,9 @@ export const owned = (i: Item) => i.rarity === 'base' || !!save.owned?.[key(i)];
 /** Champions redessinés en HD (Pixel Lab) : texture + largeur à l'écran (unités du monde). */
 export const HD_CHAMPS: Record<string, { tex: string; w: number; top?: string; topW?: number; topN?: number }> = { classique: { tex: 'patrick', w: 54 }, ninja: { tex: 'hd_ninja', w: 62, top: 'hd_ninja_top', topW: 58, topN: 9 } };
 /** Évolutions d'apparence : à partir du niveau `lvl` du champion, ses sprites HD changent (ex. Kage niveau 4). */
-const EVO: Record<string, { lvl: number; name: string; hd: { tex: string; w: number; top?: string; topW?: number; topN?: number } }[]> = {
-  ninja: [{ lvl: 4, name: 'Kage Aguerri', hd: { tex: 'hd_ninja4', w: 62, top: 'hd_ninja4_top', topW: 62, topN: 1 } }],
+const EVO: Record<string, { lvl: number; name: string; grade: number; hd: { tex: string; w: number; top?: string; topW?: number; topN?: number } }[]> = {
+  ninja: [{ lvl: 4, name: 'Kage Aguerri', grade: 1, hd: { tex: 'hd_ninja4', w: 62, top: 'hd_ninja4_top', topW: 62, topN: 1 } },
+         { lvl: 7, name: 'Kage Légendaire', grade: 2, hd: { tex: 'hd_ninja7', w: 66, top: 'hd_ninja7_top', topW: 64, topN: 1 } }],
 };
 /** Palier d'évolution franchi en passant de `from` à `to` (ou null) : déclenche l'animation d'évolution. */
 export const evoCrossed = (skin: string, from: number, to: number) => (EVO[skin] || []).find(e => from < e.lvl && to >= e.lvl) || null;
