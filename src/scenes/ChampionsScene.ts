@@ -9,7 +9,8 @@ import { OUT, PAL, type Pal, hd, bevel, gbtn, gbtnIco, backBtn3, backdrop, fit, 
 import { wallet, openShop, topRight } from './ShopScene';
 import { liveAntennae } from '../antenna';
 import { mosquitoHover } from '../hover';
-import { mosKey, equipped, equip, item, NEED, RARITY, hdOf, type Rarity } from '../cosmetics';
+import { mosKey, equipped, equip, item, NEED, RARITY, hdOf, evoCrossed, type Rarity } from '../cosmetics';
+import { playEvolution } from '../evolutionFx';
 import {
   CHAMPIONS, vial, feed, hasChamp, level, frags, nextCost, stat, statFrac, canUpgrade, upgrade, champName, ROLE,
   STAT_NAME, STAT_COL, ONLINE_CAP, type StatId, pool, poolUse, spendPool,
@@ -319,7 +320,11 @@ export class ChampionsScene extends Phaser.Scene {
       const why = canUpgrade(id), ok = !why;
       const b = gbtn(this, x + w / 2, ay, w - 6, 46, `AMÉLIORER · ${bz(nc.bzz)}`, ok ? PAL.green : PAL.grey, () => {
         if (why === 'bzz') { openShop(this, 'gems', nc.bzz - save.gems); return; }
-        if (upgrade(id)) { sfx.play('fanfare'); this.cameras.main.flash(250, 180, 150, 255); this.time.delayedCall(260, () => this.scene.restart({ id })); }
+        const before = level(id);
+        if (upgrade(id)) {
+          if (evoCrossed(id, before, level(id))) playEvolution(this, id, before, level(id), () => this.scene.restart({ id }));
+          else { sfx.play('fanfare'); this.cameras.main.flash(250, 180, 150, 255); this.time.delayedCall(260, () => this.scene.restart({ id })); }
+        }
       }, 20);
       this.withBzz(b);
       if (ok) this.tweens.add({ targets: b.c, scale: 1.04, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });

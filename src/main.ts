@@ -1,3 +1,4 @@
+import { playEvolution } from './evolutionFx';
 import { enableHiRes, sharpTexts } from './hires';
 sharpTexts();
 import Phaser from 'phaser';
@@ -74,7 +75,7 @@ async function start() {
   lockOrientation('landscape');
   setBase(game, true);
   forceLandscape(game);
-  (window as any).__game = game; (window as any).__save = save; (window as any).__item = item; (window as any).__camp = CAMPAIGN; (window as any).__lv = LEVELS; // pratique pour déboguer depuis la console
+  (window as any).__evo = playEvolution; (window as any).__game = game; (window as any).__save = save; (window as any).__item = item; (window as any).__camp = CAMPAIGN; (window as any).__lv = LEVELS; // pratique pour déboguer depuis la console
 }
 
 start();
