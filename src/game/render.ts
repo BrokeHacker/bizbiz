@@ -855,7 +855,7 @@ export class Renderer {
       this.mosImg.get(mosKey(up, bl, skin, true), m.x, m.y, 1, qa, alpha);
     }
     if (m.bite) {
-      const k = m.bite.t / 0.7;
+      const k = Math.min(1, m.bite.t / this.w.biteDur());
       if (this.biteAt) { const [bx, by, br] = this.biteAt; this.gHud.ring(bx, by, br, 6, 0xff4d6a, 1, 0, 0, Math.PI * 2 * k); }
       else M.ring(m.x, m.y, 22, 5, 0xff4d6a, 1, 0, 0, Math.PI * 2 * k);
     }

@@ -422,6 +422,7 @@ export class World {
   upSpot(p: Person) { if (p.seat !== undefined) return { x: p.x, y: p.y }; const b = this.box(p), s = p.upSide || (p.y - b.y0 < 480 ? -1 : 1); return { x: clamp(p.x + 30 * p.dir, b.x0 + 50, b.x1 - 50), y: clamp(p.y + 92 * s, b.y0 + 180, b.y1 - 40) }; }
 
   /** Zone de piqûre : tolérante (marge) pour que « j'étais dessus » compte toujours, surtout au doigt. */
+  biteDur() { return this.boost.trompe > 0 ? 0.15 : BITE_T / this.pow.bite; }
   findBiteSpot(withDry = false) {
     const m = this.m; if (m.dead > 0) return null;
     for (const grace of [0, 22]) {
@@ -439,7 +440,7 @@ export class World {
   /** Piqûre interrompue : si elle était bien avancée, elle compte quand même (pas de frustration). */
   private abortBite(msg = 'Piqûre ratée !') {
     const b = this.m.bite; if (!b) return;
-    const dur = this.boost.trompe > 0 ? 0.15 : BITE_T / this.pow.bite;
+    const dur = this.biteDur();
     this.m.bite = null;
     if (!this.puppet && b.t >= dur * 0.45) this.finishBite(b);
     else this.float(this.m.x, this.m.y - 30, msg, '#ffb3c0');
@@ -773,7 +774,7 @@ export class World {
     if (m.dead > 0) { m.vy += 900 * dt; m.y = Math.min(this.bounds.y1 - 24, m.y + m.vy * dt); return; }
     if (m.bite) {
       const b = m.bite; b.t += dt; const k = Math.min(1, dt * 20); m.x += (b.x - m.x) * k; m.y += (b.y - m.y) * k; m.vx = 0; m.vy = 0;
-      if (!this.puppet && b.t >= (this.boost.trompe > 0 ? 0.15 : BITE_T / this.pow.bite)) { this.finishBite(b); m.bite = null; }
+      if (!this.puppet && b.t >= this.biteDur()) { this.finishBite(b); m.bite = null; }
       return;
     }
     if (m.blow > 0) {
