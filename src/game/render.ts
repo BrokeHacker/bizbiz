@@ -1,3 +1,4 @@
+import { is3d } from '../data/variant';
 import { CosFx } from './cosfx';
 import { mosKey, equipped, antennaColors, hdOf } from '../cosmetics';
 import { AntennaSim } from '../antenna';
@@ -77,7 +78,7 @@ export class Renderer {
   constructor(private scene: Phaser.Scene, private w: World) {
     const addW = (o: Phaser.GameObjects.GameObject) => { this.worldObjs.push(o); this.hudCam?.ignore(o); this.bgCam?.ignore(o); };
     const addH = (o: Phaser.GameObjects.GameObject) => { this.hudObjs.push(o); scene.cameras.main.ignore(o); this.bgCam?.ignore(o); };
-    this.mode3d = view(scene).wide && w.L.id === 'c1_1' && scene.sys.game.renderer.type === Phaser.WEBGL && !/[?&]flat=1/.test(location.search);
+    this.mode3d = view(scene).wide && is3d(w.L.id) && scene.sys.game.renderer.type === Phaser.WEBGL && !/[?&]flat=1/.test(location.search);
     if (this.mode3d) w.arena3d(this.rm3.RW, this.rm3.RD, Renderer.Y0);
     this.hudCam = scene.cameras.add(0, 0, W, H);
     if (this.mode3d) this.init3d();

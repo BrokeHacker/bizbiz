@@ -1,3 +1,4 @@
+import { is3d, VIEW3D } from '../data/variant';
 import { tierOf, slapRange, type Tier, type SlapCause } from '../data/balance';
 import { PLACES } from '../data/places';
 import { power, type Power } from '../champions';
@@ -139,11 +140,11 @@ export class World {
   tier: Tier;
   constructor(L: Level) {
     this.tier = tierOf(L);
-    if (L.id === 'c1_1') this.tier = { ...this.tier, noise: [1, 2], bite: [1, 2], noiseHi: [2, 3], biteHi: [2, 3], gap: [0.35, 0.8], windMul: 0.8, throwShare: 0.5, ammo: 6, throwSpeed: 1.3, wake: 3.5, atkGap: 0.5 }; // TEST 3D : à retirer
+    if (is3d(L.id)) this.tier = { ...this.tier, ...(VIEW3D.tier as any) };
     this.L = L; this.dur = L.dur; this.pow = power(undefined, !!L.brawl);
     this.people = L.people.map(d => ({
       pose: 'lying', poseT: 0, sx: 0, sy: 0, upT: 0, face: 0, walk: 0, exposedT: 0, vx: 0, vy: 0, chase: false,
-      ammo: L.id === "c1_1" ? 6 : this.tier.ammo, throwing: null, nextType: L.throws.length ? pick(L.throws) : null, wantThrow: false,
+      ammo: this.tier.ammo, throwing: null, nextType: L.throws.length ? pick(L.throws) : null, wantThrow: false,
       annoy: 0, alert: 0, state: 'sleep', st: 0, itch: 0, hand: null, lvl: 1, bubble: '', bubT: 0, zt: Math.random() * 3,
       slaps: 0, pause: 0.25, cracked: 0, headsetBack: 0, hsOffT: 0, alertMul: 1, hsHint: 0,
       sw: 0, swX: 0, swY: 0, sneezeT: 0, room: 0, given: 0, dzInc: 0, dzCd: {}, leaving: false, out: false, regen: 0, biteAge: 99, wokeOnce: false,
@@ -477,7 +478,7 @@ export class World {
     m.blood = Math.min(100, m.blood + bl);
     const pts = Math.round(Z.pts * this.combo * (this.boost.trompe > 0 ? 2 : 1) * this.pow.bite); this.score += pts; this.bites++;
     const hs = p.headset > 0;
-    p.annoy = Math.min(100, p.annoy + Z.an * (hs ? 0.4 : 1) * this.pow.bite * (this.L.id === 'c1_1' ? 0.3 : 1)); // 0.3 : TEST 3D, à retirer p.alert += Z.al * p.alertMul; p.itch = hs ? 2 : 7;
+    p.annoy = Math.min(100, p.annoy + Z.an * (hs ? 0.4 : 1) * this.pow.bite * (is3d(this.L.id) ? VIEW3D.annoyMul : 1)); p.alert += Z.al * p.alertMul; p.itch = hs ? 2 : 7;
     p.itchZone = b.zone;
     if (p.pose === 'lying') { p.itchX = b.x - p.x; p.itchY = b.y - p.y; }
     else { const f = p.face || 0, c = Math.cos(f), s = Math.sin(f), dx = b.x - p.sx, dy = b.y - p.sy; p.itchX = dx * c + dy * s; p.itchY = -dx * s + dy * c; }
@@ -612,7 +613,7 @@ export class World {
     const tx = th.ax + m.vx * 0.15, ty = th.ay + m.vy * 0.15;
     let dx = tx - g.hx, dy = ty - g.hy; const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
     if (this.has(p, 'hoquet')) { const a = Math.atan2(dy, dx) + rand(-0.55, 0.55); dx = Math.cos(a); dy = Math.sin(a); this.float(g.hx, g.hy - 40, 'HIC !', '#ffc777'); }
-    this.proj.push({ x: g.hx + dx * 20, y: g.hy + dy * 20, vx: dx * T.speed * this.tier.throwSpeed, vy: dy * T.speed * this.tier.throwSpeed, type: th.type, rot: 0, spin: rand(8, 14) * (Math.random() < 0.5 ? -1 : 1), trav: 0, range: T.cloud ? len : len + (this.L.id === 'c1_1' ? 700 : 220), owner: p });
+    this.proj.push({ x: g.hx + dx * 20, y: g.hy + dy * 20, vx: dx * T.speed * this.tier.throwSpeed, vy: dy * T.speed * this.tier.throwSpeed, type: th.type, rot: 0, spin: rand(8, 14) * (Math.random() < 0.5 ? -1 : 1), trav: 0, range: T.cloud ? len : len + (is3d(this.L.id) ? VIEW3D.throwRange : 220), owner: p });
     { const vl = pick(VOICE_THROW); this.say(p, vl.t, 0.8); this.onSfx(`line:${p.name}|${vl.id}`); }
     this.onSfx('throw'); p.ammo--; p.slaps--; p.throwing = null; p.nextType = pick(this.L.throws); this.resetAtk(p, 0.7, 1.4);
   }
@@ -827,7 +828,7 @@ export class World {
       const d = Math.min(dist(m.x, m.y, g.e1x, g.e1y), dist(m.x, m.y, g.e2x, g.e2y)), R = 85;
       if (d < R) {
         if (p.headset > 0) { if (p.hsHint <= 0) { this.float(g.hx, g.hy - 50, 'Il entend rien… (casque)', '#9be7ff'); p.hsHint = 2.5; } }
-        else { const k = 1 - d / R, wake = p.state === 'awake' ? 1.5 : 1; p.annoy += k * 22 * wake * dt * (this.L.id === 'c1_1' ? 0.3 : 1); p.alert += k * (40 + lv * 8) * night * p.alertMul * this.snoreMask(g) * dt; stim = true; this.score += k * 60 * dt * this.combo; }
+        else { const k = 1 - d / R, wake = p.state === 'awake' ? 1.5 : 1; p.annoy += k * 22 * wake * dt * (is3d(this.L.id) ? VIEW3D.annoyMul : 1); p.alert += k * (40 + lv * 8) * night * p.alertMul * this.snoreMask(g) * dt; stim = true; this.score += k * 60 * dt * this.combo; }
       }
     }
     if (p.itch > 0) { p.itch -= dt; p.annoy += 3.5 * dt; }
@@ -853,7 +854,7 @@ export class World {
       if (p.throwing) this.updThrow(p, dt);
       else if (!p.hand) {
         if (!busy) {
-          const bp = this.bodyPos(p), reach = this.light > 0 ? 520 : (this.L.id === 'c1_1' ? 420 : standing ? 200 : 285), d = dist(m.x, m.y, bp.x, bp.y), ready = m.dead <= 0 && !this.hid(m) && p.st > p.pause && this.here(p) && this.atkFree(p);
+          const bp = this.bodyPos(p), reach = this.light > 0 ? 520 : (is3d(this.L.id) ? VIEW3D.reach : standing ? 200 : 285), d = dist(m.x, m.y, bp.x, bp.y), ready = m.dead <= 0 && !this.hid(m) && p.st > p.pause && this.here(p) && this.atkFree(p);
           if (p.slaps <= 0 && p.awake) {
             // Éveillé en permanence : il reprend des forces au lieu de se rendormir.
             if (standing) p.pose = 'returning';

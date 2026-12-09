@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:2d": "VITE_VARIANT=2d vite build --outDir dist-2d",
+    "build:3d": "VITE_VARIANT=3d vite build --outDir dist-3d",
     "preview": "vite preview",
     "app": "npm run build && npx cap sync",
     "ios": "npm run build && npx cap sync ios && npx cap open ios",

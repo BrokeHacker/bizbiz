@@ -1,3 +1,4 @@
+import { VARIANT, VIEW3D } from './variant';
 import type { World, Person } from '../game/world';
 import { LEVELS, EXTRA, type Level, type PersonDef, type GuardDef, type LampDef } from './levels';
 import { PLACES, LOOKS } from './places';
@@ -359,7 +360,7 @@ export const CAMPAIGN: Level[] = DEFS.flatMap((ch, ci) => ch.map((d, li) => {
   const keep = d as Level;
   const id = keep.id && ['n1', 'n2', 'n3'].includes(keep.id) ? keep.id : `c${ci + 1}_${li + 1}`;
   return multiRoom({
-    icon: 'drop', ammo: 3, ...d, throws: ci === 0 && li === 0 ? ['slipper'] /* TEST 3D : à retirer avant la sortie */ : ci === 0 && li < 5 ? [] : d.throws || TH[d.scene] || ['slipper'], // pas de lancers sur les 5 premiers niveaux
+    icon: 'drop', ammo: 3, ...d, throws: ci === 0 && li === 0 && VARIANT === '3d' ? VIEW3D.testThrows /* TEST 3D : à retirer avant la sortie */ : ci === 0 && li < 5 ? [] : d.throws || TH[d.scene] || ['slipper'], // pas de lancers sur les 5 premiers niveaux
     exit: d.exit || PLACES[d.scene]?.exit, id, ch: ci + 1, num: li + 1,
   } as Level);
 }));

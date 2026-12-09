@@ -5,3 +5,5 @@ dist
 .env
 tools/light/work/*
 !tools/light/work/done.json
+dist-2d
+dist-3d
