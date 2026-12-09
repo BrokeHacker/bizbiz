@@ -489,7 +489,7 @@ export class Renderer {
 
     // --- Bras lointain (côté −y) : dessiné AVANT la couverture, seule la main dépasse au repos.
     // Bras lointain : reste sous la couverture, ne sort que pour s'agiter en rage.
-    if (rage) {
+    if (rage && !spr) {
       const a2 = B.a2, f2 = Math.atan2(a2.hy - a2.ey, a2.hx - a2.ex);
       this.limb(A, B.sh2.x, B.sh2.y, a2.ex, a2.ey, a2.hx, a2.hy, 13, 12, pj, p.skin);
       this.palm(A, a2.hx, a2.hy, f2, 8, p.skin, 0.3, 0, false);
@@ -545,11 +545,12 @@ export class Renderer {
 
     // --- Bras proche : manche de pyjama puis avant-bras, main qui se lève, vise et s'abat.
     const a1 = B.a1, f1 = Math.atan2(a1.hy - a1.ey, a1.hx - a1.ex), hand = p.hand;
-    if (!spr || p.state !== 'sleep' || hand || B.lift > 0.05 || B.flinch > 0.15) {
+    if (!spr) {
       this.limb(A, B.sh.x, B.sh.y, a1.ex, a1.ey, a1.hx, a1.hy - B.lift * 6, 14, 12, pj, p.skin);
       this.palm(A, a1.hx, a1.hy, f1, 9, p.skin, B.lift, B.squash);
     }
-    if (B.scratch2) { // l'autre main sort et frotte le bras piqué
+    if (spr && hand) this.palm(A, a1.hx, a1.hy, f1, 9, p.skin, B.lift, B.squash); // sprite : aucun bras dessiné, seulement la main qui claque
+    if (B.scratch2 && !spr) { // l'autre main sort et frotte le bras piqué
       const a2 = B.a2, f2 = Math.atan2(a2.hy - a2.ey, a2.hx - a2.ex);
       this.limb(A, B.sh2.x, B.sh2.y, a2.ex, a2.ey, a2.hx, a2.hy, 13, 12, pj, p.skin);
       this.palm(A, a2.hx, a2.hy, f2, 9, p.skin, 0.12, 0, false);
@@ -617,7 +618,7 @@ export class Renderer {
       for (const [ex2, ey2] of [[eX, e1y - 2], [eX, e2y + 2]]) { Q.circle(ex2 + tilt * d, ey2, 11, 0xe53950); Q.circle(ex2 + tilt * d, ey2, 5, 0x222034); }
     }
     // Main qui gratte la joue : repassée devant la tête.
-    if (B.faceScratch) { this.limb(Q, B.sh.x, B.sh.y, a1.ex, a1.ey, a1.hx, a1.hy - B.lift * 6, 14, 12, pj, p.skin); this.palm(Q, a1.hx, a1.hy, f1, 9, p.skin, B.lift, 0); }
+    if (B.faceScratch && !spr) { this.limb(Q, B.sh.x, B.sh.y, a1.ex, a1.ey, a1.hx, a1.hy - B.lift * 6, 14, 12, pj, p.skin); this.palm(Q, a1.hx, a1.hy, f1, 9, p.skin, B.lift, 0); }
     // Rougeur qui pique, là où on a été piqué.
     if (p.itch > 0 && !hand) {
       const ix = p.x + (p.itchX ?? 10 * d), iy = p.y + (p.itchY ?? 4);
