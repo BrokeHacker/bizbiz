@@ -142,8 +142,8 @@ export class Room3D {
     const ball = new THREE.Mesh(new THREE.SphereGeometry(16, 12, 8), M(0xe8883c)); ball.position.set(380, 16, 560); ball.castShadow = true; scene.add(ball);
     
     const BX0 = 10, BX1 = 300, BZ = 520, BWD = 190, BXC = (BX0 + BX1) / 2;
-    box(BX1 - BX0, 26, BWD, M(0x6b4325), BXC, 0, BZ); box(BX1 - BX0 - 10, 20, BWD - 12, M(0xf1ece0), BXC, 26, BZ);
-    box(12, 90, BWD, M(0x5a3720), BX0 + 6, 0, BZ); box(12, 40, BWD, M(0x5a3720), BX1 - 6, 0, BZ);
+    // (le lit et Gérard sont maintenant un sprite debout dessiné par le rendu 2D : plus de lit 3D ici)
+    void BXC; void BWD; void BX1;
     box(46, 40, 46, M(0x7a4d2a), 40, 0, 360);
     /* ---------- lumières ---------- */
     const hemi = new THREE.HemisphereLight(0xa59ad8, 0x4a3a60, 1.9); scene.add(hemi);

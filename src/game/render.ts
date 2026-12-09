@@ -53,7 +53,7 @@ export class Renderer {
 
   private gPeople: Painter; private gDark: Phaser.GameObjects.Graphics; private gStand: Painter;
   private gTorch: Phaser.GameObjects.Graphics; private gOver: Painter; private gMos: Painter; private gThrow: Painter;
-  private gHud: Painter; private gArms: Painter; private hdHead: HdPool; private hdMos: HdPool; private bill!: HdPool; private billSh!: HdPool; private hdFlip = new WeakMap<object, boolean>();
+  private gHud: Painter; private gArms: Painter; private hdHead: HdPool; private hdMos: HdPool; private bill!: HdPool; private billP!: HdPool; private billSh!: HdPool; private hdFlip = new WeakMap<object, boolean>();
   private floorImg: ImgPool; private overImg: ImgPool; private mosImg: ImgPool; private throwImg: ImgPool; private hudImg: ImgPool;
   private overTxt: TxtPool; private fxTxt: TxtPool; private hudTxt: TxtPool;
   private bg: Phaser.GameObjects.RenderTexture | null = null;
@@ -86,7 +86,7 @@ export class Renderer {
     this.floorImg = new ImgPool(scene, 1, addW);
     this.gPeople = new Painter(gfx(2, addW));
     this.hdHead = new HdPool(scene, 2.3, addW); this.hdMos = new HdPool(scene, 8.5, addW);
-    softTex(scene); this.billSh = new HdPool(scene, 14, addH); this.bill = new HdPool(scene, 15, addH);   // niveau 3D : moustique debout, hors déformation
+    softTex(scene); this.billSh = new HdPool(scene, 14, addH); this.bill = new HdPool(scene, 15, addH); this.billP = new HdPool(scene, 14.5, addH);   // niveau 3D : moustique debout, hors déformation
     this.gArms = new Painter(gfx(2.4, addW));
     this.gDark = gfx(3, addW);
     this.gStand = new Painter(gfx(4, addW));
@@ -267,7 +267,7 @@ export class Renderer {
 
     for (const p of [this.floorImg, this.overImg, this.mosImg, this.throwImg, this.hudImg]) p.begin();
     for (const p of [this.overTxt, this.fxTxt, this.hudTxt]) p.begin();
-    this.hdHead.begin(); this.hdMos.begin(); this.bill.begin(); this.billSh.begin();
+    this.hdHead.begin(); this.hdMos.begin(); this.bill.begin(); this.billSh.begin(); this.billP.begin();
     for (const g of [this.gPeople, this.gArms, this.gStand, this.gOver, this.gMos, this.gThrow, this.gHud]) g.clear();
     this.gDark.clear(); this.gTorch.clear();
 
@@ -359,7 +359,7 @@ export class Renderer {
     }
     this.drawHUD();
 
-    for (const p of [this.floorImg, this.overImg, this.mosImg, this.throwImg, this.hudImg, this.hdHead, this.hdMos, this.bill, this.billSh]) p.end();
+    for (const p of [this.floorImg, this.overImg, this.mosImg, this.throwImg, this.hudImg, this.hdHead, this.hdMos, this.bill, this.billSh, this.billP]) p.end();
     for (const p of [this.overTxt, this.fxTxt, this.hudTxt]) p.end();
   }
 
@@ -409,11 +409,31 @@ export class Renderer {
     P.circle(x - ca * R * 0.2, yy - sa * R * 0.2 - R * 0.3, R * 0.35, 0xffffff, 0.12);
   }
 
+  /** Niveau 3D : Gérard (lit compris) est un sprite debout ; seule la main qui s'abat reste dessinée en plus, pour qu'on voie venir la claque. */
+  private gerard3d(p: Person, B: ReturnType<BodySim['stepLying']>, rage: boolean, br: number) {
+    const r3 = this.r3d!, v = this.v, Y0 = Renderer.Y0, t = this.w.t, d = p.dir;
+    const key = 'gerard_' + (rage ? 'rage' : B.flinch > 0.25 ? 'pain' : p.state === 'sleep' ? 'sleep' : 'groggy');
+    if (!this.scene.textures.exists(key)) return;
+    const C = r3.project(p.x + 5, 38, p.y - Y0), C1 = r3.project(p.x + 105, 38, p.y - Y0), ppu = Math.abs(C1.x - C.x) * v.VW / 100;
+    const tw = this.scene.textures.get(key).getSourceImage().width, k = (350 * ppu) / tw, q = rage ? Math.sin(t * 45) * 1.5 : 0;
+    this.billP.get(key, C.x * v.VW + q, C.y * v.VH, rage ? Math.sin(t * 40) * 0.02 : 0, k, k * (1 + (p.state === 'sleep' ? br * 0.012 : 0)), 1, 0.5, 0.55);
+    const hand = p.hand;
+    if (hand || rage || B.lift > 0.15 || B.scratch2) {
+      const sp = (x: number, y: number, h: number): [number, number] => { const o = r3.project(x, h, y - Y0); return [o.x * v.VW, o.y * v.VH]; };
+      const PY = this.rm3.PLANE_Y, a1 = B.a1, P = this.gHud, pj = 0x9fb8dc, w1 = 14 * ppu * 1.15, w2 = 12 * ppu * 1.15;
+      const s0 = sp(B.sh.x, B.sh.y, PY - 4), e0 = sp(a1.ex, a1.ey, PY), h0 = sp(a1.hx, a1.hy, PY + B.lift * 4);
+      this.limb(P, s0[0], s0[1], e0[0], e0[1], h0[0], h0[1], w1, w2, pj, p.skin);
+      this.palm(P, h0[0], h0[1], Math.atan2(h0[1] - e0[1], h0[0] - e0[0]), 9 * ppu * 1.15, p.skin, B.lift, B.squash);
+    }
+    void d;
+  }
+
   private drawLying(p: Person) {
     const P = this.gPeople, w = this.w, d = p.dir, g = w.geo(p), B = this.body(p).stepLying(p, w), t = w.t;
     const ex0 = clamp(p.exposedT / 0.3, 0, 1), pj = p.pj || 0xe7e2f5, rage = p.state === 'rage';
     const qx = Math.sin(t * 53) * 2.5 * B.quiver, qy = Math.cos(t * 47) * 2 * B.quiver, lx = B.lean.x * 0.5, ly = B.lean.y * 0.5;
     const br = B.breath, chest = p.state === 'sleep' ? 3.5 : 2;
+    if (this.mode3d && this.r3d && p === w.people[0]) { this.gerard3d(p, B, rage, br); return; }
 
     // --- Bras lointain (côté −y) : dessiné AVANT la couverture, seule la main dépasse au repos.
     // Bras lointain : reste sous la couverture, ne sort que pour s'agiter en rage.
