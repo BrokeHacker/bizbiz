@@ -134,8 +134,14 @@ export class Renderer {
   }
 
   destroy() {
-    this.scene.cameras.remove(this.hudCam);
-    if (this.mode3d) { if (this.bgCam) this.scene.cameras.remove(this.bgCam); this.r3d?.destroy(); this.scene.cameras.main.resetPostPipeline(true); this.r3d = null; this.mode3d = false; }
+    const cm = this.scene.cameras;
+    cm.remove(this.hudCam);
+    if (this.mode3d) {
+      this.mode3d = false;
+      try { if (this.bgCam) cm.remove(this.bgCam); cm.main?.resetPostPipeline(true); } catch { /* la scène se ferme : les caméras sont peut-être déjà détruites */ }
+      try { this.r3d?.destroy(); } catch { /* idem */ }
+      this.r3d = null;
+    }
   }
 
   /* ================= Décor 3D (niveau 1-1, paysage) ================= */
@@ -149,25 +155,27 @@ export class Renderer {
     const R = sc.renderer as Phaser.Renderer.WebGL.WebGLRenderer;
     if (!R.pipelines.getPostPipeline('Warp')) R.pipelines.addPostPipeline('Warp', WarpFX);
     main.resetPostPipeline(true); main.setPostPipeline('Warp');
-    import('./room3d').then(m => { if (!sc.sys.isActive() || !this.mode3d) return; this.rm3 = { RW: m.RW, RD: m.RD, PLANE_Y: m.PLANE_Y }; this.r3d = new m.Room3D(); this.r3d.setSize(this.bgCanvas!.width, this.bgCanvas!.height); });
+    import('./room3d').then(m => { if (!sc.sys.isActive() || !this.mode3d) return; this.rm3 = { RW: m.RW, RD: m.RD, PLANE_Y: m.PLANE_Y }; this.r3d = new m.Room3D(); this.makeBg(this.v); });
   }
   private makeBg(v: View) {
     const sc = this.scene, h = 380, w = Math.round(h * v.VW / v.VH), key = 'r3d_bg';
     if (!this.bgCanvas) this.bgCanvas = document.createElement('canvas');
     this.bgCanvas.width = w; this.bgCanvas.height = h;
+    this.r3d?.setSize(w, h);
     if (sc.textures.exists(key)) sc.textures.remove(key);
     this.bgTex = sc.textures.addCanvas(key, this.bgCanvas) as Phaser.Textures.CanvasTexture; this.bgTex.setFilter(Phaser.Textures.FilterMode.NEAREST);
     if (!this.bgImg) { this.bgImg = sc.add.image(0, 0, key).setOrigin(0).setDepth(0); sc.cameras.main.ignore(this.bgImg); this.hudCam.ignore(this.bgImg); }
     else this.bgImg.setTexture(key);
     this.bgImg.setDisplaySize(v.VW, v.VH);
-    this.bgCam?.setSize(v.VW, v.VH); this.r3d?.setSize(w, h);
+    this.bgCam?.setSize(v.VW, v.VH);
   }
   private cam3d(shx: number, shy: number) {
     const w = this.w, v = this.v, cam = this.scene.cameras.main, r = this.r3d, Y0 = Renderer.Y0;
     if (!r || !this.bgCanvas || !this.bgTex) return;
     const now = performance.now(), dt = Math.min(0.05, this.t3 ? (now - this.t3) / 1000 : 0.016); this.t3 = now;
     r.frame(w.m.x, w.m.y - Y0, dt, this.litNow);
-    this.bgCanvas.getContext('2d')!.drawImage(r.canvas, 0, 0, this.bgCanvas.width, this.bgCanvas.height); this.bgTex.refresh();
+    // Le canvas WebGL de Three est copié tel quel dans la texture de Phaser (sans relecture des pixels).
+    (this.scene.renderer as Phaser.Renderer.WebGL.WebGLRenderer).canvasToTexture(r.canvas, this.bgTex.source[0].glTexture, true, false);
     // Fenêtre 2D : la caméra de Phaser regarde de dessus la zone du sol visible par la caméra 3D.
     const fp = r.footprint(this.rm3.PLANE_Y), bw = fp.x1 - fp.x0, bh = fp.z1 - fp.z0;
     const z3 = Math.min(v.VW / bw, v.VH / bh), cx = (fp.x0 + fp.x1) / 2, cz = (fp.z0 + fp.z1) / 2;
