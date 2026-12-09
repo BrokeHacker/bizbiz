@@ -822,7 +822,7 @@ export class World {
     p.bubT -= dt; p.zt += dt; p.biteAge += dt; if (p.hsHint > 0) p.hsHint -= dt; if (p.exposedT > 0) p.exposedT -= dt;
     let stim = false;
     this.updPose(p, dt);
-    if (p.state !== 'rage' && m.dead <= 0 && !this.hid(m) && this.here(p)) {
+    if (p.state !== 'rage' && m.dead <= 0 && this.here(p)) {
       const d = Math.min(dist(m.x, m.y, g.e1x, g.e1y), dist(m.x, m.y, g.e2x, g.e2y)), R = 85;
       if (d < R) {
         if (p.headset > 0) { if (p.hsHint <= 0) { this.float(g.hx, g.hy - 50, 'Il entend rien… (casque)', '#9be7ff'); p.hsHint = 2.5; } }
