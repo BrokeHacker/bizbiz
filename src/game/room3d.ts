@@ -188,5 +188,10 @@ export class Room3D {
   }
   /** Point du monde (x, z) à l'écran (0..1), pour les repères éventuels. */
   project(x: number, y: number, z: number) { const v = new THREE.Vector3(x, y, z).project(this.cam); return { x: (v.x + 1) / 2, y: (1 - v.y) / 2 }; }
-  destroy() { this.renderer.dispose(); }
+  destroy() {
+    // libère vraiment le contexte WebGL (iOS en tolère très peu : sinon fuite → gel de tout le jeu)
+    try { this.scene.traverse((o: any) => { o.geometry?.dispose?.(); const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach((x: any) => { x.map?.dispose?.(); x.dispose?.(); }); }); } catch { }
+    try { this.renderer.dispose(); this.renderer.forceContextLoss(); } catch { }
+    try { this.renderer.domElement.width = 1; this.renderer.domElement.height = 1; } catch { }
+  }
 }
