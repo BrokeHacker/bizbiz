@@ -65,14 +65,15 @@ export class Painter {
   static depth = false;
   box(x: number, y: number, w: number, h: number, r: number, fill: number, outline = 0x1a1530, a = 1) {
     if (Painter.depth && a === 1 && w >= 20 && h >= 20) {
-      const lip = Math.min(11, Math.max(4, Math.round(h * 0.14)));
-      this.rrect(x + 12, y + lip + 14, w + 4, h + 4, r + 4, 0x000000, 0.28); this.rrect(x + 7, y + lip + 8, w + 2, h + 2, r + 2, 0x000000, 0.3);          // ombre portée (lumière en haut à gauche)
+      const lip = Math.min(26, Math.max(8, Math.round(h * 0.3)));
+      for (let k = 3; k >= 1; k--) this.rrect(x + 10 * k, y + lip + 12 * k, w + 2 * k, h + 2 * k, r + 2 * k, 0x000000, 0.2);   // ombre portée longue et douce
       this.rrect(x - LINE, y + lip - LINE, w + LINE * 2, h + LINE * 2, r + LINE, outline);
-      this.rrect(x, y + lip, w, h, r, shade(fill, 0.55));                          // face avant, plus sombre
+      this.rrect(x, y + lip, w, h, r, shade(fill, 0.5));                                                                       // face avant
+      this.rrect(x, y + lip + h * 0.55, w, h * 0.45, r, 0x000000, 0.25);                                                       // bas de la face dans l'ombre
     }
     this.rrect(x - LINE, y - LINE, w + LINE * 2, h + LINE * 2, r + LINE, outline, a);
     this.rrect(x, y, w, h, r, fill, a);
-    if (Painter.depth && a === 1 && w >= 20 && h >= 20) this.rrect(x + 3, y + 2, w - 6, 3, 1.5, shade(fill, 1.35), 0.7);  // arête éclairée
+    if (Painter.depth && a === 1 && w >= 20 && h >= 20) this.rrect(x + 3, y + 2, w - 6, 5, 2.5, shade(fill, 1.5), 0.85);  // arête éclairée
   }
 
   line(x1: number, y1: number, x2: number, y2: number, w: number, c: number, a = 1) {

@@ -82,9 +82,9 @@ export class GameScene extends Phaser.Scene {
     // Profondeur (vue 3/4) : vignette, étalonnage et léger flou « maquette » sur les bords. Lieux déjà passés en 3/4 seulement.
     if (DEPTH.has(this.world.L.scene) && this.renderer.type === Phaser.WEBGL && !/[?&]nofx=1/.test(location.search)) {
       const fx = this.cameras.main.postFX;
-      const cm = fx.addColorMatrix(); cm.saturate(0.22); cm.brightness(1.12, true);
-      fx.addTiltShift(0.6, 0.6, 0.2, 0.4, 0.8, 0.4);
-      fx.addVignette(0.5, 0.5, 1.05, 0.16);
+      const cm = fx.addColorMatrix(); cm.saturate(0.3); cm.contrast(0.08); cm.brightness(1.2, true);
+      fx.addTiltShift(0.5, 1.2, 0.3, 0.7, 1.2, 0.8);
+      fx.addVignette(0.5, 0.5, 0.85, 0.3);
     }
 
     // Le doigt cache le moustique : sur tactile, on vise un peu au-dessus du doigt.
