@@ -139,10 +139,11 @@ export class World {
   tier: Tier;
   constructor(L: Level) {
     this.tier = tierOf(L);
+    if (L.id === 'c1_1') this.tier = { ...this.tier, noise: [3, 4], bite: [3, 4], noiseHi: [4, 5], biteHi: [4, 5], gap: [0.35, 0.8], windMul: 0.8, throwShare: 0.5, ammo: 6, throwSpeed: 1.3, wake: 3.5, atkGap: 0.5 }; // TEST 3D : à retirer
     this.L = L; this.dur = L.dur; this.pow = power(undefined, !!L.brawl);
     this.people = L.people.map(d => ({
       pose: 'lying', poseT: 0, sx: 0, sy: 0, upT: 0, face: 0, walk: 0, exposedT: 0, vx: 0, vy: 0, chase: false,
-      ammo: L.id === "c1_1" ? Math.max(3, this.tier.ammo) : this.tier.ammo, throwing: null, nextType: L.throws.length ? pick(L.throws) : null, wantThrow: false,
+      ammo: L.id === "c1_1" ? 6 : this.tier.ammo, throwing: null, nextType: L.throws.length ? pick(L.throws) : null, wantThrow: false,
       annoy: 0, alert: 0, state: 'sleep', st: 0, itch: 0, hand: null, lvl: 1, bubble: '', bubT: 0, zt: Math.random() * 3,
       slaps: 0, pause: 0.25, cracked: 0, headsetBack: 0, hsOffT: 0, alertMul: 1, hsHint: 0,
       sw: 0, swX: 0, swY: 0, sneezeT: 0, room: 0, given: 0, dzInc: 0, dzCd: {}, leaving: false, out: false, regen: 0, biteAge: 99, wokeOnce: false,
@@ -611,7 +612,7 @@ export class World {
     const tx = th.ax + m.vx * 0.15, ty = th.ay + m.vy * 0.15;
     let dx = tx - g.hx, dy = ty - g.hy; const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
     if (this.has(p, 'hoquet')) { const a = Math.atan2(dy, dx) + rand(-0.55, 0.55); dx = Math.cos(a); dy = Math.sin(a); this.float(g.hx, g.hy - 40, 'HIC !', '#ffc777'); }
-    this.proj.push({ x: g.hx + dx * 20, y: g.hy + dy * 20, vx: dx * T.speed * this.tier.throwSpeed, vy: dy * T.speed * this.tier.throwSpeed, type: th.type, rot: 0, spin: rand(8, 14) * (Math.random() < 0.5 ? -1 : 1), trav: 0, range: T.cloud ? len : len + 220, owner: p });
+    this.proj.push({ x: g.hx + dx * 20, y: g.hy + dy * 20, vx: dx * T.speed * this.tier.throwSpeed, vy: dy * T.speed * this.tier.throwSpeed, type: th.type, rot: 0, spin: rand(8, 14) * (Math.random() < 0.5 ? -1 : 1), trav: 0, range: T.cloud ? len : len + (this.L.id === 'c1_1' ? 700 : 220), owner: p });
     { const vl = pick(VOICE_THROW); this.say(p, vl.t, 0.8); this.onSfx(`line:${p.name}|${vl.id}`); }
     this.onSfx('throw'); p.ammo--; p.slaps--; p.throwing = null; p.nextType = pick(this.L.throws); this.resetAtk(p, 0.7, 1.4);
   }
@@ -852,7 +853,7 @@ export class World {
       if (p.throwing) this.updThrow(p, dt);
       else if (!p.hand) {
         if (!busy) {
-          const bp = this.bodyPos(p), reach = this.light > 0 ? 520 : (standing ? 200 : 285), d = dist(m.x, m.y, bp.x, bp.y), ready = m.dead <= 0 && !this.hid(m) && p.st > p.pause && this.here(p) && this.atkFree(p);
+          const bp = this.bodyPos(p), reach = this.light > 0 ? 520 : (this.L.id === 'c1_1' ? 420 : standing ? 200 : 285), d = dist(m.x, m.y, bp.x, bp.y), ready = m.dead <= 0 && !this.hid(m) && p.st > p.pause && this.here(p) && this.atkFree(p);
           if (p.slaps <= 0 && p.awake) {
             // Éveillé en permanence : il reprend des forces au lieu de se rendormir.
             if (standing) p.pose = 'returning';
