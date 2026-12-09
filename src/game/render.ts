@@ -54,7 +54,7 @@ export class Renderer {
 
   private gPeople: Painter; private gDark: Phaser.GameObjects.Graphics; private gStand: Painter;
   private gTorch: Phaser.GameObjects.Graphics; private gOver: Painter; private gMos: Painter; private gThrow: Painter;
-  private gHud: Painter; private gArms: Painter; private hdHead: HdPool; private hdMos: HdPool; private bill!: HdPool; private billP!: HdPool; private billSh!: HdPool; private hdFlip = new WeakMap<object, boolean>(); private biteAt: [number, number, number] | null = null; private gAn = { t: 0, li: 0, prevTh: false, swing: 0, left: false, head: null as null | [number, number] };
+  private gHud: Painter; private gArms: Painter; private hdHead: HdPool; private hdMos: HdPool; private bill!: HdPool; private billP!: HdPool; private billSh!: HdPool; private hdFlip = new WeakMap<object, boolean>(); private biteAt: [number, number, number] | null = null; private gAn = { t: 0, li: 0, prevTh: false, swing: 0, left: false, head: null as null | [number, number], off: null as null | [number, number, number] };
   private floorImg: ImgPool; private overImg: ImgPool; private mosImg: ImgPool; private throwImg: ImgPool; private hudImg: ImgPool;
   private overTxt: TxtPool; private fxTxt: TxtPool; private hudTxt: TxtPool;
   private bg: Phaser.GameObjects.RenderTexture | null = null;
@@ -452,14 +452,15 @@ export class Renderer {
       this.limb(P, s0[0], s0[1], e0[0], e0[1], h0[0], h0[1], w1, w2, pj, p.skin);
       this.palm(P, h0[0], h0[1], Math.atan2(h0[1] - e0[1], h0[0] - e0[0]), 9 * bp.ppu * 1.15, p.skin, B.lift, B.squash);
     }
-    A.head = null;
+    A.head = null; A.off = null;
     if (standA <= 0.01 || pose === 'lying') return;
 
     // ---- Debout : image selon l'action (idée : un seul bras visible à la fois, c'est le sprite qui le porte).
     const sp0 = proj(p.sx, 0.5, p.sy), cf = Math.cos(p.face);
     // Point du sol « à côté du lit » (repère de l'image du lit, tourné comme elle) : c'est là que Gérard se lève ; ses déplacements s'y ajoutent.
     { const us = w.upSpot(p), u0 = proj(us.x, 0.5, us.y), cs = Math.cos(-0.5), sn = Math.sin(-0.5), dx = (90 - 101) * bs, dy = (205 - 92) * bs;
-      sp0.x += bp.x + dx * cs - dy * sn - u0.x; sp0.y += bp.y + dx * sn + dy * cs - u0.y; }
+      const ox = bp.x + dx * cs - dy * sn - u0.x, oy = bp.y + dx * sn + dy * cs - u0.y;
+      sp0.x += ox; sp0.y += oy; A.off = [ox, oy, 205 * sp0.ppu]; }
     if (cf < -0.2) A.left = true; else if (cf > 0.2) A.left = false;
     const moving = Math.hypot(p.vx, p.vy) > 25;
     let key = 'gi' + (Math.floor(t * (moving ? 13 : 8)) % 7), throwF = false;
@@ -883,6 +884,12 @@ export class Renderer {
       const v = this.v, Y0 = Renderer.Y0, zz = m.y - Y0, t = this.w.t, alt = 24 + Math.sin(t * 5 + m.x * 0.01) * 3, PY = this.rm3.PLANE_Y;
       const P = r3.project(m.x, PY + alt, zz), P1 = r3.project(m.x + 100, PY + alt, zz), ppu = Math.abs(P1.x - P.x) * v.VW / 100;
       const S = r3.project(m.x, 0.5, zz), S1 = r3.project(m.x + 100, 0.5, zz), spu = Math.abs(S1.x - S.x) * v.VW / 100;
+      // Gérard debout : son sprite est décalé (à côté du lit) et sa tête est haut. Près de lui, le moustique est dessiné là où est la tête, sinon impossible de viser.
+      const G = this.gAn, p0 = this.w.people[0];
+      if (G.off && p0 && p0.pose !== 'lying' && p0.pose !== 'seated') {
+        const dd = Math.hypot(m.x - p0.sx, m.y - p0.sy), c = Math.max(0, Math.min(1, 1 - (dd - 30) / 120));
+        P.x += G.off[0] * c / v.VW; P.y += (G.off[1] - G.off[2]) * c / v.VH; S.x += G.off[0] * c / v.VW; S.y += G.off[1] * c / v.VH;
+      }
       let fl = this.hdFlip.get(m) ?? false; const cx = Math.cos(m.ang); if (cx < -0.25) fl = true; else if (cx > 0.25) fl = false; this.hdFlip.set(m, fl);
       const tilt = Math.sin(m.ang) * 0.3 * (fl ? -1 : 1), tw = this.scene.textures.get(hd.tex).getSourceImage().width, k = (hd.w * 1.2 * ppu) / tw, flap = up === 'a' ? 1 : 0.95;
       const sw = hd.w * 1.15 * spu * (1 - alt / 220);
