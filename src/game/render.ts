@@ -11,7 +11,7 @@ import { THROW } from '../data/levels';
 import { clamp, dist, rand } from '../util';
 import { sfx } from '../audio';
 import { ImgPool, TxtPool, HdPool } from './pools';
-import { INDOOR, bakeBackground, bakeMap, MAP_PAD } from './backgrounds';
+import { INDOOR, bakeBackground, bakeMap, MAP_PAD, ZOOM_SCENES } from './backgrounds';
 import { GAP } from './rooms';
 import { LIGHTMAPS } from '../data/lightmaps';
 import { view, type View } from '../view';
@@ -61,7 +61,7 @@ export class Renderer {
   /** Étendue du décor en coordonnées de monde (en paysage, la pièce entière, que la caméra parcourt). */
   private wv!: View; private camYs = 0; private camYInit = false;
   /** Plan à plusieurs pièces : la caméra suit le moustique (tactile) ou montre tout (souris). */
-  private follow = false; private zoom = 1; private camX = 0; private camY = 0; private camInit = false;
+  private follow = false; private zoom = 1; private roomZoom = 1; private camXs = 0; private camX = 0; private camY = 0; private camInit = false;
   /** Bzzrawl! sur écran horizontal : HUD compact d'une seule ligne. */
   private wide = false;
   private get hudTop() { return this.wide ? 66 : 141; }
@@ -143,7 +143,10 @@ export class Renderer {
       this.camInit = false;
       this.bg = bakeMap(this.scene, w, pl).setDepth(0); this.addW(this.bg);
     } else {
-      this.scene.cameras.main.setZoom(1);
+      // Zoom de caméra (prototype « vue rapprochée ») : la pièce est plus grande que l'écran, la caméra suit le moustique en x et en y.
+      const zp = /[?&]zoom=([\d.]+)/.exec(location.search);
+      this.roomZoom = v.wide && ZOOM_SCENES.has(w.L.scene) ? (zp ? Math.max(1, Math.min(3, +zp[1])) : 1.5) : 1;
+      this.scene.cameras.main.setZoom(this.roomZoom);
       // Paysage : la pièce (600 × 960) est plus haute que l'écran ; on peint toute la hauteur et la caméra suit.
       const wv = this.wv = v.wide ? { ...v, y0: Math.min(v.y0, -100), y1: Math.max(v.y1, H + 40) } : v;
       if (wv !== v) { wv.VH = wv.y1 - wv.y0; wv.OY = -wv.y0; }
@@ -173,10 +176,22 @@ export class Renderer {
     if (w.plan) this.moveCam(sh(), sh());
     else if (this.wide) {
       // Paysage : la caméra suit le moustique en hauteur, sous la barre du HUD.
-      const wv = this.wv, top = this.hudTop, ty = clamp(w.m.y - top - (v.VH - top) / 2, wv.y0, wv.y1 - v.VH);
+      const z = this.roomZoom, wv = this.wv;
+      if (z > 1) {
+        // Vue rapprochée : la caméra suit le moustique dans les deux axes et reste entre les murs de la pièce.
+        const VW = v.VW / z, VH = v.VH / z, top = this.hudTop / z, m = w.m;
+        const lo = -24, hi = W + 24, fitX = hi - lo <= VW;
+        const tx = fitX ? (lo + hi - VW) / 2 : clamp(m.x - VW / 2, lo, hi - VW);
+        const ty = clamp(m.y - top - (VH - top) / 2, wv.y0, wv.y1 - VH);
+        if (!this.camYInit) { this.camYInit = true; this.camYs = ty; this.camXs = tx; }
+        this.camYs += (ty - this.camYs) * 0.15; this.camXs += (tx - this.camXs) * 0.15;
+        cam.centerOn(Math.round(this.camXs + VW / 2) + sh(), Math.round(this.camYs + VH / 2) + sh());
+      } else {
+      const top = this.hudTop, ty = clamp(w.m.y - top - (v.VH - top) / 2, wv.y0, wv.y1 - v.VH);
       if (!this.camYInit) { this.camYInit = true; this.camYs = ty; }
       this.camYs += (ty - this.camYs) * 0.15;
       cam.setScroll(-v.OX + sh(), Math.round(this.camYs) + sh());
+      }
     } else cam.setScroll(-v.OX + sh(), -v.OY + sh());
 
     for (const p of [this.floorImg, this.overImg, this.mosImg, this.throwImg, this.hudImg]) p.begin();

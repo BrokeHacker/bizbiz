@@ -66,7 +66,7 @@ export class Painter {
   box(x: number, y: number, w: number, h: number, r: number, fill: number, outline = 0x1a1530, a = 1) {
     if (Painter.depth && a === 1 && w >= 20 && h >= 20) {
       const lip = Math.min(26, Math.max(8, Math.round(h * 0.3)));
-      for (let k = 3; k >= 1; k--) this.rrect(x + 10 * k, y + lip + 12 * k, w + 2 * k, h + 2 * k, r + 2 * k, 0x000000, 0.2);   // ombre portée longue et douce
+      for (let k = 2; k >= 1; k--) this.rrect(x + 7 * k, y + lip + 8 * k, w + k, h + k, r + k, 0x000000, 0.15);   // ombre portée longue et douce
       this.rrect(x - LINE, y + lip - LINE, w + LINE * 2, h + LINE * 2, r + LINE, outline);
       this.rrect(x, y + lip, w, h, r, shade(fill, 0.5));                                                                       // face avant
       this.rrect(x, y + lip + h * 0.55, w, h * 0.45, r, 0x000000, 0.25);                                                       // bas de la face dans l'ombre

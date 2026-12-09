@@ -365,6 +365,8 @@ function furniture(p: Painter, w: World) {
  * ==================================================================== */
 /** Lieux déjà passés en vue 3/4 (profondeur) : prototype sur la chambre. */
 export const DEPTH = new Set(['room']);
+/** Lieux joués en vue rapprochée (caméra qui suit, zoom) : prototype sur la chambre. */
+export const ZOOM_SCENES = new Set(['room']);
 export const INDOOR = new Set(['room', 'teen', 'parents', 'living', 'classroom', 'restaurant', 'cinema', 'library', 'office', 'colo']);
 const HALL: Record<string, { floor: number; wall: number; light: number; kind: 'home' | 'school' | 'public' }> = {
   room: { floor: 0x1c1726, wall: 0x2b2540, light: 0xffd166, kind: 'home' },
