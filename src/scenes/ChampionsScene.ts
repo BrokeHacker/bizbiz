@@ -87,6 +87,11 @@ export class ChampionsScene extends Phaser.Scene {
     backBtn3(this, v.x0 + 49, v.y0 + 34, back);
     text(this, v.x0 + 86, v.y0 + 34, 'CHAMPIONS', 26, T.gold).setOrigin(0, 0.5);
     topRight(this, v, `${got} / ${all.length}`);
+    // TEST (à retirer avant la sortie) : remet Kage au niveau 3 avec de quoi l'améliorer, pour revoir l'animation d'évolution.
+    if (this.sel === 'ninja' && level('ninja') >= 4) gbtn(this, (v.x0 + v.x1) / 2 + 40, v.y0 + 34, 190, 36, 'TEST · Kage niv. 3', PAL.grey, () => {
+      save.clvl = { ...(save.clvl || {}), ninja: 3 }; save.frags = { ...(save.frags || {}), ninja: Math.max(40, save.frags?.ninja || 0) }; save.gems = Math.max(2000, save.gems || 0); persist();
+      this.scene.restart({ id: 'ninja' });
+    }, 15);
   }
 
   /** Halo, rayons, étagère et bocal : le champion virevolte dedans. */

@@ -3,7 +3,7 @@ import { enableHiRes, sharpTexts } from './hires';
 sharpTexts();
 import Phaser from 'phaser';
 import { lockOrientation, setBase, forceLandscape } from './orient';
-import { save, restoreNative } from './save';
+import { save, persist, restoreNative } from './save';
 import './fonts/bzzpx.css';
 import '@fontsource/pixelify-sans/400.css';
 import '@fontsource/pixelify-sans/700.css';
@@ -44,6 +44,10 @@ class BootScene extends Phaser.Scene {
     makeTextures(this); makeBoosterTextures(this); makeBoosterTokens(this); makeSkinTextures(this);
     // TEST : Kage (HD) offert pour pouvoir le choisir — à retirer avant la sortie.
     const kage = item('ninja', 'skin'); if (kage && !owned(kage)) grant(kage);
+    // TEST : ouvrir le jeu avec ?kage3 remet Kage au niveau 3 avec de quoi l'améliorer (pour revoir l'animation d'évolution) — à retirer avant la sortie.
+    if (new URLSearchParams(location.search).has('kage3')) {
+      save.clvl = { ...(save.clvl || {}), ninja: 3 }; save.frags = { ...(save.frags || {}), ninja: Math.max(40, save.frags?.ninja || 0) }; save.gems = Math.max(2000, save.gems || 0); persist();
+    }
     document.getElementById('loading')?.remove();
     this.scene.start(new URLSearchParams(location.search).has('mamie') ? 'SleeperTest' : 'Landing');
   }
